@@ -15,8 +15,8 @@ test('scene, director controls, and real WebM audio/video recording', async ({ p
   });
 
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#status')).toContainText('Ready', { timeout: 45000 });
-  await expect(page.locator('#loading')).toBeHidden();
+  await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+  await expect(page.locator('#status')).toContainText('Ready');
 
   // The scene must expose both cast members, animation overrides, and camera presets.
   await expect(page.locator('#actor-buttons button')).toHaveCount(2);
@@ -38,7 +38,9 @@ test('scene, director controls, and real WebM audio/video recording', async ({ p
   await expect(page.locator('#rec')).toHaveText('■ STOP', { timeout: 15000 });
   await expect.poll(async () => page.evaluate(() => window.__recordedTrackKinds), { timeout: 5000 })
     .toEqual(expect.arrayContaining(['video', 'audio']));
-  await page.waitForTimeout(1400);
+  // The scripted impact cue fires at 7 seconds; keep recording through it.
+  await page.waitForFunction(() => document.querySelector('#timer')?.textContent === '00:07', null, { timeout: 12000 });
+  await page.waitForTimeout(450);
   await page.locator('#rec').click();
   await expect(page.locator('#status')).toHaveText('Take saved locally', { timeout: 15000 });
   await expect(page.locator('#take-list .take')).toHaveCount(1);
