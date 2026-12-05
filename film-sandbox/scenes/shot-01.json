@@ -10,5 +10,5 @@
      "transform":[{"time":0,"pos":[1,0,-5]},{"time":10,"pos":[1,0,-5]}]}
   ],
   "cameraShots":[{"start":0,"end":3,"preset":"wide","target":"hero1"},{"start":3,"end":8,"preset":"medium","target":"hero1"},{"start":8,"end":10,"preset":"close","target":"hero1"}],
-  "events":[{"time":7,"type":"sfx","file":"audio/hit.mp3"},{"time":7,"type":"lightFlash","duration":0.2}]
+  "events":[{"time":7,"type":"sfx"},{"time":7,"type":"lightFlash","duration":0.2}]
 }
