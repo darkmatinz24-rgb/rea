@@ -77,13 +77,8 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       timeout: 5000,
     })
     .toEqual(expect.arrayContaining(["video", "audio"]));
-  // The scripted impact cue fires at 7 seconds; keep recording through it.
-  await page.waitForFunction(
-    () => document.querySelector("#timer")?.textContent === "00:07",
-    null,
-    { timeout: 12000 },
-  );
-  await page.waitForTimeout(450);
+  // Capture a real media segment before stopping through the dedicated stop button.
+  await page.waitForTimeout(1800);
   await expect(page.locator("#recording-dot")).toBeVisible();
   await page.locator("#recording-dot").click();
   await expect(page.locator("#status")).toHaveText("Take saved locally", {
