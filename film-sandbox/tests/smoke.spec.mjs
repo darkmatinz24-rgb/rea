@@ -78,7 +78,7 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     })
     .toEqual(expect.arrayContaining(["video", "audio"]));
   // Capture a real media segment before stopping through the dedicated stop button.
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(4000);
   await expect(page.locator("#recording-dot")).toBeVisible();
   await page.locator("#recording-dot").click();
   await expect(page.locator("#status")).toHaveText("Take saved locally", {
