@@ -19,6 +19,7 @@ camera.position.set(0, 4.5, 11);
 const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: true,
+  preserveDrawingBuffer: true,
   powerPreference: "high-performance",
 });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
