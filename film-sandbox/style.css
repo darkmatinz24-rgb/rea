@@ -213,11 +213,14 @@ button:active,
 #recording-dot {
   position: fixed;
   top: 12px;
-  left: 12px;
-  width: 10px;
-  height: 10px;
-  background: #ff334b;
-  border-radius: 50%;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 14px;
+  background: #8d202b;
+  border-color: #f45d69;
+  color: #fff;
+  border-radius: 999px;
   box-shadow: 0 0 14px #ff334b;
   z-index: 10;
   animation: pulse 1s infinite;
