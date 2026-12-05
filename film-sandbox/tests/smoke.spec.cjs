@@ -1,8 +1,13 @@
 const { test, expect } = require('@playwright/test');
 
+test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] } });
+
 test('scene, director controls, and real WebM audio/video recording', async ({ page }) => {
+  test.setTimeout(90000);
   const pageErrors = [];
+  const requestFailures = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('requestfailed', request => requestFailures.push({ url: request.url(), error: request.failure()?.errorText }));
   await page.addInitScript(() => {
     const NativeRecorder = window.MediaRecorder;
     window.__recordedTrackKinds = [];
@@ -15,7 +20,11 @@ test('scene, director controls, and real WebM audio/video recording', async ({ p
   });
 
   await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+  try {
+    await expect(page.locator('#loading')).toBeHidden({ timeout: 45000 });
+  } catch {
+    throw new Error('Scene did not initialize. Loading text: ' + await page.locator('#loading').textContent() + '; page errors: ' + JSON.stringify(pageErrors) + '; failed requests: ' + JSON.stringify(requestFailures));
+  }
   await expect(page.locator('#status')).toContainText('Ready');
 
   // The scene must expose both cast members, animation overrides, and camera presets.
