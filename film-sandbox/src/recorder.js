@@ -46,7 +46,10 @@ export class TakeRecorder {
     this.onState("recording");
   }
   stop() {
-    if (this.recorder?.state === "recording") this.recorder.stop();
+    if (this.recorder?.state === "recording") {
+      this.recorder.requestData();
+      this.recorder.stop();
+    }
   }
 }
 
