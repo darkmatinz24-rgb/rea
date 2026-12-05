@@ -1,0 +1,39 @@
+name: Film Sandbox browser smoke test
+
+on:
+  pull_request:
+    paths:
+      - "film-sandbox/**"
+      - ".github/workflows/film-sandbox-browser.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Start static server
+        run: |
+          python -m http.server 4173 --directory film-sandbox > /tmp/film-sandbox-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/film-sandbox-server.log
+          exit 1
+      - name: Run browser smoke test
+        run: npx playwright test film-sandbox/tests/smoke.spec.cjs --reporter=line
