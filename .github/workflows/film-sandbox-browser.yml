@@ -38,4 +38,4 @@ jobs:
           cat /tmp/film-sandbox-server.log
           exit 1
       - name: Run browser smoke test
-        run: npx --prefix film-sandbox playwright test film-sandbox/tests/smoke.spec.cjs --reporter=line
+        run: npx --prefix film-sandbox playwright test film-sandbox/tests/smoke.spec.mjs --reporter=line
