@@ -24,11 +24,11 @@ jobs:
           python-version: "3.x"
       - name: Install Playwright
         run: |
-          npm install --no-save @playwright/test
-          npx playwright install --with-deps chromium
+          npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false @playwright/test oxfmt
+          npx --prefix film-sandbox playwright install --with-deps chromium
       - name: Format sandbox files and commit formatter output
         run: |
-          npx oxfmt --write film-sandbox
+          npx --prefix film-sandbox oxfmt --write film-sandbox
           if ! git diff --quiet -- film-sandbox; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -46,4 +46,4 @@ jobs:
           cat /tmp/film-sandbox-server.log
           exit 1
       - name: Run browser smoke test
-        run: npx playwright test film-sandbox/tests/smoke.spec.cjs --reporter=line
+        run: npx --prefix film-sandbox playwright test film-sandbox/tests/smoke.spec.cjs --reporter=line
