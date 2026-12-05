@@ -3,9 +3,11 @@
 A phone-first, browser-only Three.js character performance studio. No bundler, build step, server renderer, or cloud rendering.
 
 ## Run
+
 Open the GitHub Pages URL after this PR is merged, or serve this directory with any static HTTP server. ES modules require HTTP(S), not file://.
 
 ## Controls
+
 - Play / Pause / Restart: run the sample 10-second shot.
 - Character rail: select Hero or Enemy.
 - Animation rail: trigger a live animation override. It remains active until that actor's next scripted clip boundary.
@@ -14,10 +16,13 @@ Open the GitHub Pages URL after this PR is merged, or serve this directory with 
 - Takes: preview, download, share, delete; Download All exports a ZIP.
 
 ## Compatibility notes
+
 Recording uses canvas.captureStream(30), Web Audio capture, and MediaRecorder. Browser codec support varies; the app checks MediaRecorder support before starting. IndexedDB stores takes locally on this device. No uploads or cloud rendering occur. Sharing requires a browser that supports navigator.share({files}); otherwise download is used.
 
 ## Assets and audio
+
 The Hero and Enemy are separate animated clones of the Three.js `RobotExpressive` sample model. The Enemy clone is tinted blue. The model is loaded from the Three.js `r160` release and is CC0 1.0; its creator is Tomás Laulhé, with modifications by Don McCurdy. The impact cue is synthesized with the Web Audio API, so no missing `audio/hit.mp3` file is required.
 
 ## Phase 1 scope
+
 Single shot JSON playback, actor animation/transform tracks, camera presets and hard cuts, SFX/light flash events, live overrides, local WebM recording and take management. No multi-shot editor, timeline editing, cloud sync, or AI features.

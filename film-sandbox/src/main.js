@@ -1,70 +1,443 @@
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import {TakeRecorder,renderTakes,downloadAll} from './recorder.js';
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { TakeRecorder, renderTakes, downloadAll } from "./recorder.js";
 
-const canvas=document.querySelector('#stage'),status=document.querySelector('#status'),loading=document.querySelector('#loading');
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x111a27);scene.fog=new THREE.Fog(0x111a27,18,42);
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(0,4.5,11);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;
-scene.add(new THREE.HemisphereLight(0xbfd9ff,0x263044,1.6));
-const key=new THREE.DirectionalLight(0xffe4c2,3.2);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-10;key.shadow.camera.right=10;key.shadow.camera.top=10;key.shadow.camera.bottom=-10;scene.add(key);
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x182333,roughness:.92}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const grid=new THREE.GridHelper(50,50,0x35506b,0x26384c);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.24;scene.add(grid);
-const flash=new THREE.PointLight(0xffffff,0,9);flash.position.set(0,3,0);scene.add(flash);
-const audio=new (window.AudioContext||window.webkitAudioContext)(),audioOut=audio.createMediaStreamDestination();
-const recorder=new TakeRecorder(canvas,audio,audioOut,state=>{if(state==='recording'){document.querySelector('#director').classList.add('recording');document.querySelector('#recording-dot').hidden=false;status.textContent='Recording';}else{document.querySelector('#director').classList.remove('recording');document.querySelector('#recording-dot').hidden=true;document.querySelector('#rec').classList.remove('recording');document.querySelector('#rec').textContent='● REC';renderTakes();status.textContent='Take saved locally';}});
-let shot,actors=new Map(),playhead=0,playing=false,lastFrame=performance.now(),accum=0,selected='hero1',cameraOverride=null,actorOverrides=new Map(),fired=new Set(),flashUntil=0,recordFromZero=true;
-const PRESETS={wide:{offset:[0,4.4,12],look:[0,1,0],fov:43},medium:{offset:[0,3,7],look:[0,1.1,0],fov:39},close:{offset:[0,2.1,3.7],look:[0,1.2,0],fov:34},low:{offset:[0,1.15,7],look:[0,1,0],fov:42},dutch:{offset:[-1,3.4,7],look:[0,1,0],fov:42,roll:.12},overShoulder:{offset:[-2.6,2.8,4.8],look:[0,1.2,-1],fov:40}};
-const v=a=>new THREE.Vector3(...a);
-const MODEL_URL='https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb';
-function playImpactSound(){
- const now=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
- osc.type='triangle';osc.frequency.setValueAtTime(115,now);osc.frequency.exponentialRampToValueAtTime(42,now+.16);
- gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.45,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+.2);
- osc.connect(gain);gain.connect(audio.destination);gain.connect(audioOut);osc.start(now);osc.stop(now+.21);
+const canvas = document.querySelector("#stage"),
+  status = document.querySelector("#status"),
+  loading = document.querySelector("#loading");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111a27);
+scene.fog = new THREE.Fog(0x111a27, 18, 42);
+const camera = new THREE.PerspectiveCamera(
+  42,
+  innerWidth / innerHeight,
+  0.1,
+  100,
+);
+camera.position.set(0, 4.5, 11);
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  powerPreference: "high-performance",
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1;
+scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x263044, 1.6));
+const key = new THREE.DirectionalLight(0xffe4c2, 3.2);
+key.position.set(-4, 9, 5);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.left = -10;
+key.shadow.camera.right = 10;
+key.shadow.camera.top = 10;
+key.shadow.camera.bottom = -10;
+scene.add(key);
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 80),
+  new THREE.MeshStandardMaterial({ color: 0x182333, roughness: 0.92 }),
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+const grid = new THREE.GridHelper(50, 50, 0x35506b, 0x26384c);
+grid.position.y = 0.012;
+grid.material.transparent = true;
+grid.material.opacity = 0.24;
+scene.add(grid);
+const flash = new THREE.PointLight(0xffffff, 0, 9);
+flash.position.set(0, 3, 0);
+scene.add(flash);
+const audio = new (window.AudioContext || window.webkitAudioContext)(),
+  audioOut = audio.createMediaStreamDestination();
+const recorder = new TakeRecorder(canvas, audio, audioOut, (state) => {
+  if (state === "recording") {
+    document.querySelector("#director").classList.add("recording");
+    document.querySelector("#recording-dot").hidden = false;
+    status.textContent = "Recording";
+  } else {
+    document.querySelector("#director").classList.remove("recording");
+    document.querySelector("#recording-dot").hidden = true;
+    document.querySelector("#rec").classList.remove("recording");
+    document.querySelector("#rec").textContent = "● REC";
+    renderTakes();
+    status.textContent = "Take saved locally";
+  }
+});
+let shot,
+  actors = new Map(),
+  playhead = 0,
+  playing = false,
+  lastFrame = performance.now(),
+  accum = 0,
+  selected = "hero1",
+  cameraOverride = null,
+  actorOverrides = new Map(),
+  fired = new Set(),
+  flashUntil = 0,
+  recordFromZero = true;
+const PRESETS = {
+  wide: { offset: [0, 4.4, 12], look: [0, 1, 0], fov: 43 },
+  medium: { offset: [0, 3, 7], look: [0, 1.1, 0], fov: 39 },
+  close: { offset: [0, 2.1, 3.7], look: [0, 1.2, 0], fov: 34 },
+  low: { offset: [0, 1.15, 7], look: [0, 1, 0], fov: 42 },
+  dutch: { offset: [-1, 3.4, 7], look: [0, 1, 0], fov: 42, roll: 0.12 },
+  overShoulder: { offset: [-2.6, 2.8, 4.8], look: [0, 1.2, -1], fov: 40 },
+};
+const v = (a) => new THREE.Vector3(...a);
+const MODEL_URL =
+  "https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb";
+function playImpactSound() {
+  const now = audio.currentTime,
+    osc = audio.createOscillator(),
+    gain = audio.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(115, now);
+  osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.45, now + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+  osc.connect(gain);
+  gain.connect(audio.destination);
+  gain.connect(audioOut);
+  osc.start(now);
+  osc.stop(now + 0.21);
 }
-async function load(){
- shot=await fetch('./scenes/shot-01.json').then(r=>{if(!r.ok)throw Error('Scene JSON failed to load');return r.json();});
- const loader=new GLTFLoader();
- const gltf=await loader.loadAsync(MODEL_URL);
- for(const def of shot.actors){
-  const model=SkeletonUtils.clone(gltf.scene);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(def.id==='enemy1'){const tint=m=>{const copy=m.clone();if(copy.color)copy.color.set(0x65aaff);return copy;};o.material=Array.isArray(o.material)?o.material.map(tint):tint(o.material);}}});
-  model.position.fromArray(def.spawn.pos);model.rotation.y=def.spawn.rotY||0;scene.add(model);
-  const mixer=new THREE.AnimationMixer(model),clips=new Map(gltf.animations.map(c=>[c.name,c]));
-  actors.set(def.id,{def,model,mixer,clips,actions:new Map(),active:null,activeName:null});
- }
- loading.hidden=true;buildUI();applyCamera('wide','hero1');applyTime(0,true);renderTakes();status.textContent='Ready · Shot 01';
+async function load() {
+  shot = await fetch("./scenes/shot-01.json").then((r) => {
+    if (!r.ok) throw Error("Scene JSON failed to load");
+    return r.json();
+  });
+  const loader = new GLTFLoader();
+  const gltf = await loader.loadAsync(MODEL_URL);
+  for (const def of shot.actors) {
+    const model = SkeletonUtils.clone(gltf.scene);
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+        if (def.id === "enemy1") {
+          const tint = (m) => {
+            const copy = m.clone();
+            if (copy.color) copy.color.set(0x65aaff);
+            return copy;
+          };
+          o.material = Array.isArray(o.material)
+            ? o.material.map(tint)
+            : tint(o.material);
+        }
+      }
+    });
+    model.position.fromArray(def.spawn.pos);
+    model.rotation.y = def.spawn.rotY || 0;
+    scene.add(model);
+    const mixer = new THREE.AnimationMixer(model),
+      clips = new Map(gltf.animations.map((c) => [c.name, c]));
+    actors.set(def.id, {
+      def,
+      model,
+      mixer,
+      clips,
+      actions: new Map(),
+      active: null,
+      activeName: null,
+    });
+  }
+  loading.hidden = true;
+  buildUI();
+  applyCamera("wide", "hero1");
+  applyTime(0, true);
+  renderTakes();
+  status.textContent = "Ready · Shot 01";
 }
-function buildUI(){
- const actorBox=document.querySelector('#actor-buttons'),animBox=document.querySelector('#animation-buttons'),camBox=document.querySelector('#camera-buttons');
- for(const [id,a] of actors){const b=document.createElement('button');b.textContent=id==='hero1'?'Hero':'Enemy';b.onclick=()=>{selected=id;actorBox.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));drawAnimations();};actorBox.append(b);}
- actorBox.firstChild?.classList.add('active');drawAnimations();
- for(const name of Object.keys(PRESETS)){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{cameraOverride=name;cameraOverrideAt=shot.cameraShots.find(x=>x.start>playhead+1e-4)?.start??Infinity;applyCamera(name,shot.camera.target);camBox.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));};camBox.append(b);}
+function buildUI() {
+  const actorBox = document.querySelector("#actor-buttons"),
+    animBox = document.querySelector("#animation-buttons"),
+    camBox = document.querySelector("#camera-buttons");
+  for (const [id, a] of actors) {
+    const b = document.createElement("button");
+    b.textContent = id === "hero1" ? "Hero" : "Enemy";
+    b.onclick = () => {
+      selected = id;
+      actorBox
+        .querySelectorAll("button")
+        .forEach((x) => x.classList.toggle("active", x === b));
+      drawAnimations();
+    };
+    actorBox.append(b);
+  }
+  actorBox.firstChild?.classList.add("active");
+  drawAnimations();
+  for (const name of Object.keys(PRESETS)) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => {
+      cameraOverride = name;
+      cameraOverrideAt =
+        shot.cameraShots.find((x) => x.start > playhead + 1e-4)?.start ??
+        Infinity;
+      applyCamera(name, shot.camera.target);
+      camBox
+        .querySelectorAll("button")
+        .forEach((x) => x.classList.toggle("active", x === b));
+    };
+    camBox.append(b);
+  }
 }
-function drawAnimations(){const box=document.querySelector('#animation-buttons');box.replaceChildren();const a=actors.get(selected);for(const name of a.clips.keys()){const b=document.createElement('button');b.textContent=name;b.onclick=()=>{actorOverrides.set(selected,{name,until:a.def.clips.find(c=>c.start>playhead+1e-4)?.start??Infinity});playActor(a,name,.18,true);status.textContent=selected+' · '+name+' override';box.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));};box.append(b);}}
-function playActor(a,name,fade=.2,loop=false){const clip=a.clips.get(name);if(!clip){status.textContent='Animation not found: '+name;return;}const next=a.mixer.clipAction(clip);next.reset();next.enabled=true;next.setLoop(loop?THREE.LoopRepeat:THREE.LoopOnce,loop?Infinity:1);next.clampWhenFinished=!loop;next.fadeIn(fade);a.active?.fadeOut(fade);next.play();a.active=next;a.activeName=name;}
-function ease(t,type){return type==='inOut'?t*t*(3-2*t):type==='in'?t*t:type==='out'?1-(1-t)*(1-t):t;}
-function transformAt(def,t){const keys=def.transform||[];if(!keys.length)return;let a=keys[0],b=keys[keys.length-1];for(let i=0;i<keys.length-1;i++)if(t>=keys[i].time&&t<=keys[i+1].time){a=keys[i];b=keys[i+1];break;}const span=Math.max(.0001,b.time-a.time),u=ease(THREE.MathUtils.clamp((t-a.time)/span,0,1),b.ease);return v(a.pos||def.spawn.pos).lerp(v(b.pos||a.pos||def.spawn.pos),u);}
-function scriptedCamera(t){return shot.cameraShots.find(s=>t>=s.start&&t<s.end)||shot.cameraShots.at(-1);}
-function applyCamera(preset,targetId){const p=PRESETS[preset]||PRESETS.wide,target=actors.get(targetId||'hero1')?.model.position||new THREE.Vector3();camera.position.copy(target).add(v(p.offset));camera.lookAt(target.clone().add(v(p.look)));camera.fov=p.fov;camera.rotation.z=p.roll||0;camera.updateProjectionMatrix();}
-function updateCamera(t){const s=scriptedCamera(t);if(cameraOverride&&t>=cameraOverrideAt){cameraOverride=null;cameraOverrideAt=Infinity;}if(!cameraOverride)applyCamera(s.preset,s.target||shot.camera.target);}
-let cameraOverrideAt=Infinity;
-function fireEvents(from,to){for(let i=0;i<shot.events.length;i++){const e=shot.events[i];if(e.time>from&&e.time<=to&&!fired.has(i)){fired.add(i);if(e.type==='lightFlash'){flash.intensity=7;flashUntil=performance.now()+((e.duration||.2)*1000);}else if(e.type==='sfx'){playImpactSound();}}}}
-function applyTime(t,force=false){for(const [id,a] of actors){const def=a.def;const pos=transformAt(def,t);if(pos)a.model.position.copy(pos);const clip=def.clips.find(c=>t>=c.start&&t<c.end)||def.clips.filter(c=>c.end<=t).at(-1);if(clip){let overrideEnded=false;if(actorOverrides.has(id)){const override=actorOverrides.get(id);if(t>=override.until){actorOverrides.delete(id);overrideEnded=true;}else if(a.activeName!==override.name)playActor(a,override.name,.15,true);}if(!actorOverrides.has(id)&&(force||overrideEnded||a.activeName!==clip.anim))playActor(a,clip.anim,clip.fadeIn??.18,!!clip.loop);}}
- if(cameraOverride&&t>=cameraOverrideAt){cameraOverride=null;cameraOverrideAt=Infinity;}const s=scriptedCamera(t);if(!cameraOverride)applyCamera(s.preset,s.target||shot.camera.target);if(flash.intensity&&performance.now()>flashUntil)flash.intensity=0;}
-function restart(){playhead=0;playing=false;fired.clear();actorOverrides.clear();cameraOverride=null;cameraOverrideAt=Infinity;for(const a of actors.values()){a.active?.stop();a.active=null;a.activeName=null;}applyTime(0,true);status.textContent='Restarted';}
-function play(){if(playhead>=shot.duration)restart();playing=true;audio.resume();status.textContent='Playing';}
-function pause(){playing=false;status.textContent='Paused';}
-document.querySelector('#play').onclick=play;document.querySelector('#pause').onclick=pause;document.querySelector('#restart').onclick=restart;
-document.querySelector('#camera-reset').onclick=()=>{cameraOverride=null;cameraOverrideAt=Infinity;applyTime(playhead,true);document.querySelectorAll('#camera-buttons button').forEach(b=>b.classList.remove('active'));};
-document.querySelector('#rec').onclick=async()=>{const b=document.querySelector('#rec');if(recorder.recorder?.state==='recording'){recorder.stop();pause();return;}try{await audio.resume();const count=document.querySelector('#countdown');if(recordFromZero)restart();count.hidden=false;for(const n of ['3','2','1']){count.textContent=n;await new Promise(r=>setTimeout(r,700));}count.hidden=true;await recorder.start();b.classList.add('recording');b.textContent='■ STOP';play();}catch(e){document.querySelector('#countdown').hidden=true;status.textContent=e.message;}};
-document.querySelector('#recording-dot').onclick=()=>{if(recorder.recorder?.state==='recording'){recorder.stop();pause();}};
-document.querySelector('#download-all').onclick=()=>downloadAll().catch(e=>status.textContent=e.message);
-document.querySelector('#takes-toggle').onclick=()=>{const list=document.querySelector('#take-list');list.hidden=!list.hidden;document.querySelector('#takes-toggle').textContent=list.hidden?'Show':'Hide';};
-const clock=new THREE.Clock();
-function loop(now){requestAnimationFrame(loop);const elapsed=Math.min((now-lastFrame)/1000,.1);lastFrame=now;const step=1/shot.fps;accum+=elapsed;if(playing&&accum>=step){const dt=Math.min(accum,.25);accum=0;const old=playhead;playhead=Math.min(shot.duration,playhead+dt);fireEvents(old,playhead);applyTime(playhead);if(playhead>=shot.duration){playing=false;status.textContent='Shot complete';}}
- for(const a of actors.values())a.mixer.update(elapsed);document.querySelector('#timer').textContent=String(Math.floor(playhead/60)).padStart(2,'0')+':'+String(Math.floor(playhead%60)).padStart(2,'0');renderer.render(scene,camera);}
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));renderer.setSize(innerWidth,innerHeight);});
-load().then(()=>{lastFrame=performance.now();requestAnimationFrame(loop);}).catch(e=>{loading.textContent='Studio load failed: '+e.message;console.error(e);});
+function drawAnimations() {
+  const box = document.querySelector("#animation-buttons");
+  box.replaceChildren();
+  const a = actors.get(selected);
+  for (const name of a.clips.keys()) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => {
+      actorOverrides.set(selected, {
+        name,
+        until:
+          a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
+      });
+      playActor(a, name, 0.18, true);
+      status.textContent = selected + " · " + name + " override";
+      box
+        .querySelectorAll("button")
+        .forEach((x) => x.classList.toggle("active", x === b));
+    };
+    box.append(b);
+  }
+}
+function playActor(a, name, fade = 0.2, loop = false) {
+  const clip = a.clips.get(name);
+  if (!clip) {
+    status.textContent = "Animation not found: " + name;
+    return;
+  }
+  const next = a.mixer.clipAction(clip);
+  next.reset();
+  next.enabled = true;
+  next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+  next.clampWhenFinished = !loop;
+  next.fadeIn(fade);
+  a.active?.fadeOut(fade);
+  next.play();
+  a.active = next;
+  a.activeName = name;
+}
+function ease(t, type) {
+  return type === "inOut"
+    ? t * t * (3 - 2 * t)
+    : type === "in"
+      ? t * t
+      : type === "out"
+        ? 1 - (1 - t) * (1 - t)
+        : t;
+}
+function transformAt(def, t) {
+  const keys = def.transform || [];
+  if (!keys.length) return;
+  let a = keys[0],
+    b = keys[keys.length - 1];
+  for (let i = 0; i < keys.length - 1; i++)
+    if (t >= keys[i].time && t <= keys[i + 1].time) {
+      a = keys[i];
+      b = keys[i + 1];
+      break;
+    }
+  const span = Math.max(0.0001, b.time - a.time),
+    u = ease(THREE.MathUtils.clamp((t - a.time) / span, 0, 1), b.ease);
+  return v(a.pos || def.spawn.pos).lerp(v(b.pos || a.pos || def.spawn.pos), u);
+}
+function scriptedCamera(t) {
+  return (
+    shot.cameraShots.find((s) => t >= s.start && t < s.end) ||
+    shot.cameraShots.at(-1)
+  );
+}
+function applyCamera(preset, targetId) {
+  const p = PRESETS[preset] || PRESETS.wide,
+    target =
+      actors.get(targetId || "hero1")?.model.position || new THREE.Vector3();
+  camera.position.copy(target).add(v(p.offset));
+  camera.lookAt(target.clone().add(v(p.look)));
+  camera.fov = p.fov;
+  camera.rotation.z = p.roll || 0;
+  camera.updateProjectionMatrix();
+}
+function updateCamera(t) {
+  const s = scriptedCamera(t);
+  if (cameraOverride && t >= cameraOverrideAt) {
+    cameraOverride = null;
+    cameraOverrideAt = Infinity;
+  }
+  if (!cameraOverride) applyCamera(s.preset, s.target || shot.camera.target);
+}
+let cameraOverrideAt = Infinity;
+function fireEvents(from, to) {
+  for (let i = 0; i < shot.events.length; i++) {
+    const e = shot.events[i];
+    if (e.time > from && e.time <= to && !fired.has(i)) {
+      fired.add(i);
+      if (e.type === "lightFlash") {
+        flash.intensity = 7;
+        flashUntil = performance.now() + (e.duration || 0.2) * 1000;
+      } else if (e.type === "sfx") {
+        playImpactSound();
+      }
+    }
+  }
+}
+function applyTime(t, force = false) {
+  for (const [id, a] of actors) {
+    const def = a.def;
+    const pos = transformAt(def, t);
+    if (pos) a.model.position.copy(pos);
+    const clip =
+      def.clips.find((c) => t >= c.start && t < c.end) ||
+      def.clips.filter((c) => c.end <= t).at(-1);
+    if (clip) {
+      let overrideEnded = false;
+      if (actorOverrides.has(id)) {
+        const override = actorOverrides.get(id);
+        if (t >= override.until) {
+          actorOverrides.delete(id);
+          overrideEnded = true;
+        } else if (a.activeName !== override.name)
+          playActor(a, override.name, 0.15, true);
+      }
+      if (
+        !actorOverrides.has(id) &&
+        (force || overrideEnded || a.activeName !== clip.anim)
+      )
+        playActor(a, clip.anim, clip.fadeIn ?? 0.18, !!clip.loop);
+    }
+  }
+  if (cameraOverride && t >= cameraOverrideAt) {
+    cameraOverride = null;
+    cameraOverrideAt = Infinity;
+  }
+  const s = scriptedCamera(t);
+  if (!cameraOverride) applyCamera(s.preset, s.target || shot.camera.target);
+  if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
+}
+function restart() {
+  playhead = 0;
+  playing = false;
+  fired.clear();
+  actorOverrides.clear();
+  cameraOverride = null;
+  cameraOverrideAt = Infinity;
+  for (const a of actors.values()) {
+    a.active?.stop();
+    a.active = null;
+    a.activeName = null;
+  }
+  applyTime(0, true);
+  status.textContent = "Restarted";
+}
+function play() {
+  if (playhead >= shot.duration) restart();
+  playing = true;
+  audio.resume();
+  status.textContent = "Playing";
+}
+function pause() {
+  playing = false;
+  status.textContent = "Paused";
+}
+document.querySelector("#play").onclick = play;
+document.querySelector("#pause").onclick = pause;
+document.querySelector("#restart").onclick = restart;
+document.querySelector("#camera-reset").onclick = () => {
+  cameraOverride = null;
+  cameraOverrideAt = Infinity;
+  applyTime(playhead, true);
+  document
+    .querySelectorAll("#camera-buttons button")
+    .forEach((b) => b.classList.remove("active"));
+};
+document.querySelector("#rec").onclick = async () => {
+  const b = document.querySelector("#rec");
+  if (recorder.recorder?.state === "recording") {
+    recorder.stop();
+    pause();
+    return;
+  }
+  try {
+    await audio.resume();
+    const count = document.querySelector("#countdown");
+    if (recordFromZero) restart();
+    count.hidden = false;
+    for (const n of ["3", "2", "1"]) {
+      count.textContent = n;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    count.hidden = true;
+    await recorder.start();
+    b.classList.add("recording");
+    b.textContent = "■ STOP";
+    play();
+  } catch (e) {
+    document.querySelector("#countdown").hidden = true;
+    status.textContent = e.message;
+  }
+};
+document.querySelector("#recording-dot").onclick = () => {
+  if (recorder.recorder?.state === "recording") {
+    recorder.stop();
+    pause();
+  }
+};
+document.querySelector("#download-all").onclick = () =>
+  downloadAll().catch((e) => (status.textContent = e.message));
+document.querySelector("#takes-toggle").onclick = () => {
+  const list = document.querySelector("#take-list");
+  list.hidden = !list.hidden;
+  document.querySelector("#takes-toggle").textContent = list.hidden
+    ? "Show"
+    : "Hide";
+};
+const clock = new THREE.Clock();
+function loop(now) {
+  requestAnimationFrame(loop);
+  const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
+  lastFrame = now;
+  const step = 1 / shot.fps;
+  accum += elapsed;
+  if (playing && accum >= step) {
+    const dt = Math.min(accum, 0.25);
+    accum = 0;
+    const old = playhead;
+    playhead = Math.min(shot.duration, playhead + dt);
+    fireEvents(old, playhead);
+    applyTime(playhead);
+    if (playhead >= shot.duration) {
+      playing = false;
+      status.textContent = "Shot complete";
+    }
+  }
+  for (const a of actors.values()) a.mixer.update(elapsed);
+  document.querySelector("#timer").textContent =
+    String(Math.floor(playhead / 60)).padStart(2, "0") +
+    ":" +
+    String(Math.floor(playhead % 60)).padStart(2, "0");
+  renderer.render(scene, camera);
+}
+window.addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setSize(innerWidth, innerHeight);
+});
+load()
+  .then(() => {
+    lastFrame = performance.now();
+    requestAnimationFrame(loop);
+  })
+  .catch((e) => {
+    loading.textContent = "Studio load failed: " + e.message;
+    console.error(e);
+  });

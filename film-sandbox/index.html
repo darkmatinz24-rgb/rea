@@ -1,14 +1,62 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"><meta name="theme-color" content="#090d14"><title>Film Sandbox</title>
-<link rel="stylesheet" href="./style.css">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script></head>
-<body><canvas id="stage"></canvas><div id="loading">Loading cast…</div><div id="recording-dot" hidden></div>
-<div id="director">
-<header class="top"><strong>FILM <span>STUDIO</span></strong><div id="camera-buttons"></div><button id="camera-reset">Reset</button></header>
-<aside class="left rail"><small>CAST</small><div id="actor-buttons"></div></aside>
-<aside class="right rail"><small>PERFORMANCE</small><div id="animation-buttons"></div></aside>
-<footer class="bottom"><div class="transport"><button id="play">▶ Play</button><button id="pause">Ⅱ Pause</button><button id="restart">↺</button></div><div class="rec-wrap"><button id="rec" class="rec">● REC</button><span id="timer">00:00</span></div><div id="status">Ready · Shot 01</div></footer>
-<section id="takes"><div class="takes-head"><strong>TAKES</strong><button id="download-all">Download All ZIP</button><button id="takes-toggle">Hide</button></div><div id="take-list"></div></section>
-<div id="countdown" hidden></div>
-</div>
-<script type="module" src="./src/main.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#090d14" />
+    <title>Film Sandbox</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <div id="loading">Loading cast…</div>
+    <div id="recording-dot" hidden></div>
+    <div id="director">
+      <header class="top">
+        <strong>FILM <span>STUDIO</span></strong>
+        <div id="camera-buttons"></div>
+        <button id="camera-reset">Reset</button>
+      </header>
+      <aside class="left rail">
+        <small>CAST</small>
+        <div id="actor-buttons"></div>
+      </aside>
+      <aside class="right rail">
+        <small>PERFORMANCE</small>
+        <div id="animation-buttons"></div>
+      </aside>
+      <footer class="bottom">
+        <div class="transport">
+          <button id="play">▶ Play</button><button id="pause">Ⅱ Pause</button
+          ><button id="restart">↺</button>
+        </div>
+        <div class="rec-wrap">
+          <button id="rec" class="rec">● REC</button
+          ><span id="timer">00:00</span>
+        </div>
+        <div id="status">Ready · Shot 01</div>
+      </footer>
+      <section id="takes">
+        <div class="takes-head">
+          <strong>TAKES</strong
+          ><button id="download-all">Download All ZIP</button
+          ><button id="takes-toggle">Hide</button>
+        </div>
+        <div id="take-list"></div>
+      </section>
+      <div id="countdown" hidden></div>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
