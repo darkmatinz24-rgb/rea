@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   browser-smoke:
@@ -26,6 +26,16 @@ jobs:
         run: |
           npm install --no-save @playwright/test
           npx playwright install --with-deps chromium
+      - name: Format sandbox files and commit formatter output
+        run: |
+          npx oxfmt --write film-sandbox
+          if ! git diff --quiet -- film-sandbox; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add film-sandbox
+            git commit -m 'style(film-sandbox): format sandbox sources [skip ci]'
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
       - name: Start static server
         run: |
           python -m http.server 4173 --directory film-sandbox > /tmp/film-sandbox-server.log 2>&1 &
