@@ -84,7 +84,8 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     { timeout: 12000 },
   );
   await page.waitForTimeout(450);
-  await page.locator("#rec").click();
+  await expect(page.locator("#recording-dot")).toBeVisible();
+  await page.locator("#recording-dot").click();
   await expect(page.locator("#status")).toHaveText("Take saved locally", {
     timeout: 15000,
   });
