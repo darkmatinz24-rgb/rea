@@ -204,7 +204,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("custom-character-1");
     const before = actor.model.position.toArray();
-    const moved = d.tryMoveActor("custom-character-1", [0, 0, -2]);
+    const moved = d.moveActorByJoystick("custom-character-1", 0, -1, 1);
     return { moved, before, after: actor.model.position.toArray() };
   });
   expect(blockedMove.moved).toBe(false);
