@@ -12,6 +12,8 @@ export class TakeRecorder {
     this.dataEvents = 0;
     this.totalBytes = 0;
     this.videoTrack = null;
+    this.captureCanvas = null;
+    this.captureContext = null;
   }
   async start() {
     if (!window.MediaRecorder)
@@ -23,7 +25,20 @@ export class TakeRecorder {
     ];
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
-    const video = this.canvas.captureStream(30);
+    this.captureCanvas = document.createElement("canvas");
+    this.captureCanvas.width = this.canvas.width;
+    this.captureCanvas.height = this.canvas.height;
+    this.captureContext = this.captureCanvas.getContext("2d");
+    if (!this.captureContext)
+      throw new Error("The browser could not create a recording canvas.");
+    this.captureContext.drawImage(
+      this.canvas,
+      0,
+      0,
+      this.captureCanvas.width,
+      this.captureCanvas.height,
+    );
+    const video = this.captureCanvas.captureStream(30);
     this.videoTrack = video.getVideoTracks()[0] || null;
     const tracks = [
       ...video.getVideoTracks(),
@@ -82,6 +97,8 @@ export class TakeRecorder {
       } finally {
         this.stream.getTracks().forEach((track) => track.stop());
         this.videoTrack = null;
+        this.captureCanvas = null;
+        this.captureContext = null;
       }
     };
     this.started = Date.now();
@@ -90,7 +107,23 @@ export class TakeRecorder {
     this.onState("recording");
   }
   captureFrame() {
-    if (this.recorder?.state === "recording") this.videoTrack?.requestFrame?.();
+    if (this.recorder?.state !== "recording" || !this.captureCanvas) return;
+    if (
+      this.captureCanvas.width !== this.canvas.width ||
+      this.captureCanvas.height !== this.canvas.height
+    ) {
+      this.captureCanvas.width = this.canvas.width;
+      this.captureCanvas.height = this.canvas.height;
+      this.captureContext = this.captureCanvas.getContext("2d");
+    }
+    this.captureContext?.drawImage(
+      this.canvas,
+      0,
+      0,
+      this.captureCanvas.width,
+      this.captureCanvas.height,
+    );
+    this.videoTrack?.requestFrame?.();
   }
   stop() {
     if (this.recorder?.state === "recording") this.recorder.stop();
