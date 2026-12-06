@@ -2155,7 +2155,11 @@ function loop(now) {
   for (const a of actors.values()) {
     a.mixer.update(elapsed);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
-    if (a === actors.get(selected) && !playing && joystickInput.lengthSq() > 0.015) {
+    if (
+      a === actors.get(selected) &&
+      !playing &&
+      joystickInput.lengthSq() > 0.015
+    ) {
       moveActorByJoystick(
         a,
         joystickInput.x,
