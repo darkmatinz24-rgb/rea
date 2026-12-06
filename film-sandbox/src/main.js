@@ -55,13 +55,18 @@ flash.position.set(0, 3, 0);
 scene.add(flash);
 const audio = new (window.AudioContext || window.webkitAudioContext)(),
   audioOut = audio.createMediaStreamDestination(),
-  silence = audio.createOscillator(),
-  silenceGain = audio.createGain();
-silence.frequency.value = 20;
-silenceGain.gain.value = 0.01;
-silence.connect(silenceGain);
-silenceGain.connect(audioOut);
-silence.start();
+  noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate),
+  noiseSource = audio.createBufferSource(),
+  noiseGain = audio.createGain();
+const noiseSamples = noiseBuffer.getChannelData(0);
+for (let i = 0; i < noiseSamples.length; i++)
+  noiseSamples[i] = Math.random() * 2 - 1;
+noiseSource.buffer = noiseBuffer;
+noiseSource.loop = true;
+noiseGain.gain.value = 0.01;
+noiseSource.connect(noiseGain);
+noiseGain.connect(audioOut);
+noiseSource.start();
 const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   if (state === "recording") {
     document.querySelector("#director").classList.add("recording");
