@@ -286,7 +286,10 @@ async function load() {
     if (!r.ok) throw Error("Scene JSON failed to load");
     return r.json();
   });
-  const savedAssets = await getAssetRecords();
+  const savedAssets = await getAssetRecords().catch((error) => {
+    showToast("Local asset storage is unavailable: " + error.message);
+    return [];
+  });
   const removedDefaults = new Set(
     savedAssets.filter((x) => x.type === "removed-actor").map((x) => x.name),
   );
@@ -332,7 +335,7 @@ async function load() {
   loading.hidden = true;
   buildUI();
   applyLighting("day");
-  applyCamera("wide", "hero1");
+  applyCamera("wide", selected);
   applyTime(0, true);
   void renderTakes();
   status.textContent = "Ready · Shot 01";
@@ -1075,9 +1078,7 @@ function updateLocatorPing(now) {
   const elapsed = (now - locatorPing.started) / 1000;
   if (
     elapsed >= 1 ||
-    !actors.has(
-      [...actors].find(([, value]) => value === locatorPing.actor)?.[0],
-    )
+    actors.get(locatorPing.actor.def.id) !== locatorPing.actor
   ) {
     scene.remove(locatorPing.group);
     locatorPing.group.traverse((node) => {
