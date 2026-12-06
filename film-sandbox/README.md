@@ -1,12 +1,12 @@
-# Workflow Studio — Film Sandbox Phase 2
+# Workflow Studio — Film Sandbox Phase 4
 
 A phone-first, browser-only Three.js scene director. No bundler or build step. Three.js and addons are loaded from the v0.160.0 import map.
 
 ## Workflow Studio
 
-- **Stage:** Clear/Rain weather, Day/Golden Hour/Night lighting and 0–100 fog density.
-- **World:** Reserved placeholder for future props.
-- **Actors:** Select a cast member and trigger Idle, Run or Punch when that clip exists on the loaded character.
+- **Stage:** Clear/Rain weather, Day/Golden Hour/Night lighting, 0–100 fog density, Studio Grid/Concrete/Grass ground materials, and local background image plates.
+- **World:** Import GLB props, spawn native crates/barrels/walls, and attach imported props to character bones.
+- **Actors:** Import and persist local GLB characters in IndexedDB, restore them on reload, select/locate characters with a one-second locator ping, remove characters, and trigger available animation overrides.
 - **Camera:** Wide, Medium, Close, Low and Dutch presets, camera shake, and touch-enabled OrbitControls Free Look. Disabling Free Look returns to the selected cinematic preset and selected actor.
 - **Director:** Play/Pause/Reset, a seekable timeline, 35% slow motion, WebM recording and local take management.
 
@@ -23,3 +23,11 @@ The current `main` branch actor loader uses the Three.js r160 `RobotExpressive.g
 ## Recording
 
 The recorder continues to use canvas capture, Web Audio and MediaRecorder, with IndexedDB take storage. Browser codec support varies. Recording is local to the device; no uploads or cloud rendering occur.
+
+## Local assets and world building
+
+Imported character and prop GLB files are stored in browser IndexedDB and restored on the same browser/device. Removing a default cast member stores a local tombstone so it remains removed after refresh. Clearing site storage removes these locally stored assets.
+
+The stage floor spans 10,000 world units; free-look OrbitControls clamp the polar angle and limit zoom distance to 50 units. Ground materials can be switched between Studio Grid, Concrete, and Grass. Background plates are local image files applied to the scene background.
+
+The World panel can spawn primitive crates, barrels, and walls. Imported GLB props can be parented to any discovered character bone, including hand bones where present. Bone names depend on the imported rig.

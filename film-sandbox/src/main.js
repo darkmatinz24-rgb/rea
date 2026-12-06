@@ -4,6 +4,11 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TakeRecorder, renderTakes, downloadAll } from "./recorder.js";
+import {
+  getAssetRecords,
+  putAssetRecord,
+  deleteAssetRecord,
+} from "./asset-storage.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -31,7 +36,7 @@ controls.enabled = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.minDistance = 1.8;
-controls.maxDistance = Infinity;
+controls.maxDistance = 50;
 controls.minPolarAngle = 0.1;
 controls.maxPolarAngle = Math.PI - 0.1;
 camera.far = 10000;
@@ -94,7 +99,8 @@ function applyLighting(name) {
     },
   };
   const p = presets[name] || presets.day;
-  scene.background.setHex(p.bg);
+  if (!backgroundPlate && scene.background?.isColor)
+    scene.background.setHex(p.bg);
   hemi.color.setHex(p.sky);
   hemi.groundColor.setHex(p.ground);
   hemi.intensity = p.hemi;
@@ -183,13 +189,13 @@ function updateRain(dt) {
 }
 
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(80, 80),
+  new THREE.PlaneGeometry(10000, 10000),
   new THREE.MeshStandardMaterial({ color: 0x182333, roughness: 0.92 }),
 );
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-const grid = new THREE.GridHelper(50, 50, 0x35506b, 0x26384c);
+const grid = new THREE.GridHelper(10000, 1000, 0x35506b, 0x26384c);
 grid.position.y = 0.012;
 grid.material.transparent = true;
 grid.material.opacity = 0.24;
@@ -234,6 +240,8 @@ const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
 let shot,
   actors = new Map(),
   importedProps = [],
+  backgroundPlate = null,
+  locatorPing = null,
   nextImportedActor = 1,
   autoForward = false,
   movementSpeed = 2,
@@ -278,9 +286,17 @@ async function load() {
     if (!r.ok) throw Error("Scene JSON failed to load");
     return r.json();
   });
+  const savedAssets = await getAssetRecords().catch((error) => {
+    showToast("Local asset storage is unavailable: " + error.message);
+    return [];
+  });
+  const removedDefaults = new Set(
+    savedAssets.filter((x) => x.type === "removed-actor").map((x) => x.name),
+  );
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(MODEL_URL);
   for (const def of shot.actors) {
+    if (removedDefaults.has(def.id)) continue;
     const model = SkeletonUtils.clone(gltf.scene);
     model.traverse((o) => {
       if (o.isMesh) {
@@ -314,11 +330,17 @@ async function load() {
       movementOffset: new THREE.Vector3(),
     });
   }
+  selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
+  await restoreAssets(savedAssets);
   loading.hidden = true;
   buildUI();
   applyLighting("day");
-  applyCamera("wide", "hero1");
   applyTime(0, true);
+  const initialShotCamera = scriptedCamera(0);
+  applyCamera(
+    initialShotCamera.preset,
+    selected || initialShotCamera.target || shot.camera.target,
+  );
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
@@ -326,6 +348,8 @@ function refreshActorList() {
   const actorBox = document.querySelector("#actor-list");
   actorBox.replaceChildren();
   for (const [id, a] of actors) {
+    const row = document.createElement("div");
+    row.className = "actor-row";
     const b = document.createElement("button");
     b.className = "actor-choice" + (id === selected ? " active" : "");
     b.textContent =
@@ -333,7 +357,7 @@ function refreshActorList() {
     b.onclick = () => {
       selected = id;
       actorBox
-        .querySelectorAll("button")
+        .querySelectorAll(".actor-choice")
         .forEach((x) => x.classList.toggle("active", x === b));
       if (freeLook)
         controls.target
@@ -341,8 +365,18 @@ function refreshActorList() {
           .add(new THREE.Vector3(0, 1.1, 0));
       else applyCamera(currentPreset, selected);
       drawAnimations();
+      renderAttachmentControls();
+      pingActor(a);
     };
-    actorBox.append(b);
+    const remove = document.createElement("button");
+    remove.className = "actor-remove";
+    remove.type = "button";
+    remove.textContent = "🗑";
+    remove.title = "Remove " + b.textContent;
+    remove.setAttribute("aria-label", "Remove " + b.textContent);
+    remove.onclick = () => removeCharacter(id);
+    row.append(b, remove);
+    actorBox.append(row);
   }
 }
 function buildUI() {
@@ -404,6 +438,24 @@ function buildUI() {
     document.querySelector("#character-file").click();
   document.querySelector("#import-prop").onclick = () =>
     document.querySelector("#prop-file").click();
+  document.querySelector("#import-background").onclick = () =>
+    document.querySelector("#background-file").click();
+  document.querySelector("#background-file").onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) applyBackgroundImage(file);
+    e.target.value = "";
+  };
+  document.querySelectorAll("[data-ground]").forEach((b) => {
+    b.onclick = () => setGround(b.dataset.ground);
+  });
+  document.querySelector("#spawn-crate").onclick = () =>
+    spawnNativeProp("crate");
+  document.querySelector("#spawn-barrel").onclick = () =>
+    spawnNativeProp("barrel");
+  document.querySelector("#spawn-wall").onclick = () => spawnNativeProp("wall");
+  document.querySelector("#attach-actor").onchange = renderBoneOptions;
+  document.querySelector("#attach-to-bone").onclick = attachSelectedProp;
+  document.querySelector("#detach-prop").onclick = detachSelectedProp;
   document.querySelector("#character-file").onchange = (e) => {
     const file = e.target.files?.[0];
     if (file) importCharacter(file);
@@ -414,6 +466,7 @@ function buildUI() {
     if (file) importProp(file);
     e.target.value = "";
   };
+  renderAttachmentControls();
   document.querySelector("#slow-mo").onchange = (e) =>
     (slowMotion = e.target.checked);
   document.querySelector("#play").onclick = play;
@@ -467,6 +520,9 @@ function setFreeLook(enabled) {
   freeLook = enabled;
   controls.enabled = enabled;
   if (enabled) {
+    baseCameraRoll = 0;
+    camera.up.set(0, 1, 0);
+    camera.rotation.z = 0;
     const target = actors.get(selected)?.model.position || new THREE.Vector3();
     controls.target.copy(target).add(new THREE.Vector3(0, 1.1, 0));
     controls.update();
@@ -524,6 +580,13 @@ function drawAnimations() {
   const box = document.querySelector("#animation-actions");
   box.replaceChildren();
   const a = actors.get(selected);
+  if (!a) {
+    const empty = document.createElement("p");
+    empty.className = "asset-empty";
+    empty.textContent = "Import a character to add performance controls.";
+    box.append(empty);
+    return;
+  }
   const desired = [
     { label: "Idle", match: (n) => /^idle/i.test(n) },
     { label: "Walk", match: (n) => /walk|walking/i.test(n) },
@@ -572,135 +635,471 @@ function prepareImportedModel(model) {
     }
   });
 }
-function importCharacter(file) {
-  const url = URL.createObjectURL(file),
-    loader = new GLTFLoader();
-  loader.load(
-    url,
-    async (gltf) => {
-      URL.revokeObjectURL(url);
+async function loadCharacterAsset(blob, name, id, persist = false) {
+  const loader = new GLTFLoader();
+  try {
+    const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
+    const model = gltf.scene;
+    prepareImportedModel(model);
+    const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
+    if (!clips.size) {
+      const canonicalSources = [
+        { name: "Idle", file: "idle.json" },
+        { name: "Walking", file: "walk.json" },
+        { name: "Running", file: "run.json" },
+        { name: "Punch", file: "punch.json" },
+      ];
+      const retargeted = await Promise.all(
+        canonicalSources.map(async (source) => {
+          try {
+            const response = await fetch(
+              "https://three.ws/animations/clips/" + source.file,
+            );
+            if (!response.ok)
+              throw new Error("Animation source unavailable: " + source.file);
+            const clip = parseClipJSON(await response.json(), source.name);
+            const result = retargetClipToObject(clip, model);
+            if (!result.clip) {
+              console.warn(
+                "Retarget coverage too low for",
+                source.name,
+                result.coverage,
+              );
+              return null;
+            }
+            return [source.name, result.clip];
+          } catch (error) {
+            console.warn("Animation retarget skipped:", source.name, error);
+            return null;
+          }
+        }),
+      );
+      for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
+    }
+    const actorId = id || "custom-character-" + nextImportedActor++;
+    const importedIndex = /^custom-character-(\d+)$/.exec(actorId);
+    if (importedIndex)
+      nextImportedActor = Math.max(
+        nextImportedActor,
+        Number(importedIndex[1]) + 1,
+      );
+    const origin = actors.get(selected)?.model.position || new THREE.Vector3();
+    model.position.copy(origin).add(new THREE.Vector3(1.5, 0, 0));
+    model.rotation.y = actors.get(selected)?.model.rotation.y || 0;
+    scene.add(model);
+    const def = {
+      id: actorId,
+      label: name.replace(/\.glb$/i, ""),
+      spawn: { pos: model.position.toArray(), rotY: model.rotation.y },
+      clips: [],
+      transform: [
+        { time: 0, pos: model.position.toArray() },
+        { time: shot.duration, pos: model.position.toArray() },
+      ],
+    };
+    actors.set(actorId, {
+      def,
+      model,
+      mixer: new THREE.AnimationMixer(model),
+      clips,
+      actions: new Map(),
+      active: null,
+      activeName: null,
+      movementOffset: new THREE.Vector3(),
+    });
+    if (persist) {
       try {
-        const model = gltf.scene;
-        prepareImportedModel(model);
-        const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
-        if (!clips.size) {
-          const canonicalSources = [
-            { name: "Idle", file: "idle.json" },
-            { name: "Walking", file: "walk.json" },
-            { name: "Running", file: "run.json" },
-            { name: "Punch", file: "punch.json" },
-          ];
-          const retargeted = await Promise.all(
-            canonicalSources.map(async (source) => {
-              try {
-                const response = await fetch(
-                  "https://three.ws/animations/clips/" + source.file,
-                );
-                if (!response.ok)
-                  throw new Error(
-                    "Animation source unavailable: " + source.file,
-                  );
-                const clip = parseClipJSON(await response.json(), source.name);
-                const result = retargetClipToObject(clip, model);
-                if (!result.clip) {
-                  console.warn(
-                    "Retarget coverage too low for",
-                    source.name,
-                    result.coverage,
-                  );
-                  return null;
-                }
-                return [source.name, result.clip];
-              } catch (error) {
-                console.warn("Animation retarget skipped:", source.name, error);
-                return null;
-              }
-            }),
-          );
-          for (const entry of retargeted)
-            if (entry) clips.set(entry[0], entry[1]);
-        }
-        const id = "custom-character-" + nextImportedActor++;
-        const origin =
-          actors.get(selected)?.model.position || new THREE.Vector3();
-        model.position.copy(origin).add(new THREE.Vector3(1.5, 0, 0));
-        model.rotation.y = actors.get(selected)?.model.rotation.y || 0;
-        scene.add(model);
-        const def = {
-          id,
-          label: file.name.replace(/\.glb$/i, ""),
-          spawn: { pos: model.position.toArray(), rotY: model.rotation.y },
-          clips: [],
-          transform: [
-            { time: 0, pos: model.position.toArray() },
-            { time: shot.duration, pos: model.position.toArray() },
-          ],
-        };
-        actors.set(id, {
-          def,
-          model,
-          mixer: new THREE.AnimationMixer(model),
-          clips,
-          actions: new Map(),
-          active: null,
-          activeName: null,
-          movementOffset: new THREE.Vector3(),
+        await putAssetRecord({
+          id: actorId,
+          type: "character",
+          name,
+          blob,
+          updatedAt: Date.now(),
         });
-        selected = id;
-        refreshActorList();
-        drawAnimations();
-        status.textContent = "Imported character · " + file.name;
-        if (!clips.size)
-          showToast(
-            "Character loaded, but no compatible animation could be retargeted.",
-          );
       } catch (error) {
-        console.error(error);
-        showToast("Character import failed: " + error.message);
+        showToast(
+          "Character loaded, but local persistence failed: " + error.message,
+        );
       }
+    }
+    selected = actorId;
+    refreshActorList();
+    drawAnimations();
+    renderAttachmentControls();
+    status.textContent = "Imported character · " + name;
+    if (!clips.size)
+      showToast(
+        "Character loaded, but no compatible animation could be retargeted.",
+      );
+    return actors.get(actorId);
+  } catch (error) {
+    console.error(error);
+    showToast("Character import failed: " + error.message);
+    throw error;
+  }
+}
+function importCharacter(file) {
+  const id = "custom-character-" + nextImportedActor++;
+  void loadCharacterAsset(file, file.name, id, true).catch(() => {});
+}
+async function addImportedProp(
+  blob,
+  name,
+  id,
+  persist = false,
+  attachment = null,
+) {
+  const loader = new GLTFLoader();
+  try {
+    const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
+    const model = gltf.scene;
+    prepareImportedModel(model);
+    const anchor = actors.get(selected)?.model.position || new THREE.Vector3();
+    model.position.copy(anchor).add(new THREE.Vector3(0, 0, -2));
+    scene.add(model);
+    const prop = {
+      id: id || "imported-prop-" + Date.now(),
+      name,
+      model,
+      kind: "imported",
+      attachment,
+    };
+    importedProps.push(prop);
+    if (persist) {
+      try {
+        await putAssetRecord({
+          id: prop.id,
+          type: "prop",
+          name,
+          blob,
+          attachment,
+          updatedAt: Date.now(),
+        });
+      } catch (error) {
+        showToast(
+          "Prop loaded, but local persistence failed: " + error.message,
+        );
+      }
+    }
+    renderWorldProps();
+    renderAttachmentControls();
+    status.textContent = "Imported prop · " + name;
+    return prop;
+  } catch (error) {
+    console.error(error);
+    showToast("Prop import failed: " + error.message);
+    throw error;
+  }
+}
+function importProp(file) {
+  void addImportedProp(
+    file,
+    file.name,
+    "imported-prop-" +
+      Date.now() +
+      "-" +
+      Math.random().toString(36).slice(2, 7),
+    true,
+  ).catch(() => {});
+}
+async function restoreAssets(records) {
+  for (const record of records) {
+    if (!record.blob) continue;
+    try {
+      if (record.type === "character")
+        await loadCharacterAsset(record.blob, record.name, record.id, false);
+      else if (record.type === "prop")
+        await addImportedProp(
+          record.blob,
+          record.name,
+          record.id,
+          false,
+          record.attachment || null,
+        );
+    } catch (error) {
+      console.warn("Saved asset could not be restored:", record.name, error);
+    }
+  }
+  for (const prop of importedProps)
+    if (prop.attachment) applyPropAttachment(prop, prop.attachment);
+}
+function renderWorldProps() {
+  const list = document.querySelector("#world-props");
+  if (!list) return;
+  list.replaceChildren();
+  if (!importedProps.length) {
+    const empty = document.createElement("p");
+    empty.className = "asset-empty";
+    empty.textContent = "No props yet. Import or spawn a prop.";
+    list.append(empty);
+    return;
+  }
+  for (const prop of importedProps) {
+    const item = document.createElement("div");
+    item.className = "asset-item";
+    item.textContent = prop.name + (prop.attachment ? " · attached" : "");
+    list.append(item);
+  }
+}
+function renderAttachmentControls() {
+  const propSelect = document.querySelector("#attach-prop");
+  const actorSelect = document.querySelector("#attach-actor");
+  if (!propSelect || !actorSelect) return;
+  propSelect.replaceChildren();
+  const props = importedProps.filter((p) => p.kind === "imported");
+  for (const prop of props) propSelect.add(new Option(prop.name, prop.id));
+  if (!props.length) propSelect.add(new Option("No imported props", ""));
+  actorSelect.replaceChildren();
+  for (const [id, actor] of actors)
+    actorSelect.add(new Option(actor.def.label || id, id));
+  if (!actors.size) actorSelect.add(new Option("No characters", ""));
+  if (selected && actors.has(selected)) actorSelect.value = selected;
+  renderBoneOptions();
+}
+function renderBoneOptions() {
+  const boneSelect = document.querySelector("#attach-bone");
+  const actorId = document.querySelector("#attach-actor")?.value;
+  if (!boneSelect) return;
+  boneSelect.replaceChildren();
+  const actor = actors.get(actorId);
+  const bones = [];
+  actor?.model.traverse((node) => {
+    if (node.isBone) bones.push(node);
+  });
+  bones.sort((a, b) => a.name.localeCompare(b.name));
+  for (const bone of bones) boneSelect.add(new Option(bone.name, bone.name));
+  if (!bones.length) boneSelect.add(new Option("No bones found", ""));
+  const preferred =
+    bones.find((bone) => /right.?hand/i.test(bone.name)) ||
+    bones.find((bone) => /hand/i.test(bone.name));
+  if (preferred) boneSelect.value = preferred.name;
+}
+function findBone(actorId, boneName) {
+  const actor = actors.get(actorId);
+  let found = null;
+  actor?.model.traverse((node) => {
+    if (!found && node.isBone && node.name === boneName) found = node;
+  });
+  return found;
+}
+async function persistPropAttachment(prop) {
+  try {
+    const record = (await getAssetRecords()).find(
+      (item) => item.id === prop.id,
+    );
+    if (record)
+      await putAssetRecord({
+        ...record,
+        attachment: prop.attachment,
+        updatedAt: Date.now(),
+      });
+  } catch (error) {
+    showToast("Could not save prop attachment: " + error.message);
+  }
+}
+function applyPropAttachment(prop, attachment) {
+  const bone = findBone(attachment.actorId, attachment.boneName);
+  if (!bone) return false;
+  bone.attach(prop.model);
+  prop.model.position.set(0, 0, 0);
+  prop.model.rotation.set(0, 0, 0);
+  prop.attachment = attachment;
+  return true;
+}
+function attachSelectedProp() {
+  const prop = importedProps.find(
+    (p) => p.id === document.querySelector("#attach-prop").value,
+  );
+  const actorId = document.querySelector("#attach-actor").value;
+  const boneName = document.querySelector("#attach-bone").value;
+  if (!prop || !actorId || !boneName)
+    return showToast("Select an imported prop, character, and bone first.");
+  if (!applyPropAttachment(prop, { actorId, boneName }))
+    return showToast("That bone could not be found on the selected character.");
+  void persistPropAttachment(prop);
+  renderWorldProps();
+  status.textContent = prop.name + " attached to " + boneName;
+}
+function detachSelectedProp() {
+  const prop = importedProps.find(
+    (p) => p.id === document.querySelector("#attach-prop").value,
+  );
+  if (!prop) return;
+  scene.attach(prop.model);
+  prop.attachment = null;
+  void persistPropAttachment(prop);
+  renderWorldProps();
+  status.textContent = "Prop detached";
+}
+async function removeCharacter(id) {
+  const actor = actors.get(id);
+  if (!actor) return;
+  for (const prop of importedProps) {
+    if (prop.attachment?.actorId === id) {
+      scene.attach(prop.model);
+      prop.attachment = null;
+      void persistPropAttachment(prop);
+    }
+  }
+  actor.mixer.stopAllAction();
+  actor.mixer.uncacheRoot(actor.model);
+  scene.remove(actor.model);
+  actors.delete(id);
+  if (id.startsWith("custom-character-"))
+    await deleteAssetRecord(id).catch((error) => showToast(error.message));
+  else
+    await putAssetRecord({
+      id: "removed:" + id,
+      type: "removed-actor",
+      name: id,
+      updatedAt: Date.now(),
+    }).catch((error) => showToast(error.message));
+  actorOverrides.delete(id);
+  selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
+  refreshActorList();
+  drawAnimations();
+  renderAttachmentControls();
+  if (selected) applyCamera(currentPreset, selected);
+  status.textContent = "Character removed";
+}
+function setGround(type) {
+  const styles = {
+    grid: { color: 0x182333, roughness: 0.92, grid: true },
+    concrete: { color: 0x777d82, roughness: 0.96, grid: false },
+    grass: { color: 0x315d39, roughness: 1, grid: false },
+  };
+  const style = styles[type] || styles.grid;
+  floor.material.color.setHex(style.color);
+  floor.material.roughness = style.roughness;
+  grid.visible = style.grid;
+  document
+    .querySelectorAll("[data-ground]")
+    .forEach((b) => b.classList.toggle("active", b.dataset.ground === type));
+}
+function applyBackgroundImage(file) {
+  if (!file.type.startsWith("image/"))
+    return showToast("Choose a valid image file.");
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(
+    url,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      if (backgroundPlate) backgroundPlate.dispose();
+      backgroundPlate = texture;
+      scene.background = texture;
+      URL.revokeObjectURL(url);
+      status.textContent = "Background plate · " + file.name;
     },
     undefined,
     (error) => {
       URL.revokeObjectURL(url);
+      showToast("Background image failed to load.");
       console.error(error);
-      showToast("Character GLB failed to load.");
     },
   );
 }
-function importProp(file) {
-  const url = URL.createObjectURL(file),
-    loader = new GLTFLoader();
-  loader.load(
-    url,
-    (gltf) => {
-      URL.revokeObjectURL(url);
-      try {
-        const model = gltf.scene;
-        prepareImportedModel(model);
-        const anchor =
-          actors.get(selected)?.model.position || new THREE.Vector3();
-        model.position.copy(anchor).add(new THREE.Vector3(0, 0, -2));
-        scene.add(model);
-        importedProps.push({ name: file.name, model });
-        const list = document.querySelector("#world-props");
-        list.querySelector(".asset-empty")?.remove();
-        const item = document.createElement("div");
-        item.className = "asset-item";
-        item.textContent = file.name;
-        list.append(item);
-        status.textContent = "Imported prop · " + file.name;
-      } catch (error) {
-        console.error(error);
-        showToast("Prop import failed: " + error.message);
-      }
-    },
-    undefined,
-    (error) => {
-      URL.revokeObjectURL(url);
-      console.error(error);
-      showToast("Prop GLB failed to load.");
-    },
+function spawnNativeProp(type) {
+  const material = new THREE.MeshStandardMaterial({
+    color: type === "barrel" ? 0x9a633e : type === "wall" ? 0x8a929c : 0x8d6a43,
+    roughness: 0.82,
+  });
+  let geometry, name;
+  if (type === "barrel") {
+    geometry = new THREE.CylinderGeometry(0.55, 0.55, 1.35, 18);
+    name = "Barrel";
+  } else if (type === "wall") {
+    geometry = new THREE.BoxGeometry(5, 3, 0.3);
+    name = "Wall";
+  } else {
+    geometry = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+    name = "Crate";
+  }
+  const model = new THREE.Mesh(geometry, material);
+  model.castShadow = true;
+  model.receiveShadow = true;
+  const anchor = actors.get(selected)?.model.position || new THREE.Vector3();
+  model.position
+    .copy(anchor)
+    .add(
+      new THREE.Vector3(
+        (importedProps.length % 3) * 1.8,
+        type === "wall" ? 1.5 : type === "barrel" ? 0.68 : 0.6,
+        -2 - Math.floor(importedProps.length / 3) * 1.8,
+      ),
+    );
+  scene.add(model);
+  importedProps.push({
+    id: "native-" + Date.now() + "-" + importedProps.length,
+    name,
+    model,
+    kind: "native",
+    attachment: null,
+  });
+  renderWorldProps();
+  renderAttachmentControls();
+  status.textContent = "Spawned " + name;
+}
+function pingActor(actor) {
+  if (locatorPing) {
+    scene.remove(locatorPing.group);
+    locatorPing.group.traverse((node) => {
+      node.geometry?.dispose();
+      if (node.material) node.material.dispose();
+    });
+  }
+  const group = new THREE.Group();
+  const ringMaterial = new THREE.MeshBasicMaterial({
+    color: 0x54f0c7,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beamMaterial = new THREE.MeshBasicMaterial({
+    color: 0x54f0c7,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.7, 0.055, 8, 48),
+    ringMaterial,
   );
+  ring.rotation.x = -Math.PI / 2;
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.11, 2.4, 12, 1, true),
+    beamMaterial,
+  );
+  beam.position.y = 1.25;
+  group.add(ring, beam);
+  group.position.copy(actor.model.position);
+  group.position.y = 0.04;
+  scene.add(group);
+  locatorPing = { group, actor, started: performance.now() };
+}
+function updateLocatorPing(now) {
+  if (!locatorPing) return;
+  const elapsed = (now - locatorPing.started) / 1000;
+  if (
+    elapsed >= 1 ||
+    actors.get(locatorPing.actor.def.id) !== locatorPing.actor
+  ) {
+    scene.remove(locatorPing.group);
+    locatorPing.group.traverse((node) => {
+      node.geometry?.dispose();
+      if (node.material) node.material.dispose();
+    });
+    locatorPing = null;
+    return;
+  }
+  const t = elapsed;
+  locatorPing.group.position.x = locatorPing.actor.model.position.x;
+  locatorPing.group.position.z = locatorPing.actor.model.position.z;
+  locatorPing.group.scale.setScalar(0.85 + Math.sin(t * Math.PI * 4) * 0.18);
+  locatorPing.group.children.forEach((node) => {
+    node.material.opacity =
+      (node === locatorPing.group.children[0] ? 0.95 : 0.32) * (1 - t);
+  });
 }
 function playActor(a, name, fade = 0.2, loop = false) {
   const clip = a.clips.get(name);
@@ -750,9 +1149,12 @@ function scriptedCamera(t) {
   );
 }
 function applyCamera(preset, targetId) {
-  const p = PRESETS[preset] || PRESETS.wide,
-    target =
-      actors.get(targetId || "hero1")?.model.position || new THREE.Vector3();
+  const p = PRESETS[preset] || PRESETS.wide;
+  const targetActor =
+    actors.get(targetId || "hero1") ||
+    actors.get(selected) ||
+    actors.values().next().value;
+  const target = targetActor?.model.position || new THREE.Vector3();
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
   camera.fov = p.fov;
@@ -888,6 +1290,7 @@ function loop(now) {
   }
   updateRain(elapsed);
   if (controls.enabled) controls.update();
+  updateLocatorPing(now);
   camera.rotation.z =
     baseCameraRoll + (cameraShake ? Math.sin(now * 0.035) * 0.003 : 0);
   document.querySelector("#timer").textContent =
