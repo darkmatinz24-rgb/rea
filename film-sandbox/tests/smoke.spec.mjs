@@ -45,11 +45,14 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#animation-actions button")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /Import Custom Character/ })).toBeVisible();
   await expect(page.locator("#auto-forward")).not.toBeChecked();
-  await page.locator("#auto-forward").check();
+  await page.locator('label.switch-row:has(#auto-forward)').click();
   await expect(page.locator("#auto-forward")).toBeChecked();
-  await page.locator("#movement-speed").fill("3.4");
+  await page.locator("#movement-speed").evaluate((el) => {
+    el.value = "3.4";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await expect(page.locator("#movement-speed-value")).toHaveText("3.4 u/s");
-  await page.locator("#auto-forward").uncheck();
+  await page.locator('label.switch-row:has(#auto-forward)').click();
   await page.locator("#import-character").click();
   await expect(page.locator("#character-file")).toHaveAttribute("accept", ".glb");
   await page.locator('[data-tab="world"]').click();
