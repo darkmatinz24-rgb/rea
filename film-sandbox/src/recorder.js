@@ -113,12 +113,15 @@ export class TakeRecorder {
   }
   captureFrame() {
     if (this.recorder?.state !== "recording" || !this.captureCanvas) return;
+    const scale = Math.min(1, 960 / this.canvas.width);
+    const width = Math.round(this.canvas.width * scale);
+    const height = Math.round(this.canvas.height * scale);
     if (
-      this.captureCanvas.width !== this.canvas.width ||
-      this.captureCanvas.height !== this.canvas.height
+      this.captureCanvas.width !== width ||
+      this.captureCanvas.height !== height
     ) {
-      this.captureCanvas.width = this.canvas.width;
-      this.captureCanvas.height = this.canvas.height;
+      this.captureCanvas.width = width;
+      this.captureCanvas.height = height;
       this.captureContext = this.captureCanvas.getContext("2d");
     }
     this.captureContext?.drawImage(
