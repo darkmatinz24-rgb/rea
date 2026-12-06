@@ -190,7 +190,7 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
-const grid = new THREE.GridHelper(10000, 200, 0x35506b, 0x26384c);
+const grid = new THREE.GridHelper(10000, 1000, 0x35506b, 0x26384c);
 grid.position.y = 0.012;
 grid.material.transparent = true;
 grid.material.opacity = 0.24;
@@ -646,6 +646,8 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
+    const importedIndex = /^custom-character-(\\d+)$/.exec(actorId);
+    if (importedIndex) nextImportedActor = Math.max(nextImportedActor, Number(importedIndex[1]) + 1);
     const origin = actors.get(selected)?.model.position || new THREE.Vector3();
     model.position.copy(origin).add(new THREE.Vector3(1.5, 0, 0));
     model.rotation.y = actors.get(selected)?.model.rotation.y || 0;
