@@ -25,7 +25,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
-const controls=new OrbitControls(camera,canvas);controls.enabled=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=0;controls.maxDistance=Infinity;controls.minPolarAngle=0.1;controls.maxPolarAngle=Math.PI-0.1;camera.far=10000;camera.updateProjectionMatrix();
+const controls=new OrbitControls(camera,canvas);controls.enabled=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=1.8;controls.maxDistance=Infinity;controls.minPolarAngle=0.1;controls.maxPolarAngle=Math.PI-0.1;camera.far=10000;camera.updateProjectionMatrix();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -257,7 +257,7 @@ function importCharacter(file){
    const id="custom-character-"+nextImportedActor++;
    const origin=actors.get(selected)?.model.position||new THREE.Vector3();
    model.position.copy(origin).add(new THREE.Vector3(1.5,0,0));model.rotation.y=actors.get(selected)?.model.rotation.y||0;scene.add(model);
-   const def={id,label:file.name.replace(/\.glb$/i,""),spawn:{pos:model.position.toArray(),rotY:model.rotation.y},clips:[],transform:[]};
+   const def={id,label:file.name.replace(/\.glb$/i,""),spawn:{pos:model.position.toArray(),rotY:model.rotation.y},clips:[],transform:[{time:0,pos:model.position.toArray()},{time:shot.duration,pos:model.position.toArray()}]};
    actors.set(id,{def,model,mixer:new THREE.AnimationMixer(model),clips,actions:new Map(),active:null,activeName:null,movementOffset:new THREE.Vector3()});
    selected=id;refreshActorList();drawAnimations();
    status.textContent="Imported character · "+file.name;
@@ -439,7 +439,7 @@ function loop(now) {
   for (const a of actors.values()) {
     a.mixer.update(animationDelta);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
-    if (autoForward && locomotion) {
+    if (autoForward && a === actors.get(selected) && locomotion) {
       const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(a.model.quaternion).normalize();
       a.movementOffset.addScaledVector(forward, movementSpeed * animationDelta);
       a.model.position.addScaledVector(forward, movementSpeed * animationDelta);
