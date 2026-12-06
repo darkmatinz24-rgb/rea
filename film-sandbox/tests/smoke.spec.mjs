@@ -217,13 +217,14 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
-    const moved = d.tryMoveActor("hero1", [0, -5, 0]);
+    actor.model.position.y = -10;
+    const clamped = d.clampActorToFloor("hero1");
     return {
-      moved,
+      clamped,
       bottomY: actor.model.position.y + actor.collisionLocalBox.min.y,
     };
   });
-  expect(floorClamp.moved).toBe(true);
+  expect(floorClamp.clamped).toBe(true);
   expect(floorClamp.bottomY).toBeGreaterThanOrEqual(-0.001);
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
