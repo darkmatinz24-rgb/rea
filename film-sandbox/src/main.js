@@ -139,9 +139,21 @@ function sampleBackgroundFogColor(texture) {
     const sample = document.createElement("canvas");
     sample.width = sample.height = 1;
     const context = sample.getContext("2d", { willReadFrequently: true });
-    context.drawImage(image, Math.floor(width / 2), Math.floor(height / 2), 1, 1, 0, 0, 1, 1);
+    context.drawImage(
+      image,
+      Math.floor(width / 2),
+      Math.floor(height / 2),
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+    );
     const pixel = context.getImageData(0, 0, 1, 1).data;
-    fogColor.setRGB(pixel[0] / 255, pixel[1] / 255, pixel[2] / 255).convertSRGBToLinear();
+    fogColor
+      .setRGB(pixel[0] / 255, pixel[1] / 255, pixel[2] / 255)
+      .convertSRGBToLinear();
     updateFog();
   } catch (error) {
     console.warn("Could not sample background plate for fog color:", error);
@@ -446,7 +458,9 @@ function buildUI() {
   const blurToggle = document.querySelector("#cinematic-blur");
   blurToggle.onchange = (e) => {
     cinematicBlur = e.target.checked;
-    status.textContent = cinematicBlur ? "Cinematic blur enabled" : "Cinematic blur disabled";
+    status.textContent = cinematicBlur
+      ? "Cinematic blur enabled"
+      : "Cinematic blur disabled";
   };
   const fog = document.querySelector("#fog-density");
   fog.oninput = () => {
@@ -660,15 +674,20 @@ function drawAnimations() {
     b.className = "action-button";
     b.textContent = item.label;
     b.disabled = !name;
-    b.title = name ? "Play " + name : "This character has no " + item.label + " clip";
+    b.title = name
+      ? "Play " + name
+      : "This character has no " + item.label + " clip";
     b.onclick = () => {
       actorOverrides.set(selected, {
         name,
-        until: a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
+        until:
+          a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
       });
       playActor(a, name, 0.18, item.loop === true);
       status.textContent = selected + " · " + item.label + " override";
-      box.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
+      box
+        .querySelectorAll("button")
+        .forEach((x) => x.classList.toggle("active", x === b));
     };
     box.append(b);
   });
@@ -1368,13 +1387,20 @@ function loop(now) {
       (Math.sin(t * 5.3) + Math.sin(t * 13.1) * 0.35) * 0.0016,
       (Math.sin(t * 8.9) + Math.sin(t * 17.3) * 0.3) * 0.0022,
     );
-    camera.quaternion.copy(cameraBaseQuaternion).multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
+    camera.quaternion
+      .copy(cameraBaseQuaternion)
+      .multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
   } else camera.quaternion.copy(cameraBaseQuaternion);
   updateLocatorPing(now);
   const focusActor = actors.get(selected);
   if (focusActor) {
-    const focusPoint = focusActor.model.position.clone().add(new THREE.Vector3(0, 1.1, 0));
-    bokehPass.uniforms.focus.value = Math.max(0.1, camera.position.distanceTo(focusPoint));
+    const focusPoint = focusActor.model.position
+      .clone()
+      .add(new THREE.Vector3(0, 1.1, 0));
+    bokehPass.uniforms.focus.value = Math.max(
+      0.1,
+      camera.position.distanceTo(focusPoint),
+    );
   }
   if (cinematicBlur) composer.render();
   else renderer.render(scene, camera);
@@ -1404,9 +1430,15 @@ if (new URLSearchParams(location.search).has("test")) {
     controls,
     composer,
     bokehPass,
-    get cinematicBlur() { return cinematicBlur; },
-    get slowMotion() { return slowMotion; },
-    get cameraShake() { return cameraShake; },
+    get cinematicBlur() {
+      return cinematicBlur;
+    },
+    get slowMotion() {
+      return slowMotion;
+    },
+    get cameraShake() {
+      return cameraShake;
+    },
   };
 }
 load()
