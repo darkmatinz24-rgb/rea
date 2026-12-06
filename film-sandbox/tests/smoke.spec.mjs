@@ -1,5 +1,46 @@
 import { test, expect } from "@playwright/test";
 
+function minimalGlb() {
+  const positions = Buffer.alloc(36);
+  [
+    0, 0, 0,
+    1, 0, 0,
+    0, 1, 0,
+  ].forEach((value, index) => positions.writeFloatLE(value, index * 4));
+  const document = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: "PersistentTestMesh", mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    buffers: [{ byteLength: positions.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
+    accessors: [{
+      bufferView: 0,
+      componentType: 5126,
+      count: 3,
+      type: "VEC3",
+      min: [0, 0, 0],
+      max: [1, 1, 0],
+    }],
+  };
+  const json = Buffer.from(JSON.stringify(document));
+  const jsonPadding = (4 - (json.length % 4)) % 4;
+  const paddedJson = Buffer.concat([json, Buffer.alloc(jsonPadding, 0x20)]);
+  const totalLength = 12 + 8 + paddedJson.length + 8 + positions.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(totalLength, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(paddedJson.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(positions.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([header, jsonHeader, paddedJson, binHeader, positions]);
+}
+
 test.use({
   launchOptions: {
     channel: "chromium",
@@ -65,6 +106,17 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     "accept",
     ".glb",
   );
+  await page.route("https://three.ws/animations/clips/**", (route) =>
+    route.fulfill({ status: 404, body: "Animation fixture disabled in smoke test" }),
+  );
+  await page.locator("#character-file").setInputFiles({
+    name: "persistent-character.glb",
+    mimeType: "model/gltf-binary",
+    buffer: minimalGlb(),
+  });
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
+    timeout: 15000,
+  });
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("[data-ground]")).toHaveCount(3);
   await page.locator('[data-ground="concrete"]').click();
@@ -82,6 +134,35 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
   await expect(page.locator("#prop-file")).toHaveAttribute("accept", ".glb");
+  await page.locator("#prop-file").setInputFiles({
+    name: "persistent-prop.glb",
+    mimeType: "model/gltf-binary",
+    buffer: minimalGlb(),
+  });
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(2, {
+    timeout: 15000,
+  });
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
+    timeout: 15000,
+  });
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(1, {
+    timeout: 15000,
+  });
+  await page.locator('[data-tab="actors"]').click();
+  await page
+    .locator("#actor-list .actor-row")
+    .filter({ hasText: "persistent-character" })
+    .locator(".actor-remove")
+    .click();
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(2);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(2, {
+    timeout: 15000,
+  });
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
