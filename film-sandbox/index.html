@@ -50,6 +50,53 @@
             ×
           </button>
         </div>
+        <section id="panel-scenes" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title"><strong>SCENE</strong><span>LOCAL PROJECT</span></div>
+            <label class="field-label" for="scene-name">SCENE NAME</label>
+            <input id="scene-name" class="studio-input" type="text" maxlength="60" value="Untitled Scene" />
+            <label class="field-label" for="scene-duration">DURATION · SECONDS</label>
+            <input id="scene-duration" class="studio-input" type="number" min="1" max="600" step="0.5" value="10" />
+            <div class="scene-actions">
+              <button id="scene-new" class="secondary-button" type="button">＋ New Scene</button>
+              <button id="scene-apply" class="primary-button" type="button">Apply & Preview</button>
+            </div>
+          </div>
+          <div class="control-section">
+            <div class="section-title"><strong>ADD EVENT</strong><span>SCRIPTED ACTION</span></div>
+            <label class="field-label" for="scene-event-type">EVENT TYPE</label>
+            <select id="scene-event-type" class="studio-select">
+              <option value="actorAction">Character Action</option>
+              <option value="speedRamp">Slow Motion Ramp</option>
+              <option value="cameraShake">Camera Shake</option>
+              <option value="cameraFOV">Camera FOV</option>
+              <option value="vfx">Particle Effect</option>
+              <option value="lightFlash">Light Flash</option>
+              <option value="sfx">Impact Sound</option>
+            </select>
+            <label class="field-label" for="scene-event-time">START TIME · SECONDS</label>
+            <input id="scene-event-time" class="studio-input" type="number" min="0" step="0.1" value="1" />
+            <button id="scene-add-event" class="import-button" type="button">＋ Add Event</button>
+            <div id="scene-event-list" class="scene-event-list"></div>
+          </div>
+          <div class="control-section">
+            <div class="section-title"><strong>SCENE LIBRARY</strong><span>THIS DEVICE ONLY</span></div>
+            <select id="scene-library" class="studio-select"><option value="">No saved scenes</option></select>
+            <div class="scene-actions">
+              <button id="scene-load" class="secondary-button" type="button">Load</button>
+              <button id="scene-save" class="primary-button" type="button">Save Locally</button>
+            </div>
+          </div>
+          <div class="control-section">
+            <div class="section-title"><strong>ADVANCED JSON</strong><span>FULL SCENE CONTROL</span></div>
+            <textarea id="scene-json" class="scene-json" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+            <div class="scene-actions">
+              <button id="scene-import" class="secondary-button" type="button">Import JSON</button>
+              <button id="scene-export" class="primary-button" type="button">Export JSON</button>
+            </div>
+            <small class="hint-text">Scenes are saved in this browser. Export a JSON backup to move them to another device. No GitHub Actions run is needed.</small>
+          </div>
+        </section>
         <section id="panel-stage" class="workflow-panel">
           <div class="control-section">
             <div class="section-title">
@@ -328,12 +375,14 @@
         ><button data-tab="world"><span>◇</span><small>WORLD</small></button
         ><button data-tab="actors"><span>♟</span><small>ACTORS</small></button
         ><button data-tab="camera"><span>◎</span><small>CAMERA</small></button
+        ><button data-tab="scenes"><span>▤</span><small>SCENES</small></button
         ><button data-tab="director">
           <span>▶</span><small>DIRECTOR</small>
         </button>
       </nav>
       <div id="countdown" hidden></div>
     </div>
+    <input id="scene-json-file" type="file" accept="application/json,.json" hidden />
     <input id="character-file" type="file" accept=".glb" hidden />
     <input id="prop-file" type="file" accept=".glb" hidden />
     <input id="background-file" type="file" accept="image/*" hidden />
