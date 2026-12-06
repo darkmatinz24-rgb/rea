@@ -1145,9 +1145,12 @@ function scriptedCamera(t) {
   );
 }
 function applyCamera(preset, targetId) {
-  const p = PRESETS[preset] || PRESETS.wide,
-    target =
-      actors.get(targetId || "hero1")?.model.position || new THREE.Vector3();
+  const p = PRESETS[preset] || PRESETS.wide;
+  const targetActor =
+    actors.get(targetId || "hero1") ||
+    actors.get(selected) ||
+    actors.values().next().value;
+  const target = targetActor?.model.position || new THREE.Vector3();
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
   camera.fov = p.fov;
