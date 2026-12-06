@@ -81,7 +81,9 @@
             </div>
           </div>
           <div class="control-section">
-            <div class="section-title"><strong>GROUND MATERIAL</strong><span>STAGE SURFACE</span></div>
+            <div class="section-title">
+              <strong>GROUND MATERIAL</strong><span>STAGE SURFACE</span>
+            </div>
             <div class="lighting-grid ground-grid">
               <button data-ground="grid" class="active">▦ Studio Grid</button>
               <button data-ground="concrete">▤ Concrete</button>
@@ -89,14 +91,23 @@
             </div>
           </div>
           <div class="control-section">
-            <div class="section-title"><strong>BACKGROUND PLATE</strong><span>2D IMAGE</span></div>
-            <button id="import-background" class="import-button" type="button">＋ Import Background Image</button>
-            <small class="hint-text">Choose an image from your device to replace the sky background.</small>
+            <div class="section-title">
+              <strong>BACKGROUND PLATE</strong><span>2D IMAGE</span>
+            </div>
+            <button id="import-background" class="import-button" type="button">
+              ＋ Import Background Image
+            </button>
+            <small class="hint-text"
+              >Choose an image from your device to replace the sky
+              background.</small
+            >
           </div>
         </section>
         <section id="panel-world" class="workflow-panel" hidden>
           <div class="control-section">
-            <div class="section-title"><strong>PROP SPAWNER</strong><span>THREE.JS PRIMITIVES</span></div>
+            <div class="section-title">
+              <strong>PROP SPAWNER</strong><span>THREE.JS PRIMITIVES</span>
+            </div>
             <div class="lighting-grid">
               <button id="spawn-crate" type="button">▧ Spawn Crate</button>
               <button id="spawn-barrel" type="button">◉ Spawn Barrel</button>
@@ -104,23 +115,44 @@
             </div>
           </div>
           <div class="control-section">
-            <div class="section-title"><strong>WORLD PROPS</strong><span>LOCAL ASSETS</span></div>
-            <button id="import-prop" class="import-button" type="button">＋ Import Prop (.glb)</button>
-            <div id="world-props" class="asset-list"><p class="asset-empty">No props yet. Import or spawn a prop.</p></div>
+            <div class="section-title">
+              <strong>WORLD PROPS</strong><span>LOCAL ASSETS</span>
+            </div>
+            <button id="import-prop" class="import-button" type="button">
+              ＋ Import Prop (.glb)
+            </button>
+            <div id="world-props" class="asset-list">
+              <p class="asset-empty">No props yet. Import or spawn a prop.</p>
+            </div>
           </div>
           <div class="control-section">
-            <div class="section-title"><strong>PARENT TO BONE</strong><span>PROP ATTACHMENT</span></div>
-            <label class="field-label" for="attach-prop">PROP</label>
-            <select id="attach-prop" class="studio-select"><option value="">No imported props</option></select>
-            <label class="field-label" for="attach-actor">CHARACTER</label>
-            <select id="attach-actor" class="studio-select"><option value="">No characters</option></select>
-            <label class="field-label" for="attach-bone">BONE</label>
-            <select id="attach-bone" class="studio-select"><option value="">No bones found</option></select>
-            <div class="attachment-actions">
-              <button id="attach-to-bone" class="import-button" type="button">Attach to Bone</button>
-              <button id="detach-prop" class="secondary-button" type="button">Detach</button>
+            <div class="section-title">
+              <strong>PARENT TO BONE</strong><span>PROP ATTACHMENT</span>
             </div>
-            <small class="hint-text">Choose an imported GLB prop, a character, and a hand bone such as RightHand.</small>
+            <label class="field-label" for="attach-prop">PROP</label>
+            <select id="attach-prop" class="studio-select">
+              <option value="">No imported props</option>
+            </select>
+            <label class="field-label" for="attach-actor">CHARACTER</label>
+            <select id="attach-actor" class="studio-select">
+              <option value="">No characters</option>
+            </select>
+            <label class="field-label" for="attach-bone">BONE</label>
+            <select id="attach-bone" class="studio-select">
+              <option value="">No bones found</option>
+            </select>
+            <div class="attachment-actions">
+              <button id="attach-to-bone" class="import-button" type="button">
+                Attach to Bone
+              </button>
+              <button id="detach-prop" class="secondary-button" type="button">
+                Detach
+              </button>
+            </div>
+            <small class="hint-text"
+              >Choose an imported GLB prop, a character, and a hand bone such as
+              RightHand.</small
+            >
           </div>
         </section>
         <section id="panel-actors" class="workflow-panel" hidden>
