@@ -626,7 +626,7 @@ input[type="range"] {
 
 .actor-row{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:6px;min-width:0}
 .actor-row .actor-choice{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.actor-remove{border:1px solid #70414b;background:#321c27;color:#ff9aa7;border-radius:10px;font-size:20px;font-weight:800;min-height:43px}
+.actor-remove{border:1px solid #70414b;background:#321c27;color:#ff9aa7;border-radius:10px;font-size:14px;font-weight:800;min-height:43px}
 .ground-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ground-grid button{min-height:54px;padding:6px;font-size:10px}
 .hint-text{display:block;color:#8294a8;font-size:9px;line-height:1.5;margin-top:8px}
