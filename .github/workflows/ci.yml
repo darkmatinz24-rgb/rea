@@ -264,6 +264,16 @@ jobs:
           CI_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CI_STATIC_CONTEXT_SCRIPT: check:ci:fast:tasks
         run: npm run ci:static-context
+      - name: Upload original Phase 6.5 sources
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 11
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phase65-original-source
+          path: |
+            film-sandbox/src/main.js
+            film-sandbox/style.css
+          if-no-files-found: error
+          retention-days: 1
       - name: Temporarily format Phase 6.5 files for review
         if: needs.changes.outputs.code == 'true' && github.event.pull_request.number == 11
         run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/style.css
