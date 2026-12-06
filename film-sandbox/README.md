@@ -8,7 +8,7 @@ A phone-first, browser-only Three.js scene director. No bundler or build step. T
 - **World:** Import GLB props, spawn native crates/barrels/walls, and attach imported props to character bones.
 - **Actors:** Import and persist local GLB characters in IndexedDB, restore them on reload, select/locate characters with a one-second locator ping, remove characters, and trigger available animation overrides.
 - **Camera:** Wide, Medium, Close, Low and Dutch presets, Free Orbit, Chase Cam, Side Tracking, and Look-At lock-on modes, plus touch-enabled OrbitControls, camera shake, and lens controls.
-- **Physics:** Lightweight cached THREE.Box3 bounds prevent locomotion from passing through un-attached world props or other characters; character roots are clamped to the floor.
+- **Physics:** A touch joystick and Auto-Forward locomotion use lightweight cached THREE.Box3 bounds to prevent characters passing through un-attached world props or other characters; character roots are clamped to the floor.
 - **Director:** Play/Pause/Reset, a seekable timeline, 35% slow motion, WebM recording and local take management.
 
 Recording captures the WebGL canvas and generated audio, not the interface. The workflow UI is hidden during recording; a compact Stop control remains available so recording can be ended on a phone. Takes remain in local IndexedDB.
