@@ -258,6 +258,43 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       () => [...window.__filmSandboxDebug.actors.values()][0].mixer.timeScale,
     ),
   ).toBe(1);
+  await expect(page.locator("[data-vfx]")).toHaveCount(3);
+  await page.locator('[data-vfx="sparks"]').click();
+  await page.locator('[data-vfx="smoke"]').click();
+  await page.locator('[data-vfx="dust"]').click();
+  expect(await page.evaluate(() => window.__filmSandboxDebug.vfxActiveCount)).toBe(3);
+
+  const scripted = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.shot.events = [
+      { time: 2.5, type: "actorAction", actor: "hero1", action: "Punch" },
+      { time: 2.5, type: "actorAction", actor: "enemy1", action: "Punch" },
+      { time: 2.5, type: "cameraShake", intensity: 10, duration: 0.45 },
+      { time: 2.5, type: "vfx", effect: "sparks", actor: "hero1" },
+      { time: 2.5, type: "speedRamp", speed: 0.2, duration: 1, rampIn: 0.2, rampOut: 0.2 },
+      { time: 3, type: "cameraFOV", value: 24 },
+    ];
+    d.fireEvents(2.49, 2.5);
+    return { hero: d.actors.get("hero1").activeName, enemy: d.actors.get("enemy1").activeName, shake: d.scriptedShake?.intensity, vfx: d.vfxActiveCount };
+  });
+  expect(scripted.hero).toMatch(/Punch/i);
+  expect(scripted.enemy).toMatch(/Punch/i);
+  expect(scripted.shake).toBe(10);
+  expect(scripted.vfx).toBe(3);
+  const scales = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    return [2.5, 2.6, 2.7, 3, 3.8, 3.9].map(time => d.speedScaleAt(time));
+  });
+  expect(scales[0]).toBe(1);
+  expect(scales[1]).toBeLessThan(1);
+  expect(scales[2]).toBeCloseTo(0.2, 2);
+  expect(scales[3]).toBeCloseTo(0.2, 2);
+  expect(scales[4]).toBeGreaterThan(0.2);
+  expect(scales[5]).toBe(1);
+  await page.evaluate(() => window.__filmSandboxDebug.fireEvents(2.5, 3));
+  expect(await page.evaluate(() => window.__filmSandboxDebug.cameraFovOverride)).toBe(24);
+  expect(await page.evaluate(() => window.__filmSandboxDebug.camera.fov)).toBe(24);
+
   await page.locator("#timeline").evaluate((el) => {
     el.value = "2.5";
     el.dispatchEvent(new Event("input", { bubbles: true }));
