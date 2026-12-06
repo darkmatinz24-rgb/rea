@@ -42,7 +42,20 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   await page.locator('[data-tab="actors"]').click();
   await expect(page.locator("#actor-list button")).toHaveCount(2);
-  await expect(page.locator("#animation-actions button")).toHaveCount(3);
+  await expect(page.locator("#animation-actions button")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /Import Custom Character/ })).toBeVisible();
+  await expect(page.locator("#auto-forward")).not.toBeChecked();
+  await page.locator("#auto-forward").check();
+  await expect(page.locator("#auto-forward")).toBeChecked();
+  await page.locator("#movement-speed").fill("3.4");
+  await expect(page.locator("#movement-speed-value")).toHaveText("3.4 u/s");
+  await page.locator("#auto-forward").uncheck();
+  await page.locator("#import-character").click();
+  await expect(page.locator("#character-file")).toHaveAttribute("accept", ".glb");
+  await page.locator('[data-tab="world"]').click();
+  await expect(page.getByRole("button", { name: /Import Prop/ })).toBeVisible();
+  await page.locator("#import-prop").click();
+  await expect(page.locator("#prop-file")).toHaveAttribute("accept", ".glb");
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
