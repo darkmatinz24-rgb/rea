@@ -1396,18 +1396,20 @@ window.addEventListener("resize", () => {
   controls.update();
   cameraBaseQuaternion.copy(camera.quaternion);
 });
-window.__filmSandboxDebug = {
-  scene,
-  actors,
-  camera,
-  renderer,
-  controls,
-  composer,
-  bokehPass,
-  get cinematicBlur() { return cinematicBlur; },
-  get slowMotion() { return slowMotion; },
-  get cameraShake() { return cameraShake; },
-};
+if (new URLSearchParams(location.search).has("test")) {
+  window.__filmSandboxDebug = {
+    scene,
+    actors,
+    camera,
+    renderer,
+    controls,
+    composer,
+    bokehPass,
+    get cinematicBlur() { return cinematicBlur; },
+    get slowMotion() { return slowMotion; },
+    get cameraShake() { return cameraShake; },
+  };
+}
 load()
   .then(() => {
     lastFrame = performance.now();
