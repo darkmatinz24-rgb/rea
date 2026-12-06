@@ -351,7 +351,7 @@ function refreshActorList() {
     const remove = document.createElement("button");
     remove.className = "actor-remove";
     remove.type = "button";
-    remove.textContent = "×";
+    remove.textContent = "🗑";
     remove.title = "Remove " + b.textContent;
     remove.setAttribute("aria-label", "Remove " + b.textContent);
     remove.onclick = () => removeCharacter(id);
@@ -833,6 +833,7 @@ async function removeCharacter(id) {
     }
   }
   actor.mixer.stopAllAction();
+  actor.mixer.uncacheRoot(actor.model);
   scene.remove(actor.model);
   actors.delete(id);
   if (id.startsWith("custom-character-")) await deleteAssetRecord(id).catch((error) => showToast(error.message));
