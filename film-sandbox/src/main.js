@@ -1865,6 +1865,15 @@ function moveActorByJoystick(actor, x, y, dt) {
     playActor(actor, walk, 0.12, true);
   return true;
 }
+function clampActorToFloor(actor) {
+  if (!actor) return false;
+  ensureActorCollision(actor);
+  actor.model.position.y = Math.max(
+    -actor.collisionLocalBox.min.y,
+    actor.model.position.y,
+  );
+  return actor.model.position.y + actor.collisionLocalBox.min.y >= -1e-6;
+}
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
     actor.model.updateWorldMatrix(true, true);
@@ -2053,11 +2062,7 @@ function applyTime(t, force = false) {
     const pos = transformAt(def, t);
     if (pos) {
       a.model.position.copy(pos).add(a.movementOffset || new THREE.Vector3());
-      ensureActorCollision(a);
-      a.model.position.y = Math.max(
-        -a.collisionLocalBox.min.y,
-        a.model.position.y,
-      );
+      clampActorToFloor(a);
     }
     const clip =
       def.clips.find((c) => t >= c.start && t < c.end) ||
@@ -2257,6 +2262,9 @@ if (new URLSearchParams(location.search).has("test")) {
     updateTrackingCamera,
     tryMoveActor(actorId, delta) {
       return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
+    },
+    clampActorToFloor(actorId) {
+      return clampActorToFloor(actors.get(actorId));
     },
     moveActorByJoystick(actorId, x, y, dt) {
       return moveActorByJoystick(actors.get(actorId), x, y, dt);
