@@ -1398,7 +1398,9 @@ window.addEventListener("resize", () => {
 });
 window.__filmSandboxDebug = {
   scene,
+  actors,
   camera,
+  renderer,
   controls,
   composer,
   bokehPass,
