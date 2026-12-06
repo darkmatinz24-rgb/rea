@@ -79,9 +79,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
   await expect(page.locator("#free-look")).toBeChecked();
+  await expect(page.locator("#move-joystick")).toBeVisible();
 
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
+  await expect(page.locator("#move-joystick")).toBeHidden();
   await page.locator("#scene-new").click();
   await expect(page.locator("#scene-json")).toHaveValue(/"events": \[\]/);
   await page.locator("#scene-event-type").selectOption("speedRamp");
@@ -130,8 +132,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#scene-json")).toHaveValue(/"speed": 0\.25/);
   await page.locator("#scene-apply").click();
 
+  await page.locator("#drawer-close").click();
+  await expect(page.locator("#move-joystick")).toBeVisible();
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("#panel-stage")).toBeVisible();
+  await expect(page.locator("#move-joystick")).toBeHidden();
   await page.locator('[data-weather="rain"]').click();
   await expect(page.locator('[data-weather="rain"]')).toHaveClass(/active/);
   await page.locator('[data-lighting="golden"]').click();
