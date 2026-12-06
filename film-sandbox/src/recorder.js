@@ -16,9 +16,9 @@ export class TakeRecorder {
     if (!window.MediaRecorder)
       throw new Error("This browser does not support MediaRecorder.");
     const candidates = [
-      "video/webm;codecs=vp9,opus",
       "video/webm;codecs=vp8,opus",
       "video/webm",
+      "video/webm;codecs=vp9,opus",
     ];
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
@@ -60,7 +60,9 @@ export class TakeRecorder {
               this.dataEvents +
               " data events, " +
               this.totalBytes +
-              " bytes; video " +
+              " bytes (" +
+              (this.recorder.mimeType || "browser default") +
+              "); video " +
               (tracks.find((track) => track.kind === "video")?.readyState ||
                 "missing") +
               ", audio " +
