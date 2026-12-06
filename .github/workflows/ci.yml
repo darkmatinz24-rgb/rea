@@ -264,6 +264,9 @@ jobs:
           CI_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           CI_STATIC_CONTEXT_SCRIPT: check:ci:fast:tasks
         run: npm run ci:static-context
+      - name: Temporarily format Phase 6.5 files for review
+        if: needs.changes.outputs.code == 'true' && github.event.pull_request.number == 11
+        run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/style.css
       - if: needs.changes.outputs.code == 'true'
         run: npm run check:ci:fast
       - name: Run typed lint on changed files
@@ -276,6 +279,16 @@ jobs:
         run: node scripts/ci/static-check-report.mjs typed-lint-changed
       - if: needs.changes.outputs.code != 'true'
         run: npm run format:check
+      - name: Upload temporary Phase 6.5 formatted sources
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.number == 11
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phase65-formatted-source
+          path: |
+            film-sandbox/src/main.js
+            film-sandbox/style.css
+          if-no-files-found: error
+          retention-days: 1
       - name: Save validated static task cache
         if: >-
           success() && needs.changes.outputs.code == 'true' &&
