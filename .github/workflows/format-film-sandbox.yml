@@ -6,20 +6,17 @@ on:
       - feature/film-sandbox-scene-editor
 
 permissions:
-  contents: read
-
-concurrency:
-  group: format-film-sandbox-{{ github.ref }}
-  cancel-in-progress: true
+  contents: write
 
 jobs:
   format:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
+          persist-credentials: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           package-manager-cache: false
@@ -27,16 +24,16 @@ jobs:
       - run: npm ci
       - name: Format only the four files flagged by CI
         run: npx oxfmt --write film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
-      - name: Verify formatting
-        run: npx oxfmt --check film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
-      - name: Upload formatted files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: film-sandbox-formatted-files
-          path: |
-            film-sandbox/index.html
-            film-sandbox/src/main.js
-            film-sandbox/style.css
-            film-sandbox/tests/smoke.spec.mjs
-          if-no-files-found: error
-          retention-days: 1
+      - name: Run the complete fast static check
+        run: npm run check:ci:fast
+      - name: Commit formatting-only changes to this PR branch
+        run: |
+          if ! git diff --quiet -- film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
+            git commit -m "style(film-sandbox): apply repository formatting"
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          else
+            echo "The four target files are already formatted."
+          fi
