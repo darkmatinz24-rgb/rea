@@ -110,7 +110,8 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     const destination = audio.createMediaStreamDestination();
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
-    gain.gain.value = 0.0001;
+    oscillator.frequency.value = 20;
+    gain.gain.value = 0.01;
     oscillator.connect(gain);
     gain.connect(destination);
     oscillator.start();
