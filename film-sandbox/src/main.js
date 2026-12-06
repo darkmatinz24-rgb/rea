@@ -54,7 +54,13 @@ const flash = new THREE.PointLight(0xffffff, 0, 9);
 flash.position.set(0, 3, 0);
 scene.add(flash);
 const audio = new (window.AudioContext || window.webkitAudioContext)(),
-  audioOut = audio.createMediaStreamDestination();
+  audioOut = audio.createMediaStreamDestination(),
+  silence = audio.createOscillator(),
+  silenceGain = audio.createGain();
+silenceGain.gain.value = 0;
+silence.connect(silenceGain);
+silenceGain.connect(audioOut);
+silence.start();
 const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   if (state === "recording") {
     document.querySelector("#director").classList.add("recording");
