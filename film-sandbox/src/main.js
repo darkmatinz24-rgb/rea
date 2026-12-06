@@ -493,7 +493,7 @@ function startRecording() {
     stopRecording();
     return;
   }
-  (async () => {
+  void (async () => {
     try {
       await audio.resume();
       const count = document.querySelector("#countdown");
