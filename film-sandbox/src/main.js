@@ -76,6 +76,7 @@ let lightingPreset = "day",
   rainPositions = null,
   rainVelocity = null;
 let freeLook = false,
+  trackingMode = "freeOrbit",
   cameraShake = false,
   slowMotion = false,
   currentPreset = "wide",
@@ -628,6 +629,10 @@ function validateSceneDraft(candidate) {
     .sort((a, b) => a.time - b.time);
   if (candidate.events.some((event) => event.time > candidate.duration))
     throw new Error("An event starts after the scene duration.");
+  for (const event of candidate.events) {
+    if (event.type === "cameraMode" && !normalizeCameraMode(event.value))
+      throw new Error("Camera Mode events need value: freeOrbit, chase, side, or lookAt.");
+  }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
   return candidate;
@@ -668,6 +673,10 @@ function renderSceneEventList(candidate) {
     row.append(label, remove);
     list.append(row);
   });
+}
+function syncSceneEventControls() {
+  const field = document.querySelector("#scene-camera-mode-field");
+  if (field) field.hidden = document.querySelector("#scene-event-type").value !== "cameraMode";
 }
 function writeSceneDraft(candidate) {
   document.querySelector("#scene-name").value =
@@ -736,6 +745,9 @@ function initSceneEditor() {
     activateScene(fresh);
     status.textContent = "New scene created · add events and preview";
   };
+  const sceneEventType = document.querySelector("#scene-event-type");
+  sceneEventType.onchange = syncSceneEventControls;
+  syncSceneEventControls();
   document.querySelector("#scene-add-event").onclick = () => {
     try {
       const draft = readSceneDraft();
@@ -748,6 +760,7 @@ function initSceneEditor() {
         speedRamp: { speed: 0.25, duration: 2, rampIn: 0.2, rampOut: 0.2 },
         cameraShake: { intensity: 3, duration: 0.4 },
         cameraFOV: { value: 35 },
+        cameraMode: { value: document.querySelector("#scene-camera-mode").value },
         vfx: { effect: "sparks", actor: selected },
         lightFlash: { duration: 0.2 },
         sfx: {},
@@ -911,6 +924,8 @@ function buildUI() {
           .forEach((x) => x.classList.toggle("active", x === b));
       }),
   );
+  document.querySelector("#tracking-mode").onchange = (e) =>
+    setCameraMode(e.target.value);
   document.querySelector("#free-look").onchange = (e) =>
     setFreeLook(e.target.checked);
   document.querySelector("#camera-shake").onchange = (e) =>
@@ -1016,17 +1031,16 @@ function closePanel() {
     .forEach((b) => b.classList.remove("active"));
 }
 function setFreeLook(enabled) {
-  freeLook = enabled;
-  controls.enabled = enabled;
   if (enabled) {
-    baseCameraRoll = 0;
-    camera.up.set(0, 1, 0);
-    camera.rotation.z = 0;
-    const target = actors.get(selected)?.model.position || new THREE.Vector3();
-    controls.target.copy(target).add(new THREE.Vector3(0, 1.1, 0));
-    controls.update();
+    setCameraMode("freeOrbit");
     status.textContent = "Free Look · drag to orbit";
-  } else {
+    return;
+  }
+  freeLook = false;
+  controls.enabled = false;
+  const toggle = document.querySelector("#free-look");
+  if (toggle) toggle.checked = false;
+  if (trackingMode === "freeOrbit") {
     cameraOverride = currentPreset;
     cameraOverrideAt = Infinity;
     applyCamera(currentPreset, selected);
@@ -1691,6 +1705,127 @@ function updateCamera(t) {
 let cameraOverrideAt = Infinity;
 const cameraBaseQuaternion = new THREE.Quaternion();
 const cameraShakeEuler = new THREE.Euler();
+
+function normalizeCameraMode(value) {
+  const key = String(value || "").toLowerCase()
+    .replaceAll(" ", "").replaceAll("-", "").replaceAll("_", "");
+  return ({
+    free: "freeOrbit", freeorbit: "freeOrbit",
+    chase: "chase", chasecam: "chase",
+    side: "side", sidetracking: "side",
+    lookat: "lookAt", lockon: "lookAt",
+  })[key] || null;
+}
+function setCameraMode(value) {
+  const mode = normalizeCameraMode(value);
+  if (!mode) {
+    showToast("Choose a valid camera tracking mode.");
+    return false;
+  }
+  trackingMode = mode;
+  const select = document.querySelector("#tracking-mode");
+  if (select) select.value = mode;
+  const toggle = document.querySelector("#free-look");
+  if (mode === "freeOrbit") {
+    freeLook = true;
+    controls.enabled = true;
+    if (toggle) toggle.checked = true;
+    baseCameraRoll = 0;
+    camera.up.set(0, 1, 0);
+    camera.rotation.z = 0;
+    const target = actors.get(selected)?.model.position || new THREE.Vector3();
+    controls.target.copy(target).add(new THREE.Vector3(0, 1.1, 0));
+    controls.update();
+    cameraBaseQuaternion.copy(camera.quaternion);
+  } else {
+    freeLook = false;
+    controls.enabled = false;
+    if (toggle) toggle.checked = false;
+    cameraBaseQuaternion.copy(camera.quaternion);
+  }
+  const labels = {
+    freeOrbit: "Free Orbit",
+    chase: "Chase Cam",
+    side: "Side Tracking",
+    lookAt: "Look-At",
+  };
+  status.textContent = "Camera tracking · " + labels[mode];
+  return true;
+}
+function updateTrackingCamera(dt = 1 / 60) {
+  if (trackingMode === "freeOrbit") return;
+  const actor = actors.get(selected) || actors.values().next().value;
+  if (!actor) return;
+  const position = actor.model.position;
+  const forward = new THREE.Vector3(0, 0, 1)
+    .applyQuaternion(actor.model.quaternion)
+    .setY(0)
+    .normalize();
+  const target = position.clone().add(new THREE.Vector3(0, 1.15, 0));
+  if (trackingMode === "chase" || trackingMode === "side") {
+    const desired = new THREE.Vector3();
+    if (trackingMode === "chase") {
+      desired.copy(position)
+        .addScaledVector(forward, -6)
+        .add(new THREE.Vector3(0, 2.7, 0));
+    } else {
+      const right = new THREE.Vector3(1, 0, 0)
+        .applyQuaternion(actor.model.quaternion)
+        .setY(0)
+        .normalize();
+      desired.copy(position)
+        .addScaledVector(right, 5.5)
+        .addScaledVector(forward, -0.75)
+        .add(new THREE.Vector3(0, 2.2, 0));
+    }
+    camera.position.lerp(
+      desired,
+      1 - Math.exp(-Math.max(0, dt) * 4.5),
+    );
+  }
+  camera.lookAt(target);
+  cameraBaseQuaternion.copy(camera.quaternion);
+}
+function ensureActorCollision(actor) {
+  if (!actor.collisionLocalBox) {
+    actor.model.updateWorldMatrix(true, true);
+    actor.collisionLocalBox = new THREE.Box3().setFromObject(actor.model);
+    actor.collisionLocalBox.translate(actor.model.position.clone().negate());
+    actor.collisionWorldBox = actor.collisionLocalBox
+      .clone()
+      .translate(actor.model.position);
+  }
+  return actor.collisionWorldBox;
+}
+function ensurePropCollision(prop) {
+  if (!prop.collisionBox) {
+    prop.model.updateWorldMatrix(true, true);
+    prop.collisionBox = new THREE.Box3().setFromObject(prop.model);
+  }
+  return prop.collisionBox;
+}
+function tryMoveActor(actor, delta) {
+  if (!actor || !delta?.isVector3) return false;
+  ensureActorCollision(actor);
+  const candidate = actor.model.position.clone().add(delta);
+  candidate.y = Math.max(0, candidate.y);
+  const nextBox = actor.collisionWorldBox
+    .copy(actor.collisionLocalBox)
+    .translate(candidate);
+  for (const prop of importedProps) {
+    if (prop.attachment) continue;
+    if (nextBox.intersectsBox(ensurePropCollision(prop))) return false;
+  }
+  for (const other of actors.values()) {
+    if (other === actor) continue;
+    const otherBox = ensureActorCollision(other)
+      .copy(other.collisionLocalBox)
+      .translate(other.model.position);
+    if (nextBox.intersectsBox(otherBox)) return false;
+  }
+  actor.model.position.copy(candidate);
+  return true;
+}
 const cameraShakeQuaternion = new THREE.Quaternion();
 function applyCameraShake(now) {
   const scriptedActive = scriptedShake && now < scriptedShake.ends;
@@ -1755,6 +1890,7 @@ function dispatchSceneEvent(event) {
   } else if (type === "sfx") playImpactSound();
   else if (type === "cameraShake")
     triggerCameraShake(event.intensity ?? 1, event.duration ?? 0.35);
+  else if (type === "cameraMode") setCameraMode(event.value);
   else if (type === "cameraFOV" || type === "cameraFov") {
     cameraFovOverride = THREE.MathUtils.clamp(
       Number(event.value) || lensFov,
@@ -1789,7 +1925,8 @@ function fireEvents(from, to) {
   for (let i = 0; i < shot.events.length; i++) {
     const event = shot.events[i];
     if (
-      Number(event.time) > from &&
+      (Number(event.time) > from ||
+        (from === 0 && Number(event.time) === 0)) &&
       Number(event.time) <= to &&
       !fired.has(i)
     ) {
@@ -1835,8 +1972,10 @@ function applyTime(t, force = false) {
   for (const [id, a] of actors) {
     const def = a.def;
     const pos = transformAt(def, t);
-    if (pos)
+    if (pos) {
       a.model.position.copy(pos).add(a.movementOffset || new THREE.Vector3());
+      a.model.position.y = Math.max(0, a.model.position.y);
+    }
     const clip =
       def.clips.find((c) => t >= c.start && t < c.end) ||
       def.clips.filter((c) => c.end <= t).at(-1);
@@ -1862,7 +2001,7 @@ function applyTime(t, force = false) {
     cameraOverrideAt = Infinity;
   }
   const s = scriptedCamera(t);
-  if (!freeLook && !cameraOverride) {
+  if (trackingMode === "freeOrbit" && !freeLook && !cameraOverride) {
     currentPreset = s.preset;
     applyCamera(s.preset, s.target || shot.camera.target);
     document
@@ -1937,12 +2076,13 @@ function loop(now) {
       const forward = new THREE.Vector3(0, 0, 1)
         .applyQuaternion(a.model.quaternion)
         .normalize();
-      a.movementOffset.addScaledVector(forward, movementSpeed * animationDelta);
-      a.model.position.addScaledVector(forward, movementSpeed * animationDelta);
+      const delta = forward.multiplyScalar(movementSpeed * animationDelta);
+      if (tryMoveActor(a, delta)) a.movementOffset.add(delta);
     }
   }
   updateRain(elapsed);
   updateVFX(elapsed);
+  updateTrackingCamera(elapsed);
   if (controls.enabled) {
     controls.update();
     cameraBaseQuaternion.copy(camera.quaternion);
@@ -2019,6 +2159,14 @@ if (new URLSearchParams(location.search).has("test")) {
     },
     fireEvents,
     spawnVFX,
+    setCameraMode,
+    updateTrackingCamera,
+    tryMoveActor(actorId, delta) {
+      return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
+    },
+    get trackingMode() {
+      return trackingMode;
+    },
     applyCameraShake,
   };
 }
