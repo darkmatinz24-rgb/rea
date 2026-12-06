@@ -115,7 +115,6 @@ const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   }
 });
 let shot,
-  defaultAnimationSource = null,
   actors = new Map(),
   importedProps = [],
   nextImportedActor = 1,
@@ -164,7 +163,6 @@ async function load() {
   });
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(MODEL_URL);
-  defaultAnimationSource = gltf.scene;
   for (const def of shot.actors) {
     const model = SkeletonUtils.clone(gltf.scene);
     model.traverse((o) => {
@@ -245,7 +243,7 @@ function showToast(message){const toast=document.querySelector("#toast");toast.t
 function prepareImportedModel(model){model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});}
 function importCharacter(file){
  const url=URL.createObjectURL(file),loader=new GLTFLoader();
- loader.load(url,gltf=>{
+ loader.load(url,async gltf=>{
   URL.revokeObjectURL(url);
   try{
    const model=gltf.scene;prepareImportedModel(model);
