@@ -288,9 +288,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(scripted.enemy).toMatch(/Dodge/i);
   expect(scripted.shake).toBe(10);
   expect(scripted.vfx).toBe(3);
-  await page.waitForTimeout(80);
   expect(await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
+    d.applyCameraShake(performance.now() + 80);
     return d.camera.quaternion.angleTo(d.cameraBaseQuaternion);
   })).toBeGreaterThan(0.0001);
   const scales = await page.evaluate(() => {

@@ -1345,6 +1345,22 @@ let cameraOverrideAt = Infinity;
 const cameraBaseQuaternion = new THREE.Quaternion();
 const cameraShakeEuler = new THREE.Euler();
 const cameraShakeQuaternion = new THREE.Quaternion();
+function applyCameraShake(now) {
+  const scriptedActive = scriptedShake && now < scriptedShake.ends;
+  if (scriptedShake && !scriptedActive) scriptedShake = null;
+  if (cameraShake || scriptedActive) {
+    const t = now * 0.001;
+    const envelope = scriptedActive ? Math.min(1, (now - scriptedShake.started) / 45, (scriptedShake.ends - now) / 120) : 1;
+    const intensity = (cameraShake ? 1 : 0) + (scriptedActive ? scriptedShake.intensity * envelope : 0);
+    const amp = 0.0007 * intensity;
+    cameraShakeEuler.set(
+      (Math.sin(t * 7.1) + Math.sin(t * 11.7) * 0.45) * amp,
+      (Math.sin(t * 5.3) + Math.sin(t * 13.1) * 0.35) * amp * 0.9,
+      (Math.sin(t * 8.9) + Math.sin(t * 17.3) * 0.3) * amp * 1.1,
+    );
+    camera.quaternion.copy(cameraBaseQuaternion).multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
+  } else camera.quaternion.copy(cameraBaseQuaternion);
+}
 function triggerCameraShake(intensity = 1, duration = 0.35) {
   const now = performance.now();
   scriptedShake = { intensity: THREE.MathUtils.clamp(Number(intensity) || 1, 0, 20), started: now, ends: now + THREE.MathUtils.clamp(Number(duration) || 0.35, 0.08, 8) * 1000 };
@@ -1524,20 +1540,7 @@ function loop(now) {
     controls.update();
     cameraBaseQuaternion.copy(camera.quaternion);
   }
-  const scriptedActive = scriptedShake && now < scriptedShake.ends;
-  if (scriptedShake && !scriptedActive) scriptedShake = null;
-  if (cameraShake || scriptedActive) {
-    const t = now * 0.001;
-    const envelope = scriptedActive ? Math.min(1, (now - scriptedShake.started) / 45, (scriptedShake.ends - now) / 120) : 1;
-    const intensity = (cameraShake ? 1 : 0) + (scriptedActive ? scriptedShake.intensity * envelope : 0);
-    const amp = 0.0007 * intensity;
-    cameraShakeEuler.set(
-      (Math.sin(t * 7.1) + Math.sin(t * 11.7) * 0.45) * amp,
-      (Math.sin(t * 5.3) + Math.sin(t * 13.1) * 0.35) * amp * 0.9,
-      (Math.sin(t * 8.9) + Math.sin(t * 17.3) * 0.3) * amp * 1.1,
-    );
-    camera.quaternion.copy(cameraBaseQuaternion).multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
-  } else camera.quaternion.copy(cameraBaseQuaternion);
+  applyCameraShake(now);
   updateLocatorPing(now);
   const focusActor = actors.get(selected);
   if (focusActor) {
@@ -1593,6 +1596,7 @@ if (new URLSearchParams(location.search).has("test")) {
     speedScaleAt(time) { return getSpeedRampScale(time); },
     fireEvents,
     spawnVFX,
+    applyCameraShake,
   };
 }
 load()
