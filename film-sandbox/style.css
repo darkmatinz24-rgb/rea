@@ -117,7 +117,7 @@ button:disabled {
   right: 0;
   padding: 9px 7px calc(env(safe-area-inset-bottom) + 8px);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 3px;
   background: rgba(8, 14, 23, 0.96);
   border-top: 1px solid #273746;
@@ -716,4 +716,80 @@ input[type="range"] {
 .vfx-grid button:active {
   border-color: #f3bd67;
   background: #49351f;
+}
+
+
+.studio-input,
+.scene-json {
+  width: 100%;
+  border: 1px solid #304254;
+  border-radius: 11px;
+  background: #101b29;
+  color: #edf3fb;
+  padding: 11px 12px;
+  outline: none;
+}
+.studio-input:focus,
+.scene-json:focus,
+.studio-select:focus {
+  border-color: var(--mint);
+}
+.scene-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.scene-actions button,
+#scene-add-event,
+#scene-save,
+#scene-apply {
+  min-width: 0;
+  min-height: 42px;
+}
+.scene-json {
+  min-height: 210px;
+  resize: vertical;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  tab-size: 2;
+  white-space: pre;
+}
+.scene-event-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.scene-event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border: 1px solid #2b3d4e;
+  border-radius: 10px;
+  background: #111d2b;
+  font-size: 11px;
+}
+.scene-event-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #c6d3df;
+}
+.scene-event-row button {
+  flex: 0 0 auto;
+  border: 1px solid #65434a;
+  border-radius: 8px;
+  background: #321e28;
+  color: #ffb9c4;
+  padding: 6px 9px;
+}
+.scene-empty {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 5px 0;
+}
+@media (max-width: 380px) {
+  .bottom-nav button small { font-size: 8px; letter-spacing: 0.5px; }
+  .bottom-nav button span { font-size: 16px; }
+  .scene-actions { grid-template-columns: 1fr 1fr; }
 }
