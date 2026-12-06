@@ -12,7 +12,9 @@ test.use({
   },
 });
 
-test("workflow studio controls, atmosphere, free look and WebM recording", async ({ page }) => {
+test("workflow studio controls, atmosphere, free look and WebM recording", async ({
+  page,
+}) => {
   test.setTimeout(90000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
@@ -22,7 +24,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     window.__recordedTrackKinds = [];
     window.MediaRecorder = new Proxy(NativeRecorder, {
       construct(target, args) {
-        window.__recordedTrackKinds = args[0].getTracks().map((track) => track.kind);
+        window.__recordedTrackKinds = args[0]
+          .getTracks()
+          .map((track) => track.kind);
         return Reflect.construct(target, args);
       },
     });
@@ -43,18 +47,23 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-tab="actors"]').click();
   await expect(page.locator("#actor-list button")).toHaveCount(2);
   await expect(page.locator("#animation-actions button")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: /Import Custom Character/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Import Custom Character/ }),
+  ).toBeVisible();
   await expect(page.locator("#auto-forward")).not.toBeChecked();
-  await page.locator('label.switch-row:has(#auto-forward)').click();
+  await page.locator("label.switch-row:has(#auto-forward)").click();
   await expect(page.locator("#auto-forward")).toBeChecked();
   await page.locator("#movement-speed").evaluate((el) => {
     el.value = "3.4";
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect(page.locator("#movement-speed-value")).toHaveText("3.4 u/s");
-  await page.locator('label.switch-row:has(#auto-forward)').click();
+  await page.locator("label.switch-row:has(#auto-forward)").click();
   await page.locator("#import-character").click();
-  await expect(page.locator("#character-file")).toHaveAttribute("accept", ".glb");
+  await expect(page.locator("#character-file")).toHaveAttribute(
+    "accept",
+    ".glb",
+  );
   await page.locator('[data-tab="world"]').click();
   await expect(page.getByRole("button", { name: /Import Prop/ })).toBeVisible();
   await page.locator("#import-prop").click();
@@ -62,15 +71,15 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
-  await page.locator('label.switch-row:has(#free-look)').click();
+  await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).toBeChecked();
-  await page.locator('label.switch-row:has(#free-look)').click();
+  await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
-  await page.locator('label.switch-row:has(#camera-shake)').click();
+  await page.locator("label.switch-row:has(#camera-shake)").click();
   await expect(page.locator("#camera-shake")).toBeChecked();
 
   await page.locator('[data-tab="director"]').click();
-  await page.locator('label.switch-row:has(#slow-mo)').click();
+  await page.locator("label.switch-row:has(#slow-mo)").click();
   await expect(page.locator("#slow-mo")).toBeChecked();
   await page.locator("#timeline").evaluate((el) => {
     el.value = "2.5";
@@ -88,7 +97,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#recording-dot")).toBeVisible();
   await expect(page.locator(".bottom-nav")).toBeHidden();
   await expect
-    .poll(async () => page.evaluate(() => window.__recordedTrackKinds), { timeout: 5000 })
+    .poll(async () => page.evaluate(() => window.__recordedTrackKinds), {
+      timeout: 5000,
+    })
     .toEqual(expect.arrayContaining(["video", "audio"]));
 
   await page.waitForTimeout(3500);
