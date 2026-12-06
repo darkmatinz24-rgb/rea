@@ -111,7 +111,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   );
   await page.locator("#scene-apply").click();
   expect(
-    await page.evaluate(() => window.__filmSandboxDebug.shot.events[2]),
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[1]),
   ).toMatchObject({ time: 3, type: "cameraMode", value: "chase" });
   await page.locator("#scene-event-time").fill("0");
   await page.locator("#scene-camera-mode").selectOption("side");
