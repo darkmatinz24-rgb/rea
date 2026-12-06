@@ -216,8 +216,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(blockedMove.after).toEqual(blockedMove.before);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("custom-character-1");
+    actor.model.position.x += 50;
     const moved = d.tryMoveActor("custom-character-1", [0, -5, 0]);
-    return { moved, y: d.actors.get("custom-character-1").model.position.y };
+    return { moved, y: actor.model.position.y };
   });
   expect(floorClamp).toEqual({ moved: true, y: 0 });
   await expect(page.locator("#attach-prop")).toBeVisible();
