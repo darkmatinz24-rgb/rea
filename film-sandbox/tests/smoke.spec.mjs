@@ -45,7 +45,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#fog-value")).toHaveText("55%");
 
   await page.locator('[data-tab="actors"]').click();
-  await expect(page.locator("#actor-list button")).toHaveCount(2);
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(2);
+  await expect(page.locator("#actor-list .actor-remove")).toHaveCount(2);
   await expect(page.locator("#animation-actions button")).toHaveCount(4);
   await expect(
     page.getByRole("button", { name: /Import Custom Character/ }),
@@ -64,8 +65,21 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     "accept",
     ".glb",
   );
+  await page.locator('[data-tab="stage"]').click();
+  await expect(page.locator("[data-ground]")).toHaveCount(3);
+  await page.locator('[data-ground="concrete"]').click();
+  await expect(page.locator('[data-ground="concrete"]')).toHaveClass(/active/);
+  await page.locator("#import-background").click();
+  await expect(page.locator("#background-file")).toHaveAttribute("accept", "image/*");
+
   await page.locator('[data-tab="world"]').click();
   await expect(page.getByRole("button", { name: /Import Prop/ })).toBeVisible();
+  await expect(page.locator("#spawn-crate")).toBeVisible();
+  await expect(page.locator("#spawn-barrel")).toBeVisible();
+  await expect(page.locator("#spawn-wall")).toBeVisible();
+  await page.locator("#spawn-crate").click();
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
+  await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
   await expect(page.locator("#prop-file")).toHaveAttribute("accept", ".glb");
 
