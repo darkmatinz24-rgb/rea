@@ -2,11 +2,9 @@ import { test, expect } from "@playwright/test";
 
 function minimalGlb() {
   const positions = Buffer.alloc(36);
-  [
-    0, 0, 0,
-    1, 0, 0,
-    0, 1, 0,
-  ].forEach((value, index) => positions.writeFloatLE(value, index * 4));
+  [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((value, index) =>
+    positions.writeFloatLE(value, index * 4),
+  );
   const document = {
     asset: { version: "2.0" },
     scene: 0,
@@ -15,14 +13,16 @@ function minimalGlb() {
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
     buffers: [{ byteLength: positions.length }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
-    accessors: [{
-      bufferView: 0,
-      componentType: 5126,
-      count: 3,
-      type: "VEC3",
-      min: [0, 0, 0],
-      max: [1, 1, 0],
-    }],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 3,
+        type: "VEC3",
+        min: [0, 0, 0],
+        max: [1, 1, 0],
+      },
+    ],
   };
   const json = Buffer.from(JSON.stringify(document));
   const jsonPadding = (4 - (json.length % 4)) % 4;
@@ -107,7 +107,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     ".glb",
   );
   await page.route("https://three.ws/animations/clips/**", (route) =>
-    route.fulfill({ status: 404, body: "Animation fixture disabled in smoke test" }),
+    route.fulfill({
+      status: 404,
+      body: "Animation fixture disabled in smoke test",
+    }),
   );
   await page.locator("#character-file").setInputFiles({
     name: "persistent-character.glb",
@@ -122,7 +125,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-ground="concrete"]').click();
   await expect(page.locator('[data-ground="concrete"]')).toHaveClass(/active/);
   await page.locator("#import-background").click();
-  await expect(page.locator("#background-file")).toHaveAttribute("accept", "image/*");
+  await expect(page.locator("#background-file")).toHaveAttribute(
+    "accept",
+    "image/*",
+  );
 
   await page.locator('[data-tab="world"]').click();
   await expect(page.getByRole("button", { name: /Import Prop/ })).toBeVisible();
@@ -238,11 +244,19 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const blob = new Blob(["phase-four-glb-payload"], { type: "model/gltf-binary" });
+    const blob = new Blob(["phase-four-glb-payload"], {
+      type: "model/gltf-binary",
+    });
     const saved = await new Promise((resolve, reject) => {
       const transaction = db.transaction("assets", "readwrite");
       const store = transaction.objectStore("assets");
-      store.put({ id: "smoke-test-prop", type: "prop", name: "smoke-test.glb", blob, updatedAt: Date.now() });
+      store.put({
+        id: "smoke-test-prop",
+        type: "prop",
+        name: "smoke-test.glb",
+        blob,
+        updatedAt: Date.now(),
+      });
       const request = store.get("smoke-test-prop");
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
@@ -254,12 +268,14 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       transaction.onerror = () => reject(transaction.error);
     });
     db.close();
-    return saved && {
-      name: saved.name,
-      type: saved.type,
-      blobType: saved.blob.type,
-      blobSize: saved.blob.size,
-    };
+    return (
+      saved && {
+        name: saved.name,
+        type: saved.type,
+        blobType: saved.blob.type,
+        blobSize: saved.blob.size,
+      }
+    );
   });
   expect(assetPersistence).toEqual({
     name: "smoke-test.glb",
