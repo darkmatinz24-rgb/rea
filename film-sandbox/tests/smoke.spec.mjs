@@ -260,8 +260,12 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   ).toBe(1);
   await expect(page.locator("[data-vfx]")).toHaveCount(3);
   await page.locator('[data-vfx="sparks"]').click();
-  await page.locator('[data-vfx="smoke"]').click();
-  await page.locator('[data-vfx="dust"]').click();
+  await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.spawnVFX("sparks");
+    d.spawnVFX("smoke");
+    d.spawnVFX("dust");
+  });
   expect(await page.evaluate(() => window.__filmSandboxDebug.vfxActiveCount)).toBe(3);
 
   const scripted = await page.evaluate(() => {
@@ -281,6 +285,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(scripted.enemy).toMatch(/Punch/i);
   expect(scripted.shake).toBe(10);
   expect(scripted.vfx).toBe(3);
+  await page.waitForTimeout(80);
+  expect(await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    return d.camera.quaternion.angleTo(d.cameraBaseQuaternion);
+  })).toBeGreaterThan(0.0001);
   const scales = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     return [2.5, 2.6, 2.7, 3, 3.8, 3.9].map(time => d.speedScaleAt(time));

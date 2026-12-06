@@ -1457,6 +1457,12 @@ function restart() {
   actorOverrides.clear();
   cameraOverride = null;
   cameraOverrideAt = Infinity;
+  cameraFovOverride = null;
+  scriptedShake = null;
+  const fovSlider = document.querySelector("#lens-fov");
+  const fovOutput = document.querySelector("#lens-fov-value");
+  if (fovSlider) fovSlider.value = String(lensFov);
+  if (fovOutput) fovOutput.textContent = lensFov + "°";
   for (const a of actors.values()) {
     a.movementOffset?.set(0, 0, 0);
     a.active?.stop();
@@ -1580,6 +1586,7 @@ if (new URLSearchParams(location.search).has("test")) {
     get cameraShake() { return cameraShake; },
     get scriptedShake() { return scriptedShake; },
     get cameraFovOverride() { return cameraFovOverride; },
+    get cameraBaseQuaternion() { return cameraBaseQuaternion.clone(); },
     get effectiveMixerScale() { return updateMixerTimeScales(); },
     get vfxActiveCount() { return vfxPool.filter(b => b.active).length; },
     get shot() { return shot; },
