@@ -63,7 +63,8 @@ export class TakeRecorder {
     this.recorder.onerror = (event) => {
       this.onState(
         "error",
-        event.error?.message || "The browser failed while encoding the recording.",
+        event.error?.message ||
+          "The browser failed while encoding the recording.",
       );
     };
     this.recorder.onstop = async () => {
