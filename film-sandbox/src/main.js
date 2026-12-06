@@ -4,7 +4,11 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TakeRecorder, renderTakes, downloadAll } from "./recorder.js";
-import { getAssetRecords, putAssetRecord, deleteAssetRecord } from "./asset-storage.js";
+import {
+  getAssetRecords,
+  putAssetRecord,
+  deleteAssetRecord,
+} from "./asset-storage.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -95,7 +99,8 @@ function applyLighting(name) {
     },
   };
   const p = presets[name] || presets.day;
-  if (!backgroundPlate && scene.background?.isColor) scene.background.setHex(p.bg);
+  if (!backgroundPlate && scene.background?.isColor)
+    scene.background.setHex(p.bg);
   hemi.color.setHex(p.sky);
   hemi.groundColor.setHex(p.ground);
   hemi.intensity = p.hemi;
@@ -282,7 +287,9 @@ async function load() {
     return r.json();
   });
   const savedAssets = await getAssetRecords();
-  const removedDefaults = new Set(savedAssets.filter((x) => x.type === "removed-actor").map((x) => x.name));
+  const removedDefaults = new Set(
+    savedAssets.filter((x) => x.type === "removed-actor").map((x) => x.name),
+  );
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(MODEL_URL);
   for (const def of shot.actors) {
@@ -338,11 +345,17 @@ function refreshActorList() {
     row.className = "actor-row";
     const b = document.createElement("button");
     b.className = "actor-choice" + (id === selected ? " active" : "");
-    b.textContent = a.def.label || (id === "hero1" ? "Hero" : id === "enemy1" ? "Enemy" : id);
+    b.textContent =
+      a.def.label || (id === "hero1" ? "Hero" : id === "enemy1" ? "Enemy" : id);
     b.onclick = () => {
       selected = id;
-      actorBox.querySelectorAll(".actor-choice").forEach((x) => x.classList.toggle("active", x === b));
-      if (freeLook) controls.target.copy(a.model.position).add(new THREE.Vector3(0, 1.1, 0));
+      actorBox
+        .querySelectorAll(".actor-choice")
+        .forEach((x) => x.classList.toggle("active", x === b));
+      if (freeLook)
+        controls.target
+          .copy(a.model.position)
+          .add(new THREE.Vector3(0, 1.1, 0));
       else applyCamera(currentPreset, selected);
       drawAnimations();
       renderAttachmentControls();
@@ -428,8 +441,10 @@ function buildUI() {
   document.querySelectorAll("[data-ground]").forEach((b) => {
     b.onclick = () => setGround(b.dataset.ground);
   });
-  document.querySelector("#spawn-crate").onclick = () => spawnNativeProp("crate");
-  document.querySelector("#spawn-barrel").onclick = () => spawnNativeProp("barrel");
+  document.querySelector("#spawn-crate").onclick = () =>
+    spawnNativeProp("crate");
+  document.querySelector("#spawn-barrel").onclick = () =>
+    spawnNativeProp("barrel");
   document.querySelector("#spawn-wall").onclick = () => spawnNativeProp("wall");
   document.querySelector("#attach-actor").onchange = renderBoneOptions;
   document.querySelector("#attach-to-bone").onclick = attachSelectedProp;
@@ -627,27 +642,40 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
         { name: "Running", file: "run.json" },
         { name: "Punch", file: "punch.json" },
       ];
-      const retargeted = await Promise.all(canonicalSources.map(async (source) => {
-        try {
-          const response = await fetch("https://three.ws/animations/clips/" + source.file);
-          if (!response.ok) throw new Error("Animation source unavailable: " + source.file);
-          const clip = parseClipJSON(await response.json(), source.name);
-          const result = retargetClipToObject(clip, model);
-          if (!result.clip) {
-            console.warn("Retarget coverage too low for", source.name, result.coverage);
+      const retargeted = await Promise.all(
+        canonicalSources.map(async (source) => {
+          try {
+            const response = await fetch(
+              "https://three.ws/animations/clips/" + source.file,
+            );
+            if (!response.ok)
+              throw new Error("Animation source unavailable: " + source.file);
+            const clip = parseClipJSON(await response.json(), source.name);
+            const result = retargetClipToObject(clip, model);
+            if (!result.clip) {
+              console.warn(
+                "Retarget coverage too low for",
+                source.name,
+                result.coverage,
+              );
+              return null;
+            }
+            return [source.name, result.clip];
+          } catch (error) {
+            console.warn("Animation retarget skipped:", source.name, error);
             return null;
           }
-          return [source.name, result.clip];
-        } catch (error) {
-          console.warn("Animation retarget skipped:", source.name, error);
-          return null;
-        }
-      }));
+        }),
+      );
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
     const importedIndex = /^custom-character-(\d+)$/.exec(actorId);
-    if (importedIndex) nextImportedActor = Math.max(nextImportedActor, Number(importedIndex[1]) + 1);
+    if (importedIndex)
+      nextImportedActor = Math.max(
+        nextImportedActor,
+        Number(importedIndex[1]) + 1,
+      );
     const origin = actors.get(selected)?.model.position || new THREE.Vector3();
     model.position.copy(origin).add(new THREE.Vector3(1.5, 0, 0));
     model.rotation.y = actors.get(selected)?.model.rotation.y || 0;
@@ -663,15 +691,28 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       ],
     };
     actors.set(actorId, {
-      def, model, mixer: new THREE.AnimationMixer(model), clips,
-      actions: new Map(), active: null, activeName: null,
+      def,
+      model,
+      mixer: new THREE.AnimationMixer(model),
+      clips,
+      actions: new Map(),
+      active: null,
+      activeName: null,
       movementOffset: new THREE.Vector3(),
     });
     if (persist) {
       try {
-        await putAssetRecord({ id: actorId, type: "character", name, blob, updatedAt: Date.now() });
+        await putAssetRecord({
+          id: actorId,
+          type: "character",
+          name,
+          blob,
+          updatedAt: Date.now(),
+        });
       } catch (error) {
-        showToast("Character loaded, but local persistence failed: " + error.message);
+        showToast(
+          "Character loaded, but local persistence failed: " + error.message,
+        );
       }
     }
     selected = actorId;
@@ -679,7 +720,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     drawAnimations();
     renderAttachmentControls();
     status.textContent = "Imported character · " + name;
-    if (!clips.size) showToast("Character loaded, but no compatible animation could be retargeted.");
+    if (!clips.size)
+      showToast(
+        "Character loaded, but no compatible animation could be retargeted.",
+      );
     return actors.get(actorId);
   } catch (error) {
     console.error(error);
@@ -691,7 +735,13 @@ function importCharacter(file) {
   const id = "custom-character-" + nextImportedActor++;
   void loadCharacterAsset(file, file.name, id, true).catch(() => {});
 }
-async function addImportedProp(blob, name, id, persist = false, attachment = null) {
+async function addImportedProp(
+  blob,
+  name,
+  id,
+  persist = false,
+  attachment = null,
+) {
   const loader = new GLTFLoader();
   try {
     const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
@@ -700,13 +750,28 @@ async function addImportedProp(blob, name, id, persist = false, attachment = nul
     const anchor = actors.get(selected)?.model.position || new THREE.Vector3();
     model.position.copy(anchor).add(new THREE.Vector3(0, 0, -2));
     scene.add(model);
-    const prop = { id: id || "imported-prop-" + Date.now(), name, model, kind: "imported", attachment };
+    const prop = {
+      id: id || "imported-prop-" + Date.now(),
+      name,
+      model,
+      kind: "imported",
+      attachment,
+    };
     importedProps.push(prop);
     if (persist) {
       try {
-        await putAssetRecord({ id: prop.id, type: "prop", name, blob, attachment, updatedAt: Date.now() });
+        await putAssetRecord({
+          id: prop.id,
+          type: "prop",
+          name,
+          blob,
+          attachment,
+          updatedAt: Date.now(),
+        });
       } catch (error) {
-        showToast("Prop loaded, but local persistence failed: " + error.message);
+        showToast(
+          "Prop loaded, but local persistence failed: " + error.message,
+        );
       }
     }
     renderWorldProps();
@@ -720,19 +785,36 @@ async function addImportedProp(blob, name, id, persist = false, attachment = nul
   }
 }
 function importProp(file) {
-  void addImportedProp(file, file.name, "imported-prop-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7), true).catch(() => {});
+  void addImportedProp(
+    file,
+    file.name,
+    "imported-prop-" +
+      Date.now() +
+      "-" +
+      Math.random().toString(36).slice(2, 7),
+    true,
+  ).catch(() => {});
 }
 async function restoreAssets(records) {
   for (const record of records) {
     if (!record.blob) continue;
     try {
-      if (record.type === "character") await loadCharacterAsset(record.blob, record.name, record.id, false);
-      else if (record.type === "prop") await addImportedProp(record.blob, record.name, record.id, false, record.attachment || null);
+      if (record.type === "character")
+        await loadCharacterAsset(record.blob, record.name, record.id, false);
+      else if (record.type === "prop")
+        await addImportedProp(
+          record.blob,
+          record.name,
+          record.id,
+          false,
+          record.attachment || null,
+        );
     } catch (error) {
       console.warn("Saved asset could not be restored:", record.name, error);
     }
   }
-  for (const prop of importedProps) if (prop.attachment) applyPropAttachment(prop, prop.attachment);
+  for (const prop of importedProps)
+    if (prop.attachment) applyPropAttachment(prop, prop.attachment);
 }
 function renderWorldProps() {
   const list = document.querySelector("#world-props");
@@ -761,7 +843,8 @@ function renderAttachmentControls() {
   for (const prop of props) propSelect.add(new Option(prop.name, prop.id));
   if (!props.length) propSelect.add(new Option("No imported props", ""));
   actorSelect.replaceChildren();
-  for (const [id, actor] of actors) actorSelect.add(new Option(actor.def.label || id, id));
+  for (const [id, actor] of actors)
+    actorSelect.add(new Option(actor.def.label || id, id));
   if (!actors.size) actorSelect.add(new Option("No characters", ""));
   if (selected && actors.has(selected)) actorSelect.value = selected;
   renderBoneOptions();
@@ -773,23 +856,36 @@ function renderBoneOptions() {
   boneSelect.replaceChildren();
   const actor = actors.get(actorId);
   const bones = [];
-  actor?.model.traverse((node) => { if (node.isBone) bones.push(node); });
+  actor?.model.traverse((node) => {
+    if (node.isBone) bones.push(node);
+  });
   bones.sort((a, b) => a.name.localeCompare(b.name));
   for (const bone of bones) boneSelect.add(new Option(bone.name, bone.name));
   if (!bones.length) boneSelect.add(new Option("No bones found", ""));
-  const preferred = bones.find((bone) => /right.?hand/i.test(bone.name)) || bones.find((bone) => /hand/i.test(bone.name));
+  const preferred =
+    bones.find((bone) => /right.?hand/i.test(bone.name)) ||
+    bones.find((bone) => /hand/i.test(bone.name));
   if (preferred) boneSelect.value = preferred.name;
 }
 function findBone(actorId, boneName) {
   const actor = actors.get(actorId);
   let found = null;
-  actor?.model.traverse((node) => { if (!found && node.isBone && node.name === boneName) found = node; });
+  actor?.model.traverse((node) => {
+    if (!found && node.isBone && node.name === boneName) found = node;
+  });
   return found;
 }
 async function persistPropAttachment(prop) {
   try {
-    const record = (await getAssetRecords()).find((item) => item.id === prop.id);
-    if (record) await putAssetRecord({ ...record, attachment: prop.attachment, updatedAt: Date.now() });
+    const record = (await getAssetRecords()).find(
+      (item) => item.id === prop.id,
+    );
+    if (record)
+      await putAssetRecord({
+        ...record,
+        attachment: prop.attachment,
+        updatedAt: Date.now(),
+      });
   } catch (error) {
     showToast("Could not save prop attachment: " + error.message);
   }
@@ -804,17 +900,23 @@ function applyPropAttachment(prop, attachment) {
   return true;
 }
 function attachSelectedProp() {
-  const prop = importedProps.find((p) => p.id === document.querySelector("#attach-prop").value);
+  const prop = importedProps.find(
+    (p) => p.id === document.querySelector("#attach-prop").value,
+  );
   const actorId = document.querySelector("#attach-actor").value;
   const boneName = document.querySelector("#attach-bone").value;
-  if (!prop || !actorId || !boneName) return showToast("Select an imported prop, character, and bone first.");
-  if (!applyPropAttachment(prop, { actorId, boneName })) return showToast("That bone could not be found on the selected character.");
+  if (!prop || !actorId || !boneName)
+    return showToast("Select an imported prop, character, and bone first.");
+  if (!applyPropAttachment(prop, { actorId, boneName }))
+    return showToast("That bone could not be found on the selected character.");
   void persistPropAttachment(prop);
   renderWorldProps();
   status.textContent = prop.name + " attached to " + boneName;
 }
 function detachSelectedProp() {
-  const prop = importedProps.find((p) => p.id === document.querySelector("#attach-prop").value);
+  const prop = importedProps.find(
+    (p) => p.id === document.querySelector("#attach-prop").value,
+  );
   if (!prop) return;
   scene.attach(prop.model);
   prop.attachment = null;
@@ -836,8 +938,15 @@ async function removeCharacter(id) {
   actor.mixer.uncacheRoot(actor.model);
   scene.remove(actor.model);
   actors.delete(id);
-  if (id.startsWith("custom-character-")) await deleteAssetRecord(id).catch((error) => showToast(error.message));
-  else await putAssetRecord({ id: "removed:" + id, type: "removed-actor", name: id, updatedAt: Date.now() }).catch((error) => showToast(error.message));
+  if (id.startsWith("custom-character-"))
+    await deleteAssetRecord(id).catch((error) => showToast(error.message));
+  else
+    await putAssetRecord({
+      id: "removed:" + id,
+      type: "removed-actor",
+      name: id,
+      updatedAt: Date.now(),
+    }).catch((error) => showToast(error.message));
   actorOverrides.delete(id);
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
   refreshActorList();
@@ -856,37 +965,69 @@ function setGround(type) {
   floor.material.color.setHex(style.color);
   floor.material.roughness = style.roughness;
   grid.visible = style.grid;
-  document.querySelectorAll("[data-ground]").forEach((b) => b.classList.toggle("active", b.dataset.ground === type));
+  document
+    .querySelectorAll("[data-ground]")
+    .forEach((b) => b.classList.toggle("active", b.dataset.ground === type));
 }
 function applyBackgroundImage(file) {
-  if (!file.type.startsWith("image/")) return showToast("Choose a valid image file.");
+  if (!file.type.startsWith("image/"))
+    return showToast("Choose a valid image file.");
   const url = URL.createObjectURL(file);
-  new THREE.TextureLoader().load(url, (texture) => {
-    texture.colorSpace = THREE.SRGBColorSpace;
-    if (backgroundPlate) backgroundPlate.dispose();
-    backgroundPlate = texture;
-    scene.background = texture;
-    URL.revokeObjectURL(url);
-    status.textContent = "Background plate · " + file.name;
-  }, undefined, (error) => {
-    URL.revokeObjectURL(url);
-    showToast("Background image failed to load.");
-    console.error(error);
-  });
+  new THREE.TextureLoader().load(
+    url,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      if (backgroundPlate) backgroundPlate.dispose();
+      backgroundPlate = texture;
+      scene.background = texture;
+      URL.revokeObjectURL(url);
+      status.textContent = "Background plate · " + file.name;
+    },
+    undefined,
+    (error) => {
+      URL.revokeObjectURL(url);
+      showToast("Background image failed to load.");
+      console.error(error);
+    },
+  );
 }
 function spawnNativeProp(type) {
-  const material = new THREE.MeshStandardMaterial({ color: type === "barrel" ? 0x9a633e : type === "wall" ? 0x8a929c : 0x8d6a43, roughness: 0.82 });
+  const material = new THREE.MeshStandardMaterial({
+    color: type === "barrel" ? 0x9a633e : type === "wall" ? 0x8a929c : 0x8d6a43,
+    roughness: 0.82,
+  });
   let geometry, name;
-  if (type === "barrel") { geometry = new THREE.CylinderGeometry(0.55, 0.55, 1.35, 18); name = "Barrel"; }
-  else if (type === "wall") { geometry = new THREE.BoxGeometry(5, 3, 0.3); name = "Wall"; }
-  else { geometry = new THREE.BoxGeometry(1.2, 1.2, 1.2); name = "Crate"; }
+  if (type === "barrel") {
+    geometry = new THREE.CylinderGeometry(0.55, 0.55, 1.35, 18);
+    name = "Barrel";
+  } else if (type === "wall") {
+    geometry = new THREE.BoxGeometry(5, 3, 0.3);
+    name = "Wall";
+  } else {
+    geometry = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+    name = "Crate";
+  }
   const model = new THREE.Mesh(geometry, material);
   model.castShadow = true;
   model.receiveShadow = true;
   const anchor = actors.get(selected)?.model.position || new THREE.Vector3();
-  model.position.copy(anchor).add(new THREE.Vector3((importedProps.length % 3) * 1.8, type === "wall" ? 1.5 : type === "barrel" ? 0.68 : 0.6, -2 - Math.floor(importedProps.length / 3) * 1.8));
+  model.position
+    .copy(anchor)
+    .add(
+      new THREE.Vector3(
+        (importedProps.length % 3) * 1.8,
+        type === "wall" ? 1.5 : type === "barrel" ? 0.68 : 0.6,
+        -2 - Math.floor(importedProps.length / 3) * 1.8,
+      ),
+    );
   scene.add(model);
-  importedProps.push({ id: "native-" + Date.now() + "-" + importedProps.length, name, model, kind: "native", attachment: null });
+  importedProps.push({
+    id: "native-" + Date.now() + "-" + importedProps.length,
+    name,
+    model,
+    kind: "native",
+    attachment: null,
+  });
   renderWorldProps();
   renderAttachmentControls();
   status.textContent = "Spawned " + name;
@@ -900,11 +1041,28 @@ function pingActor(actor) {
     });
   }
   const group = new THREE.Group();
-  const ringMaterial = new THREE.MeshBasicMaterial({ color: 0x54f0c7, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
-  const beamMaterial = new THREE.MeshBasicMaterial({ color: 0x54f0c7, transparent: true, opacity: 0.32, depthWrite: false });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.055, 8, 48), ringMaterial);
+  const ringMaterial = new THREE.MeshBasicMaterial({
+    color: 0x54f0c7,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const beamMaterial = new THREE.MeshBasicMaterial({
+    color: 0x54f0c7,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.7, 0.055, 8, 48),
+    ringMaterial,
+  );
   ring.rotation.x = -Math.PI / 2;
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.11, 2.4, 12, 1, true), beamMaterial);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.11, 2.4, 12, 1, true),
+    beamMaterial,
+  );
   beam.position.y = 1.25;
   group.add(ring, beam);
   group.position.copy(actor.model.position);
@@ -915,9 +1073,17 @@ function pingActor(actor) {
 function updateLocatorPing(now) {
   if (!locatorPing) return;
   const elapsed = (now - locatorPing.started) / 1000;
-  if (elapsed >= 1 || !actors.has([...actors].find(([, value]) => value === locatorPing.actor)?.[0])) {
+  if (
+    elapsed >= 1 ||
+    !actors.has(
+      [...actors].find(([, value]) => value === locatorPing.actor)?.[0],
+    )
+  ) {
     scene.remove(locatorPing.group);
-    locatorPing.group.traverse((node) => { node.geometry?.dispose(); if (node.material) node.material.dispose(); });
+    locatorPing.group.traverse((node) => {
+      node.geometry?.dispose();
+      if (node.material) node.material.dispose();
+    });
     locatorPing = null;
     return;
   }
@@ -925,7 +1091,10 @@ function updateLocatorPing(now) {
   locatorPing.group.position.x = locatorPing.actor.model.position.x;
   locatorPing.group.position.z = locatorPing.actor.model.position.z;
   locatorPing.group.scale.setScalar(0.85 + Math.sin(t * Math.PI * 4) * 0.18);
-  locatorPing.group.children.forEach((node) => { node.material.opacity = (node === locatorPing.group.children[0] ? 0.95 : 0.32) * (1 - t); });
+  locatorPing.group.children.forEach((node) => {
+    node.material.opacity =
+      (node === locatorPing.group.children[0] ? 0.95 : 0.32) * (1 - t);
+  });
 }
 function playActor(a, name, fade = 0.2, loop = false) {
   const clip = a.clips.get(name);
