@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.use({
   launchOptions: {
+    channel: "chromium",
     args: [
       "--use-gl=angle",
       "--use-angle=swiftshader",
@@ -51,6 +52,54 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     );
   }
   await expect(page.locator("#status")).toContainText("Ready");
+
+  const encoderProbe = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    const context = canvas.getContext("2d");
+    const audio = new AudioContext();
+    await audio.resume();
+    const destination = audio.createMediaStreamDestination();
+    const oscillator = audio.createOscillator();
+    oscillator.connect(destination);
+    oscillator.start();
+    const stream = new MediaStream([
+      ...canvas.captureStream(30).getVideoTracks(),
+      ...destination.stream.getAudioTracks(),
+    ]);
+    const recorder = new MediaRecorder(stream, {
+      mimeType: "video/webm;codecs=vp8,opus",
+    });
+    const chunks = [];
+    recorder.ondataavailable = (event) => {
+      if (event.data.size) chunks.push(event.data);
+    };
+    const draw = () => {
+      context.fillStyle = "#123456";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = "#ffffff";
+      context.fillRect(Math.random() * 280, 30, 40, 40);
+    };
+    recorder.start(250);
+    const frameTimer = setInterval(draw, 33);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    clearInterval(frameTimer);
+    await new Promise((resolve) => {
+      recorder.addEventListener("stop", resolve, { once: true });
+      recorder.stop();
+    });
+    oscillator.stop();
+    stream.getTracks().forEach((track) => track.stop());
+    await audio.close();
+    return {
+      bytes: chunks.reduce((total, chunk) => total + chunk.size, 0),
+      events: chunks.length,
+      mimeType: recorder.mimeType,
+    };
+  });
+  console.log("Standalone canvas/audio encoder probe:", encoderProbe);
+  expect(encoderProbe.bytes).toBeGreaterThan(1000);
 
   // The scene must expose both cast members, animation overrides, and camera presets.
   await expect(page.locator("#actor-buttons button")).toHaveCount(2);
