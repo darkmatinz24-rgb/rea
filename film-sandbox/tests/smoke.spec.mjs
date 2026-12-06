@@ -261,6 +261,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
+  await expect(page.locator("#tracking-mode")).toHaveValue("freeOrbit");
+  await expect(page.locator("#tracking-mode option")).toHaveCount(4);
+  await expect(page.locator("#scene-camera-mode option")).toHaveCount(4);
+  await expect(page.locator("#scene-camera-mode")).toHaveValue("freeOrbit");
   await page.locator("#tracking-mode").selectOption("chase");
   expect(
     await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
@@ -289,6 +293,20 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     return d.camera.position.distanceTo(before);
   });
   expect(lockOnPosition).toBeLessThan(0.0001);
+  await page.locator("#tracking-mode").selectOption("freeOrbit");
+  const tracklessPosition = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const before = d.camera.position.clone();
+    d.actors.get("hero1").model.position.x += 4;
+    d.updateTrackingCamera(0.5);
+    return {
+      displacement: d.camera.position.distanceTo(before),
+      controlsEnabled: d.controls.enabled,
+    };
+  });
+  expect(tracklessPosition.displacement).toBeLessThan(0.0001);
+  expect(tracklessPosition.controlsEnabled).toBe(true);
+  await page.locator("#scene-camera-mode").selectOption("freeOrbit");
   await page.locator("#tracking-mode").selectOption("freeOrbit");
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
