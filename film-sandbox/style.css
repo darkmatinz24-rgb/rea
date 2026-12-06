@@ -697,3 +697,23 @@ input[type="range"] {
   font-size: 11px;
   font-weight: 800;
 }
+
+.vfx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.vfx-grid button {
+  min-height: 46px;
+  border: 1px solid #5b4932;
+  border-radius: 11px;
+  background: linear-gradient(145deg, #30291f, #1b2733);
+  color: #f3d49a;
+  font-size: 11px;
+  font-weight: 800;
+  touch-action: manipulation;
+}
+.vfx-grid button:active {
+  border-color: #f3bd67;
+  background: #49351f;
+}
