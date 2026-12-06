@@ -78,6 +78,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
+  await expect(page.locator("#free-look")).toBeChecked();
 
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
@@ -105,10 +106,24 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#scene-camera-mode").selectOption("chase");
   await page.locator("#scene-event-time").fill("3");
   await page.locator("#scene-add-event").click();
-  await expect(page.locator("#scene-event-list")).toContainText("3.0s · cameraMode");
+  await expect(page.locator("#scene-event-list")).toContainText(
+    "3.0s · cameraMode",
+  );
   await page.locator("#scene-apply").click();
-  expect(await page.evaluate(() => window.__filmSandboxDebug.shot.events[1]))
-    .toMatchObject({ time: 3, type: "cameraMode", value: "chase" });
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[2]),
+  ).toMatchObject({ time: 3, type: "cameraMode", value: "chase" });
+  await page.locator("#scene-event-time").fill("0");
+  await page.locator("#scene-camera-mode").selectOption("side");
+  await page.locator("#scene-add-event").click();
+  await page.locator("#scene-apply").click();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
+  ).toMatchObject({ time: 0, type: "cameraMode", value: "side" });
+  await page.evaluate(() => window.__filmSandboxDebug.fireEvents(0, 0));
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("side");
   await page.locator("#scene-save").click();
   await expect(page.locator("#scene-library option")).toHaveCount(1);
   await page.locator("#scene-load").click();
@@ -236,17 +251,24 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
   await page.locator("#tracking-mode").selectOption("chase");
-  expect(await page.evaluate(() => window.__filmSandboxDebug.trackingMode)).toBe("chase");
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("chase");
   const chasePosition = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const before = d.camera.position.clone();
     d.updateTrackingCamera(0.5);
-    return { changed: d.camera.position.distanceTo(before) > 0.01, controlsEnabled: d.controls.enabled };
+    return {
+      changed: d.camera.position.distanceTo(before) > 0.01,
+      controlsEnabled: d.controls.enabled,
+    };
   });
   expect(chasePosition.changed).toBe(true);
   expect(chasePosition.controlsEnabled).toBe(false);
   await page.locator("#tracking-mode").selectOption("side");
-  expect(await page.evaluate(() => window.__filmSandboxDebug.trackingMode)).toBe("side");
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("side");
   await page.locator("#tracking-mode").selectOption("lookAt");
   const lockOnPosition = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
