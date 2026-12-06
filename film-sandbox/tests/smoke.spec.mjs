@@ -54,9 +54,10 @@ test("scene, director controls, and real WebM audio/video recording", async ({
   await expect(page.locator("#status")).toContainText("Ready");
 
   const encoderProbe = await page.evaluate(async () => {
+    const source = document.querySelector("#stage");
     const canvas = document.createElement("canvas");
-    canvas.width = 320;
-    canvas.height = 180;
+    canvas.width = source.width;
+    canvas.height = source.height;
     const context = canvas.getContext("2d");
     const audio = new AudioContext();
     await audio.resume();
@@ -70,20 +71,18 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     ]);
     const recorder = new MediaRecorder(stream, {
       mimeType: "video/webm;codecs=vp8,opus",
+      videoBitsPerSecond: 8000000,
     });
     const chunks = [];
     recorder.ondataavailable = (event) => {
       if (event.data.size) chunks.push(event.data);
     };
     const draw = () => {
-      context.fillStyle = "#123456";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.fillStyle = "#ffffff";
-      context.fillRect(Math.random() * 280, 30, 40, 40);
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
     };
     recorder.start(250);
     const frameTimer = setInterval(draw, 33);
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise((resolve) => setTimeout(resolve, 1800));
     clearInterval(frameTimer);
     await new Promise((resolve) => {
       recorder.addEventListener("stop", resolve, { once: true });
@@ -96,9 +95,11 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       bytes: chunks.reduce((total, chunk) => total + chunk.size, 0),
       events: chunks.length,
       mimeType: recorder.mimeType,
+      width: canvas.width,
+      height: canvas.height,
     };
   });
-  console.log("Standalone canvas/audio encoder probe:", encoderProbe);
+  console.log("WebGL-to-2D canvas/audio encoder probe:", encoderProbe);
   expect(encoderProbe.bytes).toBeGreaterThan(1000);
 
   // The scene must expose both cast members, animation overrides, and camera presets.
