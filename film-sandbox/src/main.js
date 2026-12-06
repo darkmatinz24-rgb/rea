@@ -570,11 +570,7 @@ function refreshActorList() {
       actorBox
         .querySelectorAll(".actor-choice")
         .forEach((x) => x.classList.toggle("active", x === b));
-      if (freeLook)
-        controls.target
-          .copy(a.model.position)
-          .add(new THREE.Vector3(0, 1.1, 0));
-      else applyCamera(currentPreset, selected);
+      if (trackingMode !== "freeOrbit") applyCamera(currentPreset, selected);
       drawAnimations();
       renderAttachmentControls();
       pingActor(a);
@@ -1042,21 +1038,15 @@ function closePanel() {
     .forEach((b) => b.classList.remove("active"));
 }
 function setFreeLook(enabled) {
-  if (enabled) {
-    setCameraMode("freeOrbit");
-    status.textContent = "Free Look · drag to orbit";
-    return;
-  }
-  freeLook = false;
-  controls.enabled = false;
+  // This legacy toggle only enables/disables manual OrbitControls input.
+  // Free Orbit itself remains trackless and never repositions the camera.
+  freeLook = !!enabled;
+  controls.enabled = trackingMode === "freeOrbit" && freeLook;
   const toggle = document.querySelector("#free-look");
-  if (toggle) toggle.checked = false;
-  if (trackingMode === "freeOrbit") {
-    cameraOverride = currentPreset;
-    cameraOverrideAt = Infinity;
-    applyCamera(currentPreset, selected);
-    status.textContent = "Cinematic camera · " + currentPreset;
-  }
+  if (toggle) toggle.checked = freeLook;
+  status.textContent = freeLook
+    ? "Free Orbit · drag to orbit"
+    : "Free Orbit · controls paused";
 }
 function setupMovementJoystick() {
   const base = document.querySelector(".joystick-base");
@@ -1751,7 +1741,7 @@ function updateCamera(t) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  if (!cameraOverride)
+  if (!cameraOverride && trackingMode !== "freeOrbit")
     applyCamera(s.preset, selected || s.target || shot.camera.target);
 }
 let cameraOverrideAt = Infinity;
@@ -1788,15 +1778,10 @@ function setCameraMode(value) {
   if (select) select.value = mode;
   const toggle = document.querySelector("#free-look");
   if (mode === "freeOrbit") {
+    // Unlock the camera without moving it or retargeting its OrbitControls pivot.
     freeLook = true;
     controls.enabled = true;
     if (toggle) toggle.checked = true;
-    baseCameraRoll = 0;
-    camera.up.set(0, 1, 0);
-    camera.rotation.z = 0;
-    const target = actors.get(selected)?.model.position || new THREE.Vector3();
-    controls.target.copy(target).add(new THREE.Vector3(0, 1.1, 0));
-    controls.update();
     cameraBaseQuaternion.copy(camera.quaternion);
   } else {
     freeLook = false;
@@ -2085,15 +2070,8 @@ function applyTime(t, force = false) {
     cameraOverrideAt = Infinity;
   }
   const s = scriptedCamera(t);
-  if (trackingMode === "freeOrbit" && !freeLook && !cameraOverride) {
-    currentPreset = s.preset;
-    applyCamera(s.preset, s.target || shot.camera.target);
-    document
-      .querySelectorAll("[data-camera]")
-      .forEach((b) =>
-        b.classList.toggle("active", b.dataset.camera === s.preset),
-      );
-  }
+  // Free Orbit is intentionally trackless: timeline updates must not move or
+  // re-aim the camera. Camera presets remain available as explicit user actions.
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
 }
 function restart() {
