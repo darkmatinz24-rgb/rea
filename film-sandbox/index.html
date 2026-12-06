@@ -169,6 +169,14 @@
             <div class="section-title">
               <strong>PERFORMANCE</strong><span>ANIMATION OVERRIDE</span>
             </div>
+            <label class="field-label" for="animation-category"
+              >ACTION CATEGORY</label
+            >
+            <select id="animation-category" class="studio-select">
+              <option value="locomotion">Locomotion</option>
+              <option value="combat">Combat</option>
+              <option value="emotes">Emotes</option>
+            </select>
             <div id="animation-actions" class="animation-grid"></div>
           </div>
           <div class="control-section">
@@ -217,11 +225,30 @@
               ><small>Drag to orbit around the selected actor</small></span
             ><input id="free-look" type="checkbox" /><i></i
           ></label>
+          <div class="control-section">
+            <div class="range-head">
+              <strong>FOCAL LENGTH · FIELD OF VIEW</strong
+              ><output id="lens-fov-value">43°</output>
+            </div>
+            <input
+              id="lens-fov"
+              type="range"
+              min="24"
+              max="85"
+              step="1"
+              value="43"
+            />
+            <div class="range-labels">
+              <span>24° WIDE</span><span>85° TELEPHOTO</span>
+            </div>
+          </div>
           <label class="switch-row"
             ><span
-              ><strong>Camera Shake</strong
-              ><small>Subtle handheld movement</small></span
-            ><input id="camera-shake" type="checkbox" /><i></i
+              ><strong>Cinematic Blur</strong
+              ><small
+                >Depth of field · keep the selected actor in focus</small
+              ></span
+            ><input id="cinematic-blur" type="checkbox" /><i></i
           ></label>
         </section>
         <section id="panel-director" class="workflow-panel" hidden>
@@ -255,8 +282,14 @@
           </div>
           <label class="switch-row"
             ><span
+              ><strong>Camera Shake</strong
+              ><small>Continuous, subtle handheld camera noise</small></span
+            ><input id="camera-shake" type="checkbox" /><i></i
+          ></label>
+          <label class="switch-row"
+            ><span
               ><strong>Slow Motion</strong
-              ><small>Playback at 35% speed</small></span
+              ><small>Animation mixer at 20% speed</small></span
             ><input id="slow-mo" type="checkbox" /><i></i
           ></label>
           <div class="record-block">

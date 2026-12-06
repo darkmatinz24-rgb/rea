@@ -73,7 +73,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     });
   });
 
-  await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(5);
 
@@ -88,7 +90,17 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-tab="actors"]').click();
   await expect(page.locator("#actor-list .actor-choice")).toHaveCount(2);
   await expect(page.locator("#actor-list .actor-remove")).toHaveCount(2);
-  await expect(page.locator("#animation-actions button")).toHaveCount(4);
+  await expect(page.locator("#animation-category")).toHaveValue("locomotion");
+  await expect(page.locator("#animation-actions button")).toHaveCount(3);
+  await page.locator("#animation-category").selectOption("combat");
+  await expect(page.locator("#animation-actions button").first()).toHaveText(
+    "Punch",
+  );
+  await page.locator("#animation-category").selectOption("emotes");
+  await expect(page.locator("#animation-actions button").first()).toHaveText(
+    "Wave",
+  );
+  await page.locator("#animation-category").selectOption("locomotion");
   await expect(
     page.getByRole("button", { name: /Import Custom Character/ }),
   ).toBeVisible();
@@ -172,16 +184,80 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
+  await expect(page.locator("#lens-fov")).toHaveAttribute("min", "24");
+  await expect(page.locator("#lens-fov")).toHaveAttribute("max", "85");
+  await page.locator("#lens-fov").evaluate((el) => {
+    el.value = "85";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(page.locator("#lens-fov-value")).toHaveText("85°");
+  await page.locator("label.switch-row:has(#cinematic-blur)").click();
+  await expect(page.locator("#cinematic-blur")).toBeChecked();
+  const cameraState = await page.evaluate(() => ({
+    far: window.__filmSandboxDebug.camera.far,
+    maxDistance: window.__filmSandboxDebug.controls.maxDistance,
+    minPolarAngle: window.__filmSandboxDebug.controls.minPolarAngle,
+    maxPolarAngle: window.__filmSandboxDebug.controls.maxPolarAngle,
+    fogType: window.__filmSandboxDebug.scene.fog?.constructor.name,
+    fogDensity: window.__filmSandboxDebug.scene.fog?.density,
+    fov: window.__filmSandboxDebug.camera.fov,
+    blur: window.__filmSandboxDebug.cinematicBlur,
+  }));
+  expect(cameraState).toEqual({
+    far: 10000,
+    maxDistance: Infinity,
+    minPolarAngle: 0.01,
+    maxPolarAngle: Math.PI / 2 - 0.05,
+    fogType: "FogExp2",
+    fogDensity: 0.003,
+    fov: 85,
+    blur: true,
+  });
+  const highAltitudeFog = await page.evaluate(() => {
+    const { camera, scene } = window.__filmSandboxDebug;
+    const distance = 1000;
+    return {
+      fogType: scene.fog.constructor.name,
+      visibility: Math.exp(-(scene.fog.density ** 2) * distance ** 2),
+      withinFarPlane: distance < camera.far,
+    };
+  });
+  expect(highAltitudeFog.fogType).toBe("FogExp2");
+  expect(highAltitudeFog.visibility).toBeLessThan(0.001);
+  expect(highAltitudeFog.withinFarPlane).toBe(true);
+  await page.locator("label.switch-row:has(#cinematic-blur)").click();
+  await expect(page.locator("#cinematic-blur")).not.toBeChecked();
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).toBeChecked();
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
-  await page.locator("label.switch-row:has(#camera-shake)").click();
-  await expect(page.locator("#camera-shake")).toBeChecked();
 
   await page.locator('[data-tab="director"]').click();
+  await page.locator("label.switch-row:has(#camera-shake)").click();
+  await expect(page.locator("#camera-shake")).toBeChecked();
+  expect(await page.evaluate(() => window.__filmSandboxDebug.cameraShake)).toBe(
+    true,
+  );
   await page.locator("label.switch-row:has(#slow-mo)").click();
   await expect(page.locator("#slow-mo")).toBeChecked();
+  expect(await page.evaluate(() => window.__filmSandboxDebug.slowMotion)).toBe(
+    true,
+  );
+  expect(
+    await page.evaluate(
+      () => [...window.__filmSandboxDebug.actors.values()][0].mixer.timeScale,
+    ),
+  ).toBe(0.2);
+  await page.locator("label.switch-row:has(#slow-mo)").click();
+  await expect(page.locator("#slow-mo")).not.toBeChecked();
+  expect(await page.evaluate(() => window.__filmSandboxDebug.slowMotion)).toBe(
+    false,
+  );
+  expect(
+    await page.evaluate(
+      () => [...window.__filmSandboxDebug.actors.values()][0].mixer.timeScale,
+    ),
+  ).toBe(1);
   await page.locator("#timeline").evaluate((el) => {
     el.value = "2.5";
     el.dispatchEvent(new Event("input", { bubbles: true }));

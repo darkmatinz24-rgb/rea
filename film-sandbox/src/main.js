@@ -3,6 +3,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { BokehPass } from "three/addons/postprocessing/BokehPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { TakeRecorder, renderTakes, downloadAll } from "./recorder.js";
 import {
   getAssetRecords,
@@ -15,12 +19,13 @@ const canvas = document.querySelector("#stage"),
   loading = document.querySelector("#loading");
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111a27);
-scene.fog = new THREE.Fog(0x111a27, 18, 42);
+const fogColor = new THREE.Color(0x111a27);
+scene.fog = new THREE.FogExp2(fogColor, 0.003);
 const camera = new THREE.PerspectiveCamera(
   42,
   innerWidth / innerHeight,
   0.1,
-  100,
+  10000,
 );
 camera.position.set(0, 4.5, 11);
 const renderer = new THREE.WebGLRenderer({
@@ -36,11 +41,20 @@ controls.enabled = false;
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.minDistance = 1.8;
-controls.maxDistance = 50;
-controls.minPolarAngle = 0.1;
-controls.maxPolarAngle = Math.PI - 0.1;
+controls.maxDistance = Infinity;
+controls.minPolarAngle = 0.01;
+controls.maxPolarAngle = Math.PI / 2 - 0.05;
 camera.far = 10000;
 camera.updateProjectionMatrix();
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bokehPass = new BokehPass(scene, camera, {
+  focus: 10,
+  aperture: 0.0002,
+  maxblur: 0.01,
+});
+composer.addPass(bokehPass);
+composer.addPass(new OutputPass());
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -66,7 +80,6 @@ let freeLook = false,
   slowMotion = false,
   currentPreset = "wide",
   baseCameraRoll = 0;
-const fogColors = { day: 0x9aa9b5, golden: 0xd69a69, night: 0x101a32 };
 function applyLighting(name) {
   lightingPreset = name;
   const presets = {
@@ -99,8 +112,10 @@ function applyLighting(name) {
     },
   };
   const p = presets[name] || presets.day;
-  if (!backgroundPlate && scene.background?.isColor)
+  if (!backgroundPlate && scene.background?.isColor) {
     scene.background.setHex(p.bg);
+    fogColor.setHex(p.bg);
+  }
   hemi.color.setHex(p.sky);
   hemi.groundColor.setHex(p.ground);
   hemi.intensity = p.hemi;
@@ -110,12 +125,38 @@ function applyLighting(name) {
   updateFog();
 }
 function updateFog() {
-  const color = fogColors[lightingPreset] || fogColors.day;
-  if (fogAmount <= 0) scene.fog = null;
-  else {
-    const near = Math.max(2, 18 - fogAmount * 0.15),
-      far = Math.max(near + 5, 80 - fogAmount * 0.55);
-    scene.fog = new THREE.Fog(color, near, far);
+  scene.fog = new THREE.FogExp2(
+    fogColor,
+    0.003 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.012,
+  );
+}
+function sampleBackgroundFogColor(texture) {
+  try {
+    const image = texture.image;
+    const width = image.naturalWidth || image.width;
+    const height = image.naturalHeight || image.height;
+    if (!width || !height) return;
+    const sample = document.createElement("canvas");
+    sample.width = sample.height = 1;
+    const context = sample.getContext("2d", { willReadFrequently: true });
+    context.drawImage(
+      image,
+      Math.floor(width / 2),
+      Math.floor(height / 2),
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+    );
+    const pixel = context.getImageData(0, 0, 1, 1).data;
+    fogColor
+      .setRGB(pixel[0] / 255, pixel[1] / 255, pixel[2] / 255)
+      .convertSRGBToLinear();
+    updateFog();
+  } catch (error) {
+    console.warn("Could not sample background plate for fog color:", error);
   }
 }
 function createRain() {
@@ -245,6 +286,9 @@ let shot,
   nextImportedActor = 1,
   autoForward = false,
   movementSpeed = 2,
+  lensFov = 43,
+  cinematicBlur = false,
+  animationCategory = "locomotion",
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
@@ -319,6 +363,7 @@ async function load() {
     scene.add(model);
     const mixer = new THREE.AnimationMixer(model),
       clips = new Map(gltf.animations.map((c) => [c.name, c]));
+    mixer.timeScale = slowMotion ? 0.2 : 1.0;
     actors.set(def.id, {
       def,
       model,
@@ -402,6 +447,21 @@ function buildUI() {
           .forEach((x) => x.classList.toggle("active", x === b));
       }),
   );
+  const lens = document.querySelector("#lens-fov");
+  const lensValue = document.querySelector("#lens-fov-value");
+  lens.oninput = () => {
+    lensFov = THREE.MathUtils.clamp(Number(lens.value), 24, 85);
+    camera.fov = lensFov;
+    camera.updateProjectionMatrix();
+    lensValue.textContent = lensFov + "°";
+  };
+  const blurToggle = document.querySelector("#cinematic-blur");
+  blurToggle.onchange = (e) => {
+    cinematicBlur = e.target.checked;
+    status.textContent = cinematicBlur
+      ? "Cinematic blur enabled"
+      : "Cinematic blur disabled";
+  };
   const fog = document.querySelector("#fog-density");
   fog.oninput = () => {
     fogAmount = Number(fog.value);
@@ -468,7 +528,11 @@ function buildUI() {
   };
   renderAttachmentControls();
   document.querySelector("#slow-mo").onchange = (e) =>
-    (slowMotion = e.target.checked);
+    setSlowMotion(e.target.checked);
+  document.querySelector("#animation-category").onchange = (e) => {
+    animationCategory = e.target.value;
+    drawAnimations();
+  };
   document.querySelector("#play").onclick = play;
   document.querySelector("#pause").onclick = pause;
   document.querySelector("#restart").onclick = restart;
@@ -587,13 +651,24 @@ function drawAnimations() {
     box.append(empty);
     return;
   }
-  const desired = [
-    { label: "Idle", match: (n) => /^idle/i.test(n) },
-    { label: "Walk", match: (n) => /walk|walking/i.test(n) },
-    { label: "Run", match: (n) => /run|running/i.test(n) },
-    { label: "Punch", match: (n) => /punch/i.test(n) },
-  ];
-  desired.forEach((item) => {
+  const categories = {
+    locomotion: [
+      { label: "Idle", match: (n) => /^idle/i.test(n), loop: true },
+      { label: "Walk", match: (n) => /walk|walking/i.test(n), loop: true },
+      { label: "Run", match: (n) => /run|running/i.test(n), loop: true },
+    ],
+    combat: [
+      { label: "Punch", match: (n) => /punch/i.test(n) },
+      { label: "Kick", match: (n) => /kick/i.test(n) },
+      { label: "Dodge", match: (n) => /dodge|evade/i.test(n) },
+    ],
+    emotes: [
+      { label: "Wave", match: (n) => /wave/i.test(n) },
+      { label: "Dance", match: (n) => /dance/i.test(n) },
+      { label: "Death", match: (n) => /death|die|dying/i.test(n) },
+    ],
+  };
+  (categories[animationCategory] || categories.locomotion).forEach((item) => {
     const name = [...a.clips.keys()].find(item.match);
     const b = document.createElement("button");
     b.className = "action-button";
@@ -608,7 +683,7 @@ function drawAnimations() {
         until:
           a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
       });
-      playActor(a, name, 0.18, true);
+      playActor(a, name, 0.18, item.loop === true);
       status.textContent = selected + " · " + item.label + " override";
       box
         .querySelectorAll("button")
@@ -700,7 +775,9 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     actors.set(actorId, {
       def,
       model,
-      mixer: new THREE.AnimationMixer(model),
+      mixer: Object.assign(new THREE.AnimationMixer(model), {
+        timeScale: slowMotion ? 0.2 : 1.0,
+      }),
       clips,
       actions: new Map(),
       active: null,
@@ -987,6 +1064,7 @@ function applyBackgroundImage(file) {
       if (backgroundPlate) backgroundPlate.dispose();
       backgroundPlate = texture;
       scene.background = texture;
+      sampleBackgroundFogColor(texture);
       URL.revokeObjectURL(url);
       status.textContent = "Background plate · " + file.name;
     },
@@ -1157,10 +1235,11 @@ function applyCamera(preset, targetId) {
   const target = targetActor?.model.position || new THREE.Vector3();
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
-  camera.fov = p.fov;
+  camera.fov = THREE.MathUtils.clamp(lensFov, 24, 85);
   baseCameraRoll = p.roll || 0;
   camera.rotation.z = baseCameraRoll;
   camera.updateProjectionMatrix();
+  cameraBaseQuaternion.copy(camera.quaternion);
   controls.target.copy(target).add(v(p.look));
   if (controls.enabled) controls.update();
   currentPreset = preset;
@@ -1175,6 +1254,9 @@ function updateCamera(t) {
     applyCamera(s.preset, selected || s.target || shot.camera.target);
 }
 let cameraOverrideAt = Infinity;
+const cameraBaseQuaternion = new THREE.Quaternion();
+const cameraShakeEuler = new THREE.Euler();
+const cameraShakeQuaternion = new THREE.Quaternion();
 function fireEvents(from, to) {
   for (let i = 0; i < shot.events.length; i++) {
     const e = shot.events[i];
@@ -1247,6 +1329,11 @@ function restart() {
   applyTime(0, true);
   status.textContent = "Restarted";
 }
+function setSlowMotion(enabled) {
+  slowMotion = enabled;
+  const scale = enabled ? 0.2 : 1.0;
+  for (const actor of actors.values()) actor.mixer.timeScale = scale;
+}
 function play() {
   if (playhead >= shot.duration) restart();
   playing = true;
@@ -1265,7 +1352,7 @@ function loop(now) {
   const step = 1 / shot.fps;
   accum += elapsed;
   if (playing && accum >= step) {
-    const dt = Math.min(accum, 0.25) * (slowMotion ? 0.35 : 1);
+    const dt = Math.min(accum, 0.25) * (slowMotion ? 0.2 : 1);
     accum = 0;
     const old = playhead;
     playhead = Math.min(shot.duration, playhead + dt);
@@ -1276,9 +1363,9 @@ function loop(now) {
       status.textContent = "Shot complete";
     }
   }
-  const animationDelta = elapsed * (slowMotion ? 0.35 : 1);
+  const animationDelta = elapsed * (slowMotion ? 0.2 : 1);
   for (const a of actors.values()) {
-    a.mixer.update(animationDelta);
+    a.mixer.update(elapsed);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
     if (autoForward && a === actors.get(selected) && locomotion) {
       const forward = new THREE.Vector3(0, 0, 1)
@@ -1289,10 +1376,34 @@ function loop(now) {
     }
   }
   updateRain(elapsed);
-  if (controls.enabled) controls.update();
+  if (controls.enabled) {
+    controls.update();
+    cameraBaseQuaternion.copy(camera.quaternion);
+  }
+  if (cameraShake) {
+    const t = now * 0.001;
+    cameraShakeEuler.set(
+      (Math.sin(t * 7.1) + Math.sin(t * 11.7) * 0.45) * 0.0018,
+      (Math.sin(t * 5.3) + Math.sin(t * 13.1) * 0.35) * 0.0016,
+      (Math.sin(t * 8.9) + Math.sin(t * 17.3) * 0.3) * 0.0022,
+    );
+    camera.quaternion
+      .copy(cameraBaseQuaternion)
+      .multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
+  } else camera.quaternion.copy(cameraBaseQuaternion);
   updateLocatorPing(now);
-  camera.rotation.z =
-    baseCameraRoll + (cameraShake ? Math.sin(now * 0.035) * 0.003 : 0);
+  const focusActor = actors.get(selected);
+  if (focusActor) {
+    const focusPoint = focusActor.model.position
+      .clone()
+      .add(new THREE.Vector3(0, 1.1, 0));
+    bokehPass.uniforms.focus.value = Math.max(
+      0.1,
+      camera.position.distanceTo(focusPoint),
+    );
+  }
+  if (cinematicBlur) composer.render();
+  else renderer.render(scene, camera);
   document.querySelector("#timer").textContent =
     String(Math.floor(playhead / 60)).padStart(2, "0") +
     ":" +
@@ -1306,8 +1417,30 @@ window.addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
   controls.update();
+  cameraBaseQuaternion.copy(camera.quaternion);
 });
+if (new URLSearchParams(location.search).has("test")) {
+  window.__filmSandboxDebug = {
+    scene,
+    actors,
+    camera,
+    renderer,
+    controls,
+    composer,
+    bokehPass,
+    get cinematicBlur() {
+      return cinematicBlur;
+    },
+    get slowMotion() {
+      return slowMotion;
+    },
+    get cameraShake() {
+      return cameraShake;
+    },
+  };
+}
 load()
   .then(() => {
     lastFrame = performance.now();
