@@ -1,11 +1,6 @@
 name: Deploy Film Sandbox to GitHub Pages
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "film-sandbox/**"
-      - ".github/workflows/film-sandbox-pages.yml"
   workflow_dispatch:
 
 permissions:
