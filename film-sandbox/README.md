@@ -12,12 +12,12 @@ Open the GitHub Pages URL after this PR is merged, or serve this directory with 
 - Character rail: select Hero or Enemy.
 - Animation rail: trigger a live animation override. It remains active until that actor's next scripted clip boundary.
 - Camera rail: select a camera preset. It remains active until the next scripted camera cut.
-- REC: countdown, then record from zero (default). Video and the generated impact sound are captured into a WebM take. The recorder tries VP9/Opus, then VP8/Opus, then the browser's WebM default.
+- REC: countdown, then record from zero (default). Video and generated sound are captured into a WebM take. Recording is capped at 960×540 and 24 fps to reduce device load. A very low-level noise floor keeps the audio track active before the first scripted sound cue. The recorder prefers VP8/Opus, then generic WebM, then VP9/Opus.
 - Takes: preview, download, share, delete; Download All exports a ZIP.
 
 ## Compatibility notes
 
-Recording uses canvas.captureStream(30), Web Audio capture, and MediaRecorder. Browser codec support varies; the app checks MediaRecorder support before starting. IndexedDB stores takes locally on this device. No uploads or cloud rendering occur. Sharing requires a browser that supports navigator.share({files}); otherwise download is used.
+Recording uses a dedicated 2D capture canvas sourced from the Three.js WebGL canvas, canvas.captureStream(24), Web Audio capture, and MediaRecorder. Browser codec support varies; the app checks MediaRecorder support before starting. IndexedDB stores takes locally on this device. No uploads or cloud rendering occur. Sharing requires a browser that supports navigator.share({files}); otherwise download is used.
 
 ## Assets and audio
 
