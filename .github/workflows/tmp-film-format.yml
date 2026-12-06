@@ -1,0 +1,33 @@
+name: Temporary Film Sandbox formatter
+
+on:
+  pull_request:
+    paths:
+      - "film-sandbox/**"
+      - ".github/workflows/tmp-film-format.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.head_ref }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Format and emit changed sources
+        run: |
+          npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false oxfmt@0.80.0
+          npx --prefix film-sandbox oxfmt film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+          for file in film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs; do
+            key=$(printf '%s' "$file" | tr '/.' '__')
+            echo "FORMAT_BEGIN_${key}"
+            base64 -w0 "$file"
+            echo
+            echo "FORMAT_END_${key}"
+          done
