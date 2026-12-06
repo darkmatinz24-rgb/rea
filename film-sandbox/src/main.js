@@ -293,7 +293,7 @@ function updateCamera(t) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  if (!cameraOverride) applyCamera(s.preset, s.target || shot.camera.target);
+  if (!cameraOverride) applyCamera(s.preset, selected || s.target || shot.camera.target);
 }
 let cameraOverrideAt = Infinity;
 function fireEvents(from, to) {
