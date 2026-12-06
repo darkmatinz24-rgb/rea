@@ -35,7 +35,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#camera-shake").check();
   await page.locator('[data-tab="director"]').click();
   await page.locator("#slow-mo").check();
-  await page.locator("#timeline").fill("2.5");
+  await page.locator("#timeline").evaluate((el) => { el.value = "2.5"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await expect(page.locator("#timeline-time")).toContainText("2.5s");
   await page.locator("#play").click();
   await expect(page.locator("#status")).toHaveText("Playing");
