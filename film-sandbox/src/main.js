@@ -1887,7 +1887,7 @@ function tryMoveActor(actor, delta) {
   if (!actor || !delta?.isVector3) return false;
   ensureActorCollision(actor);
   const candidate = actor.model.position.clone().add(delta);
-  candidate.y = Math.max(0, candidate.y);
+  candidate.y = Math.max(-actor.collisionLocalBox.min.y, candidate.y);
   const nextBox = actor.collisionWorldBox
     .copy(actor.collisionLocalBox)
     .translate(candidate);
@@ -2053,7 +2053,11 @@ function applyTime(t, force = false) {
     const pos = transformAt(def, t);
     if (pos) {
       a.model.position.copy(pos).add(a.movementOffset || new THREE.Vector3());
-      a.model.position.y = Math.max(0, a.model.position.y);
+      ensureActorCollision(a);
+      a.model.position.y = Math.max(
+        -a.collisionLocalBox.min.y,
+        a.model.position.y,
+      );
     }
     const clip =
       def.clips.find((c) => t >= c.start && t < c.end) ||
