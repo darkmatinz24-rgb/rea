@@ -1,22 +1,37 @@
 import { test, expect } from "@playwright/test";
 
-test.use({ launchOptions: { channel: "chromium", args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] } });
+test.use({
+  launchOptions: {
+    channel: "chromium",
+    args: [
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-webgl",
+      "--ignore-gpu-blocklist",
+    ],
+  },
+});
 
 test("workflow studio controls, atmosphere, free look and WebM recording", async ({ page }) => {
   test.setTimeout(90000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
+
   await page.addInitScript(() => {
     const NativeRecorder = window.MediaRecorder;
     window.__recordedTrackKinds = [];
-    window.MediaRecorder = new Proxy(NativeRecorder, { construct(target, args) {
-      window.__recordedTrackKinds = args[0].getTracks().map((track) => track.kind);
-      return Reflect.construct(target, args);
-    }});
+    window.MediaRecorder = new Proxy(NativeRecorder, {
+      construct(target, args) {
+        window.__recordedTrackKinds = args[0].getTracks().map((track) => track.kind);
+        return Reflect.construct(target, args);
+      },
+    });
   });
+
   await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(5);
+
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("#panel-stage")).toBeVisible();
   await page.locator('[data-weather="rain"]').click();
@@ -24,37 +39,72 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-lighting="golden"]').click();
   await page.locator("#fog-density").fill("55");
   await expect(page.locator("#fog-value")).toHaveText("55%");
+
   await page.locator('[data-tab="actors"]').click();
   await expect(page.locator("#actor-list button")).toHaveCount(2);
   await expect(page.locator("#animation-actions button")).toHaveCount(3);
+
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
-  await page.locator("#free-look").check();
+  await page.locator('label.switch-row:has(#free-look)').click();
   await expect(page.locator("#free-look")).toBeChecked();
-  await page.locator("#free-look").uncheck();
-  await page.locator("#camera-shake").check();
+  await page.locator('label.switch-row:has(#free-look)').click();
+  await expect(page.locator("#free-look")).not.toBeChecked();
+  await page.locator('label.switch-row:has(#camera-shake)').click();
+  await expect(page.locator("#camera-shake")).toBeChecked();
+
   await page.locator('[data-tab="director"]').click();
-  await page.locator("#slow-mo").check();
-  await page.locator("#timeline").evaluate((el) => { el.value = "2.5"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await page.locator('label.switch-row:has(#slow-mo)').click();
+  await expect(page.locator("#slow-mo")).toBeChecked();
+  await page.locator("#timeline").evaluate((el) => {
+    el.value = "2.5";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await expect(page.locator("#timeline-time")).toContainText("2.5s");
+
   await page.locator("#play").click();
   await expect(page.locator("#status")).toHaveText("Playing");
   await page.locator("#pause").click();
   await expect(page.locator("#status")).toHaveText("Paused");
+
   await page.locator("#rec").click();
   await expect(page.locator("#rec")).toHaveText(/STOP/, { timeout: 15000 });
   await expect(page.locator("#recording-dot")).toBeVisible();
   await expect(page.locator(".bottom-nav")).toBeHidden();
-  await expect.poll(async () => page.evaluate(() => window.__recordedTrackKinds), { timeout: 5000 }).toEqual(expect.arrayContaining(["video","audio"]));
+  await expect
+    .poll(async () => page.evaluate(() => window.__recordedTrackKinds), { timeout: 5000 })
+    .toEqual(expect.arrayContaining(["video", "audio"]));
+
   await page.waitForTimeout(3500);
   await page.locator("#recording-dot").click();
-  await expect(page.locator("#status")).toHaveText("Take saved locally", { timeout: 15000 });
+  await expect(page.locator("#status")).toHaveText("Take saved locally", {
+    timeout: 15000,
+  });
   await expect(page.locator(".bottom-nav")).toBeVisible();
   await expect(page.locator("#take-list .take")).toHaveCount(1);
+
   const take = await page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => { const req = indexedDB.open("film-sandbox-takes",1); req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error); });
-    return new Promise((resolve,reject)=>{ const req=db.transaction("takes").objectStore("takes").getAll(); req.onsuccess=()=>{const item=req.result[0];resolve(item&&{type:item.blob.type,size:item.blob.size,duration:item.duration});};req.onerror=()=>reject(req.error);});
+    const db = await new Promise((resolve, reject) => {
+      const req = indexedDB.open("film-sandbox-takes", 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return new Promise((resolve, reject) => {
+      const req = db.transaction("takes").objectStore("takes").getAll();
+      req.onsuccess = () => {
+        const item = req.result[0];
+        resolve(
+          item && {
+            type: item.blob.type,
+            size: item.blob.size,
+            duration: item.duration,
+          },
+        );
+      };
+      req.onerror = () => reject(req.error);
+    });
   });
+
   expect(take).toBeTruthy();
   expect(take.type).toContain("video/webm");
   expect(take.size).toBeGreaterThan(10000);
