@@ -88,7 +88,7 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       recorder.addEventListener("stop", resolve, { once: true });
       recorder.stop();
     });
-    oscillator.stop();
+    noiseSource.stop();
     stream.getTracks().forEach((track) => track.stop());
     await audio.close();
     return {
@@ -108,13 +108,18 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     const audio = new AudioContext();
     await audio.resume();
     const destination = audio.createMediaStreamDestination();
-    const oscillator = audio.createOscillator();
+    const noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const noiseSource = audio.createBufferSource();
     const gain = audio.createGain();
-    oscillator.frequency.value = 20;
+    const noiseSamples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < noiseSamples.length; i++)
+      noiseSamples[i] = Math.random() * 2 - 1;
+    noiseSource.buffer = noiseBuffer;
+    noiseSource.loop = true;
     gain.gain.value = 0.01;
-    oscillator.connect(gain);
+    noiseSource.connect(gain);
     gain.connect(destination);
-    oscillator.start();
+    noiseSource.start();
     const stream = new MediaStream([
       ...canvas.captureStream(15).getVideoTracks(),
       ...destination.stream.getAudioTracks(),
@@ -146,7 +151,7 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     await audio.close();
     return chunks.reduce((total, chunk) => total + chunk.size, 0);
   });
-  console.log("Near-silent audio-track encoder probe:", silentAudioProbe);
+  console.log("Quiet-noise audio-track encoder probe:", silentAudioProbe);
   expect(silentAudioProbe).toBeGreaterThan(1000);
   expect(encoderProbe.bytes).toBeGreaterThan(1000);
 
