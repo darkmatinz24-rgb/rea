@@ -94,10 +94,22 @@
               <option value="speedRamp">Slow Motion Ramp</option>
               <option value="cameraShake">Camera Shake</option>
               <option value="cameraFOV">Camera FOV</option>
+              <option value="cameraMode">Camera Mode</option>
               <option value="vfx">Particle Effect</option>
               <option value="lightFlash">Light Flash</option>
               <option value="sfx">Impact Sound</option>
             </select>
+            <div id="scene-camera-mode-field" hidden>
+              <label class="field-label" for="scene-camera-mode"
+                >CAMERA MODE</label
+              >
+              <select id="scene-camera-mode" class="studio-select">
+                <option value="freeOrbit">Free Orbit</option>
+                <option value="chase" selected>Chase Cam</option>
+                <option value="side">Side Tracking</option>
+                <option value="lookAt">Look-At (Lock-On)</option>
+              </select>
+            </div>
             <label class="field-label" for="scene-event-time"
               >START TIME · SECONDS</label
             >
@@ -316,6 +328,13 @@
             <div class="section-title">
               <strong>CAMERA RIG</strong><span>CINEMATIC PRESETS</span>
             </div>
+            <label class="field-label" for="tracking-mode">TRACKING MODE</label>
+            <select id="tracking-mode" class="studio-select">
+              <option value="freeOrbit" selected>Free Orbit</option>
+              <option value="chase">Chase Cam</option>
+              <option value="side">Side Tracking</option>
+              <option value="lookAt">Look-At (Lock-On)</option>
+            </select>
             <div class="camera-grid">
               <button data-camera="wide" class="active">WIDE</button
               ><button data-camera="medium">MEDIUM</button
