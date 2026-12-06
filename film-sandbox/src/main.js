@@ -594,24 +594,38 @@ function cloneScene(value) {
 }
 function readSceneDraft() {
   const parsed = JSON.parse(document.querySelector("#scene-json").value);
-  parsed.name = document.querySelector("#scene-name").value.trim() || "Untitled Scene";
+  parsed.name =
+    document.querySelector("#scene-name").value.trim() || "Untitled Scene";
   parsed.duration = Number(document.querySelector("#scene-duration").value);
   return parsed;
 }
 function validateSceneDraft(candidate) {
   if (!candidate || typeof candidate !== "object" || Array.isArray(candidate))
     throw new Error("Scene JSON must be an object.");
-  if (!Number.isFinite(candidate.duration) || candidate.duration < 1 || candidate.duration > 600)
+  if (
+    !Number.isFinite(candidate.duration) ||
+    candidate.duration < 1 ||
+    candidate.duration > 600
+  )
     throw new Error("Scene duration must be between 1 and 600 seconds.");
   if (!Array.isArray(candidate.events))
     throw new Error("Scene must contain an events array.");
   if (!Array.isArray(candidate.cameraShots) || !candidate.cameraShots.length)
     throw new Error("Scene must contain at least one camera shot.");
-  candidate.events = candidate.events.map((event) => {
-    if (!event || typeof event.type !== "string" || !Number.isFinite(Number(event.time)) || Number(event.time) < 0)
-      throw new Error("Every event needs a valid non-negative time and a type.");
-    return { ...event, time: Number(event.time) };
-  }).sort((a, b) => a.time - b.time);
+  candidate.events = candidate.events
+    .map((event) => {
+      if (
+        !event ||
+        typeof event.type !== "string" ||
+        !Number.isFinite(Number(event.time)) ||
+        Number(event.time) < 0
+      )
+        throw new Error(
+          "Every event needs a valid non-negative time and a type.",
+        );
+      return { ...event, time: Number(event.time) };
+    })
+    .sort((a, b) => a.time - b.time);
   if (candidate.events.some((event) => event.time > candidate.duration))
     throw new Error("An event starts after the scene duration.");
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
@@ -641,7 +655,11 @@ function renderSceneEventList(candidate) {
       try {
         const draft = readSceneDraft();
         draft.events.splice(index, 1);
-        document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+        document.querySelector("#scene-json").value = JSON.stringify(
+          draft,
+          null,
+          2,
+        );
         renderSceneEventList(draft);
       } catch (error) {
         showToast("Fix the scene JSON before editing events: " + error.message);
@@ -652,9 +670,16 @@ function renderSceneEventList(candidate) {
   });
 }
 function writeSceneDraft(candidate) {
-  document.querySelector("#scene-name").value = candidate.name || "Untitled Scene";
-  document.querySelector("#scene-duration").value = String(candidate.duration || 10);
-  document.querySelector("#scene-json").value = JSON.stringify(candidate, null, 2);
+  document.querySelector("#scene-name").value =
+    candidate.name || "Untitled Scene";
+  document.querySelector("#scene-duration").value = String(
+    candidate.duration || 10,
+  );
+  document.querySelector("#scene-json").value = JSON.stringify(
+    candidate,
+    null,
+    2,
+  );
   renderSceneEventList(candidate);
 }
 function activateScene(candidate) {
@@ -691,12 +716,14 @@ function refreshSceneLibrary() {
     select.append(option);
     return;
   }
-  saved.sort((a, b) => b.updatedAt - a.updatedAt).forEach((item) => {
-    const option = document.createElement("option");
-    option.value = item.id;
-    option.textContent = item.name;
-    select.append(option);
-  });
+  saved
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name;
+      select.append(option);
+    });
 }
 function initSceneEditor() {
   writeSceneDraft(shot);
@@ -727,7 +754,11 @@ function initSceneEditor() {
       };
       draft.events.push({ time, type, ...defaults[type] });
       draft.events.sort((a, b) => a.time - b.time);
-      document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+      document.querySelector("#scene-json").value = JSON.stringify(
+        draft,
+        null,
+        2,
+      );
       renderSceneEventList(draft);
       status.textContent = "Added " + type + " event";
     } catch (error) {
@@ -775,10 +806,16 @@ function initSceneEditor() {
   document.querySelector("#scene-export").onclick = () => {
     try {
       const draft = validateSceneDraft(readSceneDraft());
-      const blob = new Blob([JSON.stringify(draft, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(draft, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      const filename = (draft.name || "scene").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "scene";
+      const filename =
+        (draft.name || "scene")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "scene";
       link.href = url;
       link.download = filename + ".json";
       link.click();
@@ -808,7 +845,8 @@ function initSceneEditor() {
       const draft = readSceneDraft();
       renderSceneEventList(draft);
     } catch {
-      document.querySelector("#scene-event-list").textContent = "JSON has errors — correct it before applying.";
+      document.querySelector("#scene-event-list").textContent =
+        "JSON has errors — correct it before applying.";
     }
   };
 }

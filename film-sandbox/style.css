@@ -718,7 +718,6 @@ input[type="range"] {
   background: #49351f;
 }
 
-
 .studio-input,
 .scene-json {
   width: 100%;
@@ -750,7 +749,11 @@ input[type="range"] {
 .scene-json {
   min-height: 210px;
   resize: vertical;
-  font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    11px/1.5 ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
   tab-size: 2;
   white-space: pre;
 }
@@ -789,7 +792,14 @@ input[type="range"] {
   margin: 5px 0;
 }
 @media (max-width: 380px) {
-  .bottom-nav button small { font-size: 8px; letter-spacing: 0.5px; }
-  .bottom-nav button span { font-size: 16px; }
-  .scene-actions { grid-template-columns: 1fr 1fr; }
+  .bottom-nav button small {
+    font-size: 8px;
+    letter-spacing: 0.5px;
+  }
+  .bottom-nav button span {
+    font-size: 16px;
+  }
+  .scene-actions {
+    grid-template-columns: 1fr 1fr;
+  }
 }

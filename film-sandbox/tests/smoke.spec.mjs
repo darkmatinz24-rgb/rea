@@ -79,7 +79,6 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
 
-
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
   await page.locator("#scene-new").click();
@@ -87,7 +86,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#scene-event-type").selectOption("speedRamp");
   await page.locator("#scene-event-time").fill("1");
   await page.locator("#scene-add-event").click();
-  await expect(page.locator("#scene-event-list")).toContainText("1.0s · speedRamp");
+  await expect(page.locator("#scene-event-list")).toContainText(
+    "1.0s · speedRamp",
+  );
   await page.locator("#scene-apply").click();
   expect(
     await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
