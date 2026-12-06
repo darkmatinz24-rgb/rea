@@ -65,7 +65,7 @@ const recorder = new TakeRecorder(canvas, audio, audioOut, (state) => {
     document.querySelector("#recording-dot").hidden = true;
     document.querySelector("#rec").classList.remove("recording");
     document.querySelector("#rec").textContent = "● REC";
-    renderTakes();
+    void renderTakes();
     status.textContent = "Take saved locally";
   }
 });
@@ -152,7 +152,7 @@ async function load() {
   buildUI();
   applyCamera("wide", "hero1");
   applyTime(0, true);
-  renderTakes();
+  void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
 function buildUI() {
@@ -342,7 +342,7 @@ function restart() {
 function play() {
   if (playhead >= shot.duration) restart();
   playing = true;
-  audio.resume();
+  void audio.resume();
   status.textContent = "Playing";
 }
 function pause() {
