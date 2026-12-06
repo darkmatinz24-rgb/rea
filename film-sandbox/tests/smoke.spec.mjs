@@ -150,5 +150,32 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(take.type).toContain("video/webm");
   expect(take.size).toBeGreaterThan(10000);
   expect(take.duration).toBeGreaterThan(0);
+
+  const assetPersistence = await page.evaluate(async () => {
+    const { getAssetRecords, putAssetRecord, deleteAssetRecord } = await import("./src/asset-storage.js");
+    const blob = new Blob(["phase-four-glb-payload"], { type: "model/gltf-binary" });
+    await putAssetRecord({
+      id: "smoke-test-prop",
+      type: "prop",
+      name: "smoke-test.glb",
+      blob,
+      updatedAt: Date.now(),
+    });
+    const saved = (await getAssetRecords()).find((item) => item.id === "smoke-test-prop");
+    const result = saved && {
+      name: saved.name,
+      type: saved.type,
+      blobType: saved.blob.type,
+      blobSize: saved.blob.size,
+    };
+    await deleteAssetRecord("smoke-test-prop");
+    return result;
+  });
+  expect(assetPersistence).toEqual({
+    name: "smoke-test.glb",
+    type: "prop",
+    blobType: "model/gltf-binary",
+    blobSize: 23,
+  });
   expect(pageErrors).toEqual([]);
 });
