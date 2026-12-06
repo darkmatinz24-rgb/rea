@@ -20,6 +20,13 @@ Open https://darkmatinz24-rgb.github.io/rea/ after the Phase 2 pull request is m
 
 The current `main` branch actor loader uses the Three.js r160 `RobotExpressive.glb` sample with SkeletonUtils clones and AnimationMixers. This Phase 2 UI preserves that existing loader and animation playback path; it does not introduce or claim to preserve an Avaturn/Xbot retargeting pipeline, which is not present in the inspected `main` branch source. Animation buttons map to available clip names at runtime.
 
+## Scene editor
+
+- Create a new scene from the current cast and camera setup, then add timed character actions, slow-motion ramps, camera shake/FOV changes, particle effects, flashes, and impact sounds.
+- Apply and preview scene changes immediately in the browser. Edit the full scene JSON when needed.
+- Save multiple scenes in this browser's local storage, import JSON scenes, or export a JSON backup. Local scene saves do not create Git commits or trigger GitHub Actions.
+- Scene files use the existing runtime schema (`duration`, `fps`, `actors`, `cameraShots`, and `events`). Imported scenes are validated before they can be applied.
+
 ## Recording
 
 The recorder continues to use canvas capture, Web Audio and MediaRecorder, with IndexedDB take storage. Browser codec support varies. Recording is local to the device; no uploads or cloud rendering occur.
