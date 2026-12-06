@@ -201,7 +201,7 @@ async function load() {
 }
 function buildUI(){
  const actorBox=document.querySelector("#actor-list");
- for(const [id,a] of actors){const b=document.createElement("button");b.className="actor-choice"+(id===selected?" active":"");b.textContent=a.def.label||(id==="hero1"?"Hero":id==="enemy1"?"Enemy":id);b.onclick=()=>{selected=id;actorBox.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));if(freeLook)controls.target.copy(a.model.position).add(new THREE.Vector3(0,1.1,0));else applyCamera(currentPreset,selected);};actorBox.append(b);}
+ for(const [id,a] of actors){const b=document.createElement("button");b.className="actor-choice"+(id===selected?" active":"");b.textContent=a.def.label||(id==="hero1"?"Hero":id==="enemy1"?"Enemy":id);b.onclick=()=>{selected=id;actorBox.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));if(freeLook)controls.target.copy(a.model.position).add(new THREE.Vector3(0,1.1,0));else applyCamera(currentPreset,selected);drawAnimations();};actorBox.append(b);}
  drawAnimations();
  document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>openPanel(b.dataset.tab)));
  document.querySelector("#drawer-close").onclick=closePanel;
