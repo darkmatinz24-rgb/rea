@@ -624,14 +624,76 @@ input[type="range"] {
   box-shadow: 0 8px 28px #0008;
 }
 
-.actor-row{display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:6px;min-width:0}
-.actor-row .actor-choice{width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.actor-remove{border:1px solid #70414b;background:#321c27;color:#ff9aa7;border-radius:10px;font-size:14px;font-weight:800;min-height:43px}
-.ground-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.ground-grid button{min-height:54px;padding:6px;font-size:10px}
-.hint-text{display:block;color:#8294a8;font-size:9px;line-height:1.5;margin-top:8px}
-.field-label{display:block;color:#9aabbd;font-size:9px;letter-spacing:1px;margin:10px 0 5px}
-.studio-select{width:100%;min-height:42px;border:1px solid #304254;border-radius:10px;background:#162333;color:#edf3fb;padding:8px;font:inherit;font-size:11px}
-.attachment-actions{display:grid;grid-template-columns:1fr .65fr;gap:7px}
-.attachment-actions .import-button{margin-top:10px}
-.secondary-button{min-height:44px;margin-top:10px;border:1px solid #405064;border-radius:12px;background:#1a2838;color:#c5d2df;font-size:11px;font-weight:800}
+.actor-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  gap: 6px;
+  min-width: 0;
+}
+.actor-row .actor-choice {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.actor-remove {
+  border: 1px solid #70414b;
+  background: #321c27;
+  color: #ff9aa7;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  min-height: 43px;
+}
+.ground-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ground-grid button {
+  min-height: 54px;
+  padding: 6px;
+  font-size: 10px;
+}
+.hint-text {
+  display: block;
+  color: #8294a8;
+  font-size: 9px;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.field-label {
+  display: block;
+  color: #9aabbd;
+  font-size: 9px;
+  letter-spacing: 1px;
+  margin: 10px 0 5px;
+}
+.studio-select {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #304254;
+  border-radius: 10px;
+  background: #162333;
+  color: #edf3fb;
+  padding: 8px;
+  font: inherit;
+  font-size: 11px;
+}
+.attachment-actions {
+  display: grid;
+  grid-template-columns: 1fr 0.65fr;
+  gap: 7px;
+}
+.attachment-actions .import-button {
+  margin-top: 10px;
+}
+.secondary-button {
+  min-height: 44px;
+  margin-top: 10px;
+  border: 1px solid #405064;
+  border-radius: 12px;
+  background: #1a2838;
+  color: #c5d2df;
+  font-size: 11px;
+  font-weight: 800;
+}
