@@ -73,7 +73,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     });
   });
 
-  await page.goto("http://127.0.0.1:4173/", { waitUntil: "domcontentloaded" });
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(5);
 
@@ -200,7 +200,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const distance = 1000;
     return {
       fogType: scene.fog.constructor.name,
-      visibility: Math.exp(-scene.fog.density ** 2 * distance ** 2),
+      visibility: Math.exp(-(scene.fog.density ** 2) * distance ** 2),
       withinFarPlane: distance < camera.far,
     };
   });
