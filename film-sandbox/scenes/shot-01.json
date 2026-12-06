@@ -106,6 +106,14 @@
   ],
   "events": [
     {
+      "time": 1,
+      "type": "speedRamp",
+      "speed": 0.25,
+      "duration": 2,
+      "rampIn": 0.2,
+      "rampOut": 0.2
+    },
+    {
       "time": 2.5,
       "type": "actorAction",
       "actor": "hero1",
@@ -127,14 +135,6 @@
       "time": 4,
       "type": "cameraFOV",
       "value": 35
-    },
-    {
-      "time": 5,
-      "type": "speedRamp",
-      "speed": 0.2,
-      "duration": 1,
-      "rampIn": 0.2,
-      "rampOut": 0.2
     },
     {
       "time": 7,
