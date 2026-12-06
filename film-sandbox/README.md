@@ -4,7 +4,7 @@ A phone-first, browser-only Three.js character performance studio. No bundler, b
 
 ## Run
 
-Open the GitHub Pages URL after this PR is merged, or serve this directory with any static HTTP server. ES modules require HTTP(S), not file://.
+After this PR is merged and the GitHub Pages workflow completes, open https://darkmatinz24-rgb.github.io/rea/. The workflow publishes only this directory from `main`. You can also serve this directory with any static HTTP server. ES modules require HTTP(S), not file://.
 
 ## Controls
 
