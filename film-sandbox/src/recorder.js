@@ -27,8 +27,9 @@ export class TakeRecorder {
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
     this.captureCanvas = document.createElement("canvas");
-    this.captureCanvas.width = this.canvas.width;
-    this.captureCanvas.height = this.canvas.height;
+    const scale = Math.min(1, 960 / this.canvas.width);
+    this.captureCanvas.width = Math.round(this.canvas.width * scale);
+    this.captureCanvas.height = Math.round(this.canvas.height * scale);
     this.captureContext = this.captureCanvas.getContext("2d");
     if (!this.captureContext)
       throw new Error("The browser could not create a recording canvas.");
@@ -39,7 +40,7 @@ export class TakeRecorder {
       this.captureCanvas.width,
       this.captureCanvas.height,
     );
-    const video = this.captureCanvas.captureStream(30);
+    const video = this.captureCanvas.captureStream(24);
     this.videoTrack = video.getVideoTracks()[0] || null;
     const tracks = [
       ...video.getVideoTracks(),
@@ -54,7 +55,7 @@ export class TakeRecorder {
     this.dataEvents = 0;
     this.totalBytes = 0;
     this.capturedFrames = 0;
-    const options = { videoBitsPerSecond: 8000000 };
+    const options = { videoBitsPerSecond: 3500000, audioBitsPerSecond: 128000 };
     if (mimeType) options.mimeType = mimeType;
     this.recorder = new MediaRecorder(this.stream, options);
     this.recorder.ondataavailable = (event) => {
@@ -108,7 +109,6 @@ export class TakeRecorder {
     };
     this.started = Date.now();
     this.recorder.start(1000);
-    this.captureFrame();
     this.onState("recording");
   }
   captureFrame() {
@@ -129,7 +129,6 @@ export class TakeRecorder {
       this.captureCanvas.height,
     );
     this.capturedFrames += 1;
-    this.videoTrack?.requestFrame?.();
   }
   stop() {
     if (this.recorder?.state === "recording") this.recorder.stop();
@@ -205,9 +204,8 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function downloadAll() {
-  const { default: JSZip } = await import(
-    "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
-  );
+  const { default: JSZip } =
+    await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
   const zip = new JSZip();
   (await listTakes()).forEach((take, index) =>
     zip.file("take-" + String(index + 1).padStart(2, "0") + ".webm", take.blob),
