@@ -1,0 +1,42 @@
+name: Format film sandbox PR files
+
+on:
+  push:
+    branches:
+      - feature/film-sandbox-scene-editor
+
+permissions:
+  contents: read
+
+concurrency:
+  group: format-film-sandbox-{{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          package-manager-cache: false
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Format only the four files flagged by CI
+        run: npx oxfmt --write film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
+      - name: Verify formatting
+        run: npx oxfmt --check film-sandbox/index.html film-sandbox/src/main.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
+      - name: Upload formatted files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: film-sandbox-formatted-files
+          path: |
+            film-sandbox/index.html
+            film-sandbox/src/main.js
+            film-sandbox/style.css
+            film-sandbox/tests/smoke.spec.mjs
+          if-no-files-found: error
+          retention-days: 1
