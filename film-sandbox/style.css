@@ -803,3 +803,48 @@ input[type="range"] {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+#move-joystick {
+  position: absolute;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom) + 86px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 104px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+}
+.joystick-base {
+  width: 92px;
+  height: 92px;
+  border: 1px solid #668092aa;
+  border-radius: 50%;
+  background: #101c2dcc;
+  box-shadow:
+    0 8px 28px #0008,
+    inset 0 0 18px #7fa4b322;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+#move-joystick-knob {
+  width: 38px;
+  height: 38px;
+  border: 1px solid #83f1d2;
+  border-radius: 50%;
+  background: #287e6cdd;
+  box-shadow: 0 0 16px #54e0bd55;
+  pointer-events: none;
+  transform: translate(0, 0);
+}
+#move-joystick small {
+  color: #d2e1ec;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-shadow: 0 1px 5px #000;
+}

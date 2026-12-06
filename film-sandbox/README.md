@@ -7,7 +7,8 @@ A phone-first, browser-only Three.js scene director. No bundler or build step. T
 - **Stage:** Clear/Rain weather, Day/Golden Hour/Night lighting, 0–100 fog density, Studio Grid/Concrete/Grass ground materials, and local background image plates.
 - **World:** Import GLB props, spawn native crates/barrels/walls, and attach imported props to character bones.
 - **Actors:** Import and persist local GLB characters in IndexedDB, restore them on reload, select/locate characters with a one-second locator ping, remove characters, and trigger available animation overrides.
-- **Camera:** Wide, Medium, Close, Low and Dutch presets, camera shake, and touch-enabled OrbitControls Free Look. Disabling Free Look returns to the selected cinematic preset and selected actor.
+- **Camera:** Wide, Medium, Close, Low and Dutch presets, Free Orbit, Chase Cam, Side Tracking, and Look-At lock-on modes, plus touch-enabled OrbitControls, camera shake, and lens controls.
+- **Physics:** A touch joystick and Auto-Forward locomotion use lightweight cached THREE.Box3 bounds to prevent characters passing through un-attached world props or other characters; character roots are clamped to the floor.
 - **Director:** Play/Pause/Reset, a seekable timeline, 35% slow motion, WebM recording and local take management.
 
 Recording captures the WebGL canvas and generated audio, not the interface. The workflow UI is hidden during recording; a compact Stop control remains available so recording can be ended on a phone. Takes remain in local IndexedDB.
@@ -22,7 +23,8 @@ The current `main` branch actor loader uses the Three.js r160 `RobotExpressive.g
 
 ## Scene editor
 
-- Create a new scene from the current cast and camera setup, then add timed character actions, slow-motion ramps, camera shake/FOV changes, particle effects, flashes, and impact sounds.
+- Create a new scene from the current cast and camera setup, then add timed character actions, camera-mode changes, slow-motion ramps, camera shake/FOV changes, particle effects, flashes, and impact sounds.
+- Script camera tracking with events such as { "time": 0, "type": "cameraMode", "value": "chase" }. Supported values are freeOrbit, chase, side, and lookAt.
 - Apply and preview scene changes immediately in the browser. Edit the full scene JSON when needed.
 - Save multiple scenes in this browser's local storage, import JSON scenes, or export a JSON backup. Local scene saves do not create Git commits or trigger GitHub Actions.
 - Scene files use the existing runtime schema (`duration`, `fps`, `actors`, `cameraShots`, and `events`). Imported scenes are validated before they can be applied.

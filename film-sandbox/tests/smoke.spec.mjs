@@ -78,9 +78,12 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
+  await expect(page.locator("#free-look")).toBeChecked();
+  await expect(page.locator("#move-joystick")).toBeVisible();
 
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
+  await expect(page.locator("#move-joystick")).toBeHidden();
   await page.locator("#scene-new").click();
   await expect(page.locator("#scene-json")).toHaveValue(/"events": \[\]/);
   await page.locator("#scene-event-type").selectOption("speedRamp");
@@ -100,14 +103,40 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     rampIn: 0.2,
     rampOut: 0.2,
   });
+  await page.locator("#scene-event-type").selectOption("cameraMode");
+  await expect(page.locator("#scene-camera-mode-field")).toBeVisible();
+  await page.locator("#scene-camera-mode").selectOption("chase");
+  await page.locator("#scene-event-time").fill("3");
+  await page.locator("#scene-add-event").click();
+  await expect(page.locator("#scene-event-list")).toContainText(
+    "3.0s · cameraMode",
+  );
+  await page.locator("#scene-apply").click();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[1]),
+  ).toMatchObject({ time: 3, type: "cameraMode", value: "chase" });
+  await page.locator("#scene-event-time").fill("0");
+  await page.locator("#scene-camera-mode").selectOption("side");
+  await page.locator("#scene-add-event").click();
+  await page.locator("#scene-apply").click();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
+  ).toMatchObject({ time: 0, type: "cameraMode", value: "side" });
+  await page.evaluate(() => window.__filmSandboxDebug.fireEvents(0, 0));
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("side");
   await page.locator("#scene-save").click();
   await expect(page.locator("#scene-library option")).toHaveCount(1);
   await page.locator("#scene-load").click();
   await expect(page.locator("#scene-json")).toHaveValue(/"speed": 0\.25/);
   await page.locator("#scene-apply").click();
 
+  await page.locator("#drawer-close").click();
+  await expect(page.locator("#move-joystick")).toBeVisible();
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("#panel-stage")).toBeVisible();
+  await expect(page.locator("#move-joystick")).toBeHidden();
   await page.locator('[data-weather="rain"]').click();
   await expect(page.locator('[data-weather="rain"]')).toHaveClass(/active/);
   await page.locator('[data-lighting="golden"]').click();
@@ -176,6 +205,27 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#spawn-wall")).toBeVisible();
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
+  const blockedMove = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("custom-character-1");
+    const before = actor.model.position.toArray();
+    const moved = d.moveActorByJoystick("custom-character-1", 0, -1, 1);
+    return { moved, before, after: actor.model.position.toArray() };
+  });
+  expect(blockedMove.moved).toBe(false);
+  expect(blockedMove.after).toEqual(blockedMove.before);
+  const floorClamp = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    actor.model.position.y = -10;
+    const clamped = d.clampActorToFloor("hero1");
+    return {
+      clamped,
+      bottomY: actor.model.position.y + actor.collisionLocalBox.min.y,
+    };
+  });
+  expect(floorClamp.clamped).toBe(true);
+  expect(floorClamp.bottomY).toBeGreaterThanOrEqual(-0.001);
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
   await expect(page.locator("#prop-file")).toHaveAttribute("accept", ".glb");
@@ -211,6 +261,37 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
+  await page.locator("#tracking-mode").selectOption("chase");
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("chase");
+  const chasePosition = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const before = d.camera.position.clone();
+    d.updateTrackingCamera(0.5);
+    return {
+      changed: d.camera.position.distanceTo(before) > 0.01,
+      controlsEnabled: d.controls.enabled,
+    };
+  });
+  expect(chasePosition.changed).toBe(true);
+  expect(chasePosition.controlsEnabled).toBe(false);
+  await page.locator("#tracking-mode").selectOption("side");
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.trackingMode),
+  ).toBe("side");
+  await page.locator("#tracking-mode").selectOption("lookAt");
+  const lockOnPosition = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const before = d.camera.position.clone();
+    d.actors.get("hero1").model.position.x += 1;
+    d.updateTrackingCamera(0.016);
+    return d.camera.position.distanceTo(before);
+  });
+  expect(lockOnPosition).toBeLessThan(0.0001);
+  await page.locator("#tracking-mode").selectOption("freeOrbit");
+  await page.locator("label.switch-row:has(#free-look)").click();
+  await expect(page.locator("#free-look")).not.toBeChecked();
   await expect(page.locator("#lens-fov")).toHaveAttribute("min", "24");
   await expect(page.locator("#lens-fov")).toHaveAttribute("max", "85");
   await page.locator("#lens-fov").evaluate((el) => {
