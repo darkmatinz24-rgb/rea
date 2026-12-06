@@ -195,13 +195,25 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     blur: window.__filmSandboxDebug.cinematicBlur,
   }));
   expect(cameraState).toEqual({ far: 10000, maxDistance: Infinity, minPolarAngle: 0.01, maxPolarAngle: Math.PI / 2 - 0.05, fogType: "FogExp2", fogDensity: 0.003, fov: 85, blur: true });
+  const highAltitudeFog = await page.evaluate(() => {
+    const { camera, scene } = window.__filmSandboxDebug;
+    const distance = 1000;
+    return {
+      fogType: scene.fog.constructor.name,
+      visibility: Math.exp(-scene.fog.density ** 2 * distance ** 2),
+      withinFarPlane: distance < camera.far,
+    };
+  });
+  expect(highAltitudeFog.fogType).toBe("FogExp2");
+  expect(highAltitudeFog.visibility).toBeLessThan(0.001);
+  expect(highAltitudeFog.withinFarPlane).toBe(true);
   await page.locator("label.switch-row:has(#cinematic-blur)").click();
   await expect(page.locator("#cinematic-blur")).not.toBeChecked();
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).toBeChecked();
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
-camera shake test remove from camera
+
 
   await page.locator('[data-tab="director"]').click();
   await page.locator("label.switch-row:has(#camera-shake)").click();
@@ -210,9 +222,11 @@ camera shake test remove from camera
   await page.locator("label.switch-row:has(#slow-mo)").click();
   await expect(page.locator("#slow-mo")).toBeChecked();
   expect(await page.evaluate(() => window.__filmSandboxDebug.slowMotion)).toBe(true);
+  expect(await page.evaluate(() => [...window.__filmSandboxDebug.actors.values()][0].mixer.timeScale)).toBe(0.2);
   await page.locator("label.switch-row:has(#slow-mo)").click();
   await expect(page.locator("#slow-mo")).not.toBeChecked();
   expect(await page.evaluate(() => window.__filmSandboxDebug.slowMotion)).toBe(false);
+  expect(await page.evaluate(() => [...window.__filmSandboxDebug.actors.values()][0].mixer.timeScale)).toBe(1);
   await page.locator("#timeline").evaluate((el) => {
     el.value = "2.5";
     el.dispatchEvent(new Event("input", { bubbles: true }));
