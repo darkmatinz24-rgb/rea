@@ -1,0 +1,44 @@
+{
+  "id": "shot-01",
+  "duration": 10,
+  "fps": 30,
+  "camera": { "preset": "wide", "target": "hero1" },
+  "actors": [
+    {
+      "id": "hero1",
+      "asset": "hero",
+      "spawn": { "pos": [0, 0, 0], "rotY": 0 },
+      "clips": [
+        { "anim": "Idle", "start": 0, "end": 3 },
+        { "anim": "Running", "start": 3, "end": 7, "fadeIn": 0.25 },
+        { "anim": "Punch", "start": 7, "end": 8.5 },
+        { "anim": "Idle", "start": 8.5, "end": 10 }
+      ],
+      "transform": [
+        { "time": 0, "pos": [-1, 0, 0] },
+        { "time": 3, "pos": [-1, 0, 0] },
+        { "time": 7, "pos": [-1, 0, -3], "ease": "inOut" },
+        { "time": 10, "pos": [-1, 0, -3] }
+      ]
+    },
+    {
+      "id": "enemy1",
+      "asset": "enemy",
+      "spawn": { "pos": [1, 0, -5], "rotY": 3.14 },
+      "clips": [{ "anim": "Idle", "start": 0, "end": 10, "loop": true }],
+      "transform": [
+        { "time": 0, "pos": [1, 0, -5] },
+        { "time": 10, "pos": [1, 0, -5] }
+      ]
+    }
+  ],
+  "cameraShots": [
+    { "start": 0, "end": 3, "preset": "wide", "target": "hero1" },
+    { "start": 3, "end": 8, "preset": "medium", "target": "hero1" },
+    { "start": 8, "end": 10, "preset": "close", "target": "hero1" }
+  ],
+  "events": [
+    { "time": 7, "type": "sfx" },
+    { "time": 7, "type": "lightFlash", "duration": 0.2 }
+  ]
+}

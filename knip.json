@@ -30,7 +30,8 @@
     "@stryker-mutator/command-runner",
     "electron",
     "esbuild",
-    "webpack"
+    "webpack",
+    "@playwright/test"
   ],
   "ignoreExportsUsedInFile": true,
   "rules": {
