@@ -1841,10 +1841,7 @@ function updateTrackingCamera(dt = 1 / 60) {
         .addScaledVector(forward, -0.75)
         .add(new THREE.Vector3(0, 2.2, 0));
     }
-    camera.position.lerp(
-      desired,
-      1 - Math.exp(-Math.max(0, dt) * 4.5),
-    );
+    camera.position.lerp(desired, 1 - Math.exp(-Math.max(0, dt) * 4.5));
   }
   camera.lookAt(target);
   cameraBaseQuaternion.copy(camera.quaternion);
@@ -2013,8 +2010,7 @@ function fireEvents(from, to) {
   for (let i = 0; i < shot.events.length; i++) {
     const event = shot.events[i];
     if (
-      (Number(event.time) > from ||
-        (from === 0 && Number(event.time) === 0)) &&
+      (Number(event.time) > from || (from === 0 && Number(event.time) === 0)) &&
       Number(event.time) <= to &&
       !fired.has(i)
     ) {
@@ -2165,12 +2161,7 @@ function loop(now) {
       !playing &&
       joystickInput.lengthSq() > 0.015
     ) {
-      moveActorByJoystick(
-        a,
-        joystickInput.x,
-        joystickInput.y,
-        animationDelta,
-      );
+      moveActorByJoystick(a, joystickInput.x, joystickInput.y, animationDelta);
     } else if (autoForward && a === actors.get(selected) && locomotion) {
       const forward = new THREE.Vector3(0, 0, 1)
         .applyQuaternion(a.model.quaternion)
