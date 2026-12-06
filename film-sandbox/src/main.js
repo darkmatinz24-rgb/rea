@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TakeRecorder, renderTakes, downloadAll } from "./recorder.js";
 
@@ -249,10 +250,24 @@ function importCharacter(file){
   try{
    const model=gltf.scene;prepareImportedModel(model);
    const clips=new Map(gltf.animations.map(clip=>[clip.name,clip]));
-   if(!clips.size&&defaultAnimationSource){
-    for(const sourceClip of (actors.get("hero1")?.clips.values()||[])){
-     try{const retargeted=SkeletonUtils.retargetClip(model,defaultAnimationSource,sourceClip.clone());if(retargeted)clips.set(retargeted.name,retargeted);}catch(error){console.warn("Animation retarget skipped:",sourceClip.name,error);}
-    }
+   if(!clips.size){
+    const canonicalSources=[
+     {name:"Idle",file:"idle.json"},
+     {name:"Walking",file:"walk.json"},
+     {name:"Running",file:"run.json"},
+     {name:"Punch",file:"punch.json"}
+    ];
+    const retargeted=await Promise.all(canonicalSources.map(async source=>{
+     try{
+      const response=await fetch("https://three.ws/animations/clips/"+source.file);
+      if(!response.ok)throw new Error("Animation source unavailable: "+source.file);
+      const clip=parseClipJSON(await response.json(),source.name);
+      const result=retargetClipToObject(clip,model);
+      if(!result.clip){console.warn("Retarget coverage too low for",source.name,result.coverage);return null;}
+      return [source.name,result.clip];
+     }catch(error){console.warn("Animation retarget skipped:",source.name,error);return null;}
+    }));
+    for(const entry of retargeted)if(entry)clips.set(entry[0],entry[1]);
    }
    const id="custom-character-"+nextImportedActor++;
    const origin=actors.get(selected)?.model.position||new THREE.Vector3();
