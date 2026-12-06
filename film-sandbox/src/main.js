@@ -80,7 +80,6 @@ let freeLook = false,
   slowMotion = false,
   currentPreset = "wide",
   baseCameraRoll = 0;
-const fogColors = { day: 0x9aa9b5, golden: 0xd69a69, night: 0x101a32 };
 function applyLighting(name) {
   lightingPreset = name;
   const presets = {
