@@ -77,7 +77,33 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
-  await expect(page.locator("[data-tab]")).toHaveCount(5);
+  await expect(page.locator("[data-tab]")).toHaveCount(6);
+
+
+  await page.locator('[data-tab="scenes"]').click();
+  await expect(page.locator("#panel-scenes")).toBeVisible();
+  await page.locator("#scene-new").click();
+  await expect(page.locator("#scene-json")).toContainText('"events": []');
+  await page.locator("#scene-event-type").selectOption("speedRamp");
+  await page.locator("#scene-event-time").fill("1");
+  await page.locator("#scene-add-event").click();
+  await expect(page.locator("#scene-event-list")).toContainText("1.0s · speedRamp");
+  await page.locator("#scene-apply").click();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
+  ).toMatchObject({
+    time: 1,
+    type: "speedRamp",
+    speed: 0.25,
+    duration: 2,
+    rampIn: 0.2,
+    rampOut: 0.2,
+  });
+  await page.locator("#scene-save").click();
+  await expect(page.locator("#scene-library option")).toHaveCount(1);
+  await page.locator("#scene-load").click();
+  await expect(page.locator("#scene-json")).toContainText('"speed": 0.25');
+  await page.locator("#scene-apply").click();
 
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("#panel-stage")).toBeVisible();
