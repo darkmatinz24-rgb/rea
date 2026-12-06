@@ -83,7 +83,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
   await page.locator("#scene-new").click();
-  await expect(page.locator("#scene-json")).toContainText('"events": []');
+  await expect(page.locator("#scene-json")).toHaveValue(/"events": \[\]/);
   await page.locator("#scene-event-type").selectOption("speedRamp");
   await page.locator("#scene-event-time").fill("1");
   await page.locator("#scene-add-event").click();
@@ -102,7 +102,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#scene-save").click();
   await expect(page.locator("#scene-library option")).toHaveCount(1);
   await page.locator("#scene-load").click();
-  await expect(page.locator("#scene-json")).toContainText('"speed": 0.25');
+  await expect(page.locator("#scene-json")).toHaveValue(/"speed": 0\.25/);
   await page.locator("#scene-apply").click();
 
   await page.locator('[data-tab="stage"]').click();
