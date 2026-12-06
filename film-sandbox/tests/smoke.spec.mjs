@@ -128,7 +128,11 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     };
     recorder.start(250);
     const timer = setInterval(() => {
-      context.fillStyle = "#" + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, "0");
+      context.fillStyle =
+        "#" +
+        Math.floor(Math.random() * 0xffffff)
+          .toString(16)
+          .padStart(6, "0");
       context.fillRect(0, 0, canvas.width, canvas.height);
     }, 50);
     await new Promise((resolve) => setTimeout(resolve, 1200));
