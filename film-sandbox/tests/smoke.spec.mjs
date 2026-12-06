@@ -108,6 +108,12 @@ test("scene, director controls, and real WebM audio/video recording", async ({
     const audio = new AudioContext();
     await audio.resume();
     const destination = audio.createMediaStreamDestination();
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    gain.gain.value = 0.0001;
+    oscillator.connect(gain);
+    gain.connect(destination);
+    oscillator.start();
     const stream = new MediaStream([
       ...canvas.captureStream(15).getVideoTracks(),
       ...destination.stream.getAudioTracks(),
@@ -130,11 +136,12 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       recorder.addEventListener("stop", resolve, { once: true });
       recorder.stop();
     });
+    oscillator.stop();
     stream.getTracks().forEach((track) => track.stop());
     await audio.close();
     return chunks.reduce((total, chunk) => total + chunk.size, 0);
   });
-  console.log("Silent audio-track encoder probe:", silentAudioProbe);
+  console.log("Near-silent audio-track encoder probe:", silentAudioProbe);
   expect(silentAudioProbe).toBeGreaterThan(1000);
   expect(encoderProbe.bytes).toBeGreaterThan(1000);
 
