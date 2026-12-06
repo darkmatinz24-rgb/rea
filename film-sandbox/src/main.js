@@ -77,6 +77,7 @@ let lightingPreset = "day",
   rainVelocity = null;
 let freeLook = false,
   trackingMode = "freeOrbit",
+  joystickInput = new THREE.Vector2(),
   cameraShake = false,
   slowMotion = false,
   currentPreset = "wide",
@@ -873,6 +874,7 @@ function initSceneEditor() {
 
 function buildUI() {
   refreshActorList();
+  setupMovementJoystick();
   initSceneEditor();
   drawAnimations();
   document
@@ -1030,9 +1032,11 @@ function openPanel(name) {
     .forEach((p) => (p.hidden = p.id !== "panel-" + name));
   document.querySelector("#drawer-title").textContent = name.toUpperCase();
   document.querySelector("#workflow-drawer").hidden = false;
+  document.querySelector("#move-joystick").hidden = true;
 }
 function closePanel() {
   document.querySelector("#workflow-drawer").hidden = true;
+  document.querySelector("#move-joystick").hidden = false;
   document
     .querySelectorAll("[data-tab]")
     .forEach((b) => b.classList.remove("active"));
@@ -1053,6 +1057,47 @@ function setFreeLook(enabled) {
     applyCamera(currentPreset, selected);
     status.textContent = "Cinematic camera · " + currentPreset;
   }
+}
+function setupMovementJoystick() {
+  const base = document.querySelector(".joystick-base");
+  const knob = document.querySelector("#move-joystick-knob");
+  if (!base || !knob) return;
+  let pointerId = null;
+  const update = (event) => {
+    const rect = base.getBoundingClientRect();
+    const radius = rect.width * 0.34;
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    const length = Math.hypot(dx, dy);
+    const scale = length > radius ? radius / length : 1;
+    const x = dx * scale;
+    const y = dy * scale;
+    knob.style.transform = "translate(" + x + "px, " + y + "px)";
+    joystickInput.set(x / radius, -y / radius);
+  };
+  const release = (event) => {
+    if (pointerId !== event.pointerId) return;
+    pointerId = null;
+    joystickInput.set(0, 0);
+    knob.style.transform = "translate(0, 0)";
+    const actor = actors.get(selected);
+    const idle = [...(actor?.clips.keys() || [])].find((name) =>
+      /^idle/i.test(name),
+    );
+    if (!playing && actor && idle) playActor(actor, idle, 0.14, true);
+  };
+  base.addEventListener("pointerdown", (event) => {
+    if (pointerId !== null) return;
+    pointerId = event.pointerId;
+    base.setPointerCapture(event.pointerId);
+    update(event);
+  });
+  base.addEventListener("pointermove", (event) => {
+    if (pointerId === event.pointerId) update(event);
+  });
+  base.addEventListener("pointerup", release);
+  base.addEventListener("pointercancel", release);
+  base.addEventListener("lostpointercapture", release);
 }
 function updateTimeline() {
   const slider = document.querySelector("#timeline");
@@ -1804,6 +1849,22 @@ function updateTrackingCamera(dt = 1 / 60) {
   camera.lookAt(target);
   cameraBaseQuaternion.copy(camera.quaternion);
 }
+function moveActorByJoystick(actor, x, y, dt) {
+  if (!actor) return false;
+  const magnitude = Math.min(1, Math.hypot(x, y));
+  if (magnitude < 0.12) return false;
+  const direction = new THREE.Vector3(x, 0, y).normalize();
+  actor.model.rotation.y = Math.atan2(direction.x, direction.z);
+  const delta = direction.multiplyScalar(movementSpeed * dt * magnitude);
+  if (!tryMoveActor(actor, delta)) return false;
+  actor.movementOffset.add(delta);
+  const walk = [...actor.clips.keys()].find((name) =>
+    /walk|walking|run|running/i.test(name),
+  );
+  if (walk && !/walk|walking|run|running/i.test(actor.activeName || ""))
+    playActor(actor, walk, 0.12, true);
+  return true;
+}
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
     actor.model.updateWorldMatrix(true, true);
@@ -2090,7 +2151,14 @@ function loop(now) {
   for (const a of actors.values()) {
     a.mixer.update(elapsed);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
-    if (autoForward && a === actors.get(selected) && locomotion) {
+    if (a === actors.get(selected) && !playing && joystickInput.lengthSq() > 0.015) {
+      moveActorByJoystick(
+        a,
+        joystickInput.x,
+        joystickInput.y,
+        animationDelta,
+      );
+    } else if (autoForward && a === actors.get(selected) && locomotion) {
       const forward = new THREE.Vector3(0, 0, 1)
         .applyQuaternion(a.model.quaternion)
         .normalize();
@@ -2181,6 +2249,9 @@ if (new URLSearchParams(location.search).has("test")) {
     updateTrackingCamera,
     tryMoveActor(actorId, delta) {
       return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
+    },
+    moveActorByJoystick(actorId, x, y, dt) {
+      return moveActorByJoystick(actors.get(actorId), x, y, dt);
     },
     get trackingMode() {
       return trackingMode;
