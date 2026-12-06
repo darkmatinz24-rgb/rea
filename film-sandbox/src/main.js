@@ -57,7 +57,8 @@ const audio = new (window.AudioContext || window.webkitAudioContext)(),
   audioOut = audio.createMediaStreamDestination(),
   silence = audio.createOscillator(),
   silenceGain = audio.createGain();
-silenceGain.gain.value = 0.0001;
+silence.frequency.value = 20;
+silenceGain.gain.value = 0.01;
 silence.connect(silenceGain);
 silenceGain.connect(audioOut);
 silence.start();
