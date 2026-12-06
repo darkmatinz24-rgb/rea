@@ -26,11 +26,11 @@ jobs:
           python-version: "3.x"
       - name: Install Playwright
         run: |
-          npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false @playwright/test oxfmt
+          npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false @playwright/test oxfmt@0.80.0
           npx --prefix film-sandbox playwright install --with-deps chromium
       - name: Print canonical recorder formatting
         run: |
-          npx oxfmt --write film-sandbox/src/recorder.js
+          npx --prefix film-sandbox oxfmt --write film-sandbox/src/recorder.js
           cat film-sandbox/src/recorder.js
       - name: Start static server
         run: |
