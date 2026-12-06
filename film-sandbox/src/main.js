@@ -41,7 +41,7 @@ key.shadow.camera.top = 10;
 key.shadow.camera.bottom = -10;
 scene.add(key);
 let lightingPreset="day",fogAmount=0,rain=null,rainPositions=null,rainVelocity=null;
-let freeLook=false,cameraShake=false,slowMotion=false,currentPreset="wide";
+let freeLook=false,cameraShake=false,slowMotion=false,currentPreset="wide",baseCameraRoll=0;
 const fogColors={day:0x9aa9b5,golden:0xd69a69,night:0x101a32};
 function applyLighting(name){
  lightingPreset=name;
@@ -281,7 +281,8 @@ function applyCamera(preset, targetId) {
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
   camera.fov = p.fov;
-  camera.rotation.z = p.roll || 0;
+  baseCameraRoll = p.roll || 0;
+  camera.rotation.z = baseCameraRoll;
   camera.updateProjectionMatrix();
   controls.target.copy(target).add(v(p.look));
   if (controls.enabled) controls.update();
@@ -391,7 +392,7 @@ function loop(now) {
   for (const a of actors.values()) a.mixer.update(animationDelta);
   updateRain(elapsed);
   if (controls.enabled) controls.update();
-  if (cameraShake) { camera.position.x += Math.sin(now * 0.035) * 0.018; camera.position.y += Math.cos(now * 0.043) * 0.012; }
+  camera.rotation.z = baseCameraRoll + (cameraShake ? Math.sin(now * 0.035) * 0.003 : 0);
   document.querySelector("#timer").textContent = String(Math.floor(playhead / 60)).padStart(2, "0") + ":" + String(Math.floor(playhead % 60)).padStart(2, "0");
   updateTimeline();
   renderer.render(scene, camera);
