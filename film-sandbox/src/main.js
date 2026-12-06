@@ -230,43 +230,110 @@ function updateRain(dt) {
 }
 
 // Fixed reusable pool: at most three simultaneous bursts / 288 particles.
-const VFX_COUNT = 96, VFX_POOL_SIZE = 3;
+const VFX_COUNT = 96,
+  VFX_POOL_SIZE = 3;
 const VFX = {
-  sparks: { color: new THREE.Color(0xffb34d), size: 0.16, opacity: 1, life: [0.42, 0.82], gravity: 9.8, blend: THREE.AdditiveBlending },
-  smoke: { color: new THREE.Color(0x9aa6b4), size: 0.42, opacity: 0.42, life: [1.7, 2.5], gravity: -0.12, blend: THREE.NormalBlending },
-  dust: { color: new THREE.Color(0xc4a47b), size: 0.24, opacity: 0.72, life: [0.62, 1.15], gravity: 1.2, blend: THREE.NormalBlending },
+  sparks: {
+    color: new THREE.Color(0xffb34d),
+    size: 0.16,
+    opacity: 1,
+    life: [0.42, 0.82],
+    gravity: 9.8,
+    blend: THREE.AdditiveBlending,
+  },
+  smoke: {
+    color: new THREE.Color(0x9aa6b4),
+    size: 0.42,
+    opacity: 0.42,
+    life: [1.7, 2.5],
+    gravity: -0.12,
+    blend: THREE.NormalBlending,
+  },
+  dust: {
+    color: new THREE.Color(0xc4a47b),
+    size: 0.24,
+    opacity: 0.72,
+    life: [0.62, 1.15],
+    gravity: 1.2,
+    blend: THREE.NormalBlending,
+  },
 };
 function createVFXPool() {
   return Array.from({ length: VFX_POOL_SIZE }, () => {
-    const positions = new Float32Array(VFX_COUNT * 3), colors = new Float32Array(VFX_COUNT * 3);
+    const positions = new Float32Array(VFX_COUNT * 3),
+      colors = new Float32Array(VFX_COUNT * 3);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const material = new THREE.PointsMaterial({ size: 0.2, vertexColors: true, transparent: true, opacity: 1, depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending });
+    const material = new THREE.PointsMaterial({
+      size: 0.2,
+      vertexColors: true,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+      sizeAttenuation: true,
+      blending: THREE.AdditiveBlending,
+    });
     const points = new THREE.Points(geometry, material);
-    points.frustumCulled = false; points.visible = false; scene.add(points);
-    return { points, positions, colors, velocity: new Float32Array(VFX_COUNT * 3), age: new Float32Array(VFX_COUNT), life: new Float32Array(VFX_COUNT), type: "sparks", active: false };
+    points.frustumCulled = false;
+    points.visible = false;
+    scene.add(points);
+    return {
+      points,
+      positions,
+      colors,
+      velocity: new Float32Array(VFX_COUNT * 3),
+      age: new Float32Array(VFX_COUNT),
+      life: new Float32Array(VFX_COUNT),
+      type: "sparks",
+      active: false,
+    };
   });
 }
 const vfxPool = createVFXPool();
 let vfxCursor = 0;
 function spawnVFX(type, actorId = selected) {
-  const style = VFX[type], actor = actors.get(actorId) || actors.get(selected);
+  const style = VFX[type],
+    actor = actors.get(actorId) || actors.get(selected);
   if (!style || !actor) return false;
   const burst = vfxPool[vfxCursor++ % VFX_POOL_SIZE];
-  burst.type = type; burst.active = true; burst.points.visible = true;
+  burst.type = type;
+  burst.active = true;
+  burst.points.visible = true;
   burst.points.position.copy(actor.model.position);
-  Object.assign(burst.points.material, { size: style.size, opacity: style.opacity, blending: style.blend });
+  Object.assign(burst.points.material, {
+    size: style.size,
+    opacity: style.opacity,
+    blending: style.blend,
+  });
   burst.points.material.needsUpdate = true;
   for (let i = 0; i < VFX_COUNT; i++) {
-    const j = i * 3, angle = Math.random() * Math.PI * 2;
-    burst.age[i] = 0; burst.life[i] = style.life[0] + Math.random() * (style.life[1] - style.life[0]);
-    burst.positions[j] = 0; burst.positions[j + 1] = type === "dust" ? 0.06 : 0.65 + Math.random() * 0.8; burst.positions[j + 2] = 0;
-    const speed = type === "sparks" ? 2.5 + Math.random() * 6.5 : type === "smoke" ? 0.18 + Math.random() * 0.55 : 0.8 + Math.random() * 2.3;
+    const j = i * 3,
+      angle = Math.random() * Math.PI * 2;
+    burst.age[i] = 0;
+    burst.life[i] =
+      style.life[0] + Math.random() * (style.life[1] - style.life[0]);
+    burst.positions[j] = 0;
+    burst.positions[j + 1] =
+      type === "dust" ? 0.06 : 0.65 + Math.random() * 0.8;
+    burst.positions[j + 2] = 0;
+    const speed =
+      type === "sparks"
+        ? 2.5 + Math.random() * 6.5
+        : type === "smoke"
+          ? 0.18 + Math.random() * 0.55
+          : 0.8 + Math.random() * 2.3;
     burst.velocity[j] = Math.cos(angle) * speed;
-    burst.velocity[j + 1] = type === "sparks" ? 1.2 + Math.random() * 5.5 : type === "smoke" ? 0.35 + Math.random() * 0.75 : 0.25 + Math.random();
+    burst.velocity[j + 1] =
+      type === "sparks"
+        ? 1.2 + Math.random() * 5.5
+        : type === "smoke"
+          ? 0.35 + Math.random() * 0.75
+          : 0.25 + Math.random();
     burst.velocity[j + 2] = Math.sin(angle) * speed;
-    burst.colors[j] = style.color.r; burst.colors[j + 1] = style.color.g; burst.colors[j + 2] = style.color.b;
+    burst.colors[j] = style.color.r;
+    burst.colors[j + 1] = style.color.g;
+    burst.colors[j + 2] = style.color.b;
   }
   burst.points.geometry.attributes.position.needsUpdate = true;
   burst.points.geometry.attributes.color.needsUpdate = true;
@@ -276,22 +343,29 @@ function spawnVFX(type, actorId = selected) {
 function updateVFX(dt) {
   for (const burst of vfxPool) {
     if (!burst.active) continue;
-    const style = VFX[burst.type]; let alive = false;
+    const style = VFX[burst.type];
+    let alive = false;
     for (let i = 0; i < VFX_COUNT; i++) {
-      const age = burst.age[i] += dt, j = i * 3;
+      const age = (burst.age[i] += dt),
+        j = i * 3;
       if (age >= burst.life[i]) {
         burst.positions[j + 1] = -1000;
         burst.colors[j] = burst.colors[j + 1] = burst.colors[j + 2] = 0;
         continue;
       }
-      alive = true; const fade = 1 - age / burst.life[i];
+      alive = true;
+      const fade = 1 - age / burst.life[i];
       burst.velocity[j + 1] -= style.gravity * dt;
       burst.positions[j] += burst.velocity[j] * dt;
       burst.positions[j + 1] += burst.velocity[j + 1] * dt;
       burst.positions[j + 2] += burst.velocity[j + 2] * dt;
       if (burst.type !== "sparks") {
-        const drag = Math.max(0, 1 - dt * (burst.type === "smoke" ? 0.28 : 1.1));
-        burst.velocity[j] *= drag; burst.velocity[j + 2] *= drag;
+        const drag = Math.max(
+          0,
+          1 - dt * (burst.type === "smoke" ? 0.28 : 1.1),
+        );
+        burst.velocity[j] *= drag;
+        burst.velocity[j + 2] *= drag;
       }
       burst.colors[j] = style.color.r * fade;
       burst.colors[j + 1] = style.color.g * fade;
@@ -299,7 +373,10 @@ function updateVFX(dt) {
     }
     burst.points.geometry.attributes.position.needsUpdate = true;
     burst.points.geometry.attributes.color.needsUpdate = true;
-    if (!alive) { burst.active = false; burst.points.visible = false; }
+    if (!alive) {
+      burst.active = false;
+      burst.points.visible = false;
+    }
   }
 }
 
@@ -408,8 +485,13 @@ async function load() {
   });
   if (!Array.isArray(shot.events)) shot.events = [];
   shot.events = shot.events
-    .filter(event => event && Number.isFinite(Number(event.time)) && typeof event.type === "string")
-    .map(event => ({ ...event, time: Number(event.time) }))
+    .filter(
+      (event) =>
+        event &&
+        Number.isFinite(Number(event.time)) &&
+        typeof event.type === "string",
+    )
+    .map((event) => ({ ...event, time: Number(event.time) }))
     .sort((a, b) => a.time - b.time);
   const savedAssets = await getAssetRecords().catch((error) => {
     showToast("Local asset storage is unavailable: " + error.message);
@@ -1350,29 +1432,52 @@ function applyCameraShake(now) {
   if (scriptedShake && !scriptedActive) scriptedShake = null;
   if (cameraShake || scriptedActive) {
     const t = now * 0.001;
-    const envelope = scriptedActive ? Math.min(1, (now - scriptedShake.started) / 45, (scriptedShake.ends - now) / 120) : 1;
-    const intensity = (cameraShake ? 1 : 0) + (scriptedActive ? scriptedShake.intensity * envelope : 0);
+    const envelope = scriptedActive
+      ? Math.min(
+          1,
+          (now - scriptedShake.started) / 45,
+          (scriptedShake.ends - now) / 120,
+        )
+      : 1;
+    const intensity =
+      (cameraShake ? 1 : 0) +
+      (scriptedActive ? scriptedShake.intensity * envelope : 0);
     const amp = 0.0007 * intensity;
     cameraShakeEuler.set(
       (Math.sin(t * 7.1) + Math.sin(t * 11.7) * 0.45) * amp,
       (Math.sin(t * 5.3) + Math.sin(t * 13.1) * 0.35) * amp * 0.9,
       (Math.sin(t * 8.9) + Math.sin(t * 17.3) * 0.3) * amp * 1.1,
     );
-    camera.quaternion.copy(cameraBaseQuaternion).multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
+    camera.quaternion
+      .copy(cameraBaseQuaternion)
+      .multiply(cameraShakeQuaternion.setFromEuler(cameraShakeEuler));
   } else camera.quaternion.copy(cameraBaseQuaternion);
 }
 function triggerCameraShake(intensity = 1, duration = 0.35) {
   const now = performance.now();
-  scriptedShake = { intensity: THREE.MathUtils.clamp(Number(intensity) || 1, 0, 20), started: now, ends: now + THREE.MathUtils.clamp(Number(duration) || 0.35, 0.08, 8) * 1000 };
+  scriptedShake = {
+    intensity: THREE.MathUtils.clamp(Number(intensity) || 1, 0, 20),
+    started: now,
+    ends: now + THREE.MathUtils.clamp(Number(duration) || 0.35, 0.08, 8) * 1000,
+  };
 }
 function triggerActorAction(event) {
-  const id = event.actorId || event.actor || selected, actor = actors.get(id);
+  const id = event.actorId || event.actor || selected,
+    actor = actors.get(id);
   if (!actor) return;
   const requested = String(event.action || event.animation || event.name || "");
-  const name = [...actor.clips.keys()].find(n => n.toLowerCase() === requested.toLowerCase())
-    || [...actor.clips.keys()].find(n => n.toLowerCase().includes(requested.toLowerCase()));
-  if (!name) { console.warn("Script action clip not found:", id, requested); return; }
-  const next = actor.def.clips.find(clip => clip.start > playhead + 1e-4);
+  const name =
+    [...actor.clips.keys()].find(
+      (n) => n.toLowerCase() === requested.toLowerCase(),
+    ) ||
+    [...actor.clips.keys()].find((n) =>
+      n.toLowerCase().includes(requested.toLowerCase()),
+    );
+  if (!name) {
+    console.warn("Script action clip not found:", id, requested);
+    return;
+  }
+  const next = actor.def.clips.find((clip) => clip.start > playhead + 1e-4);
   actorOverrides.set(id, { name, until: next?.start ?? shot.duration });
   playActor(actor, name, event.fadeIn ?? 0.08, !!event.loop);
 }
@@ -1380,19 +1485,37 @@ function dispatchSceneEvent(event) {
   if (!event || typeof event.type !== "string") return;
   const type = event.type;
   if (type === "lightFlash") {
-    flash.intensity = 7; flashUntil = performance.now() + (event.duration || 0.2) * 1000;
+    flash.intensity = 7;
+    flashUntil = performance.now() + (event.duration || 0.2) * 1000;
   } else if (type === "sfx") playImpactSound();
-  else if (type === "cameraShake") triggerCameraShake(event.intensity ?? 1, event.duration ?? 0.35);
+  else if (type === "cameraShake")
+    triggerCameraShake(event.intensity ?? 1, event.duration ?? 0.35);
   else if (type === "cameraFOV" || type === "cameraFov") {
-    cameraFovOverride = THREE.MathUtils.clamp(Number(event.value) || lensFov, 24, 85);
-    camera.fov = cameraFovOverride; camera.updateProjectionMatrix();
-    const output = document.querySelector("#lens-fov-value"), slider = document.querySelector("#lens-fov");
+    cameraFovOverride = THREE.MathUtils.clamp(
+      Number(event.value) || lensFov,
+      24,
+      85,
+    );
+    camera.fov = cameraFovOverride;
+    camera.updateProjectionMatrix();
+    const output = document.querySelector("#lens-fov-value"),
+      slider = document.querySelector("#lens-fov");
     if (output) output.textContent = cameraFovOverride + "°";
     if (slider) slider.value = String(cameraFovOverride);
-  } else if (type === "vfx") spawnVFX(event.effect || event.name || "sparks", event.actorId || event.actor || selected);
-  else if (["sparks", "smoke", "dust"].includes(type)) spawnVFX(type, event.actorId || event.actor || selected);
-  else if (["actorAction", "animation", "action"].includes(type)) triggerActorAction(event);
-  else if (["punch", "dodge", "kick", "run", "walk", "idle"].includes(type.toLowerCase()))
+  } else if (type === "vfx")
+    spawnVFX(
+      event.effect || event.name || "sparks",
+      event.actorId || event.actor || selected,
+    );
+  else if (["sparks", "smoke", "dust"].includes(type))
+    spawnVFX(type, event.actorId || event.actor || selected);
+  else if (["actorAction", "animation", "action"].includes(type))
+    triggerActorAction(event);
+  else if (
+    ["punch", "dodge", "kick", "run", "walk", "idle"].includes(
+      type.toLowerCase(),
+    )
+  )
     triggerActorAction({ ...event, action: event.action || type });
   // speedRamp is evaluated continuously against the scene timeline.
 }
@@ -1400,23 +1523,42 @@ function fireEvents(from, to) {
   // Independent event tracks may share the same timestamp.
   for (let i = 0; i < shot.events.length; i++) {
     const event = shot.events[i];
-    if (Number(event.time) > from && Number(event.time) <= to && !fired.has(i)) {
-      fired.add(i); dispatchSceneEvent(event);
+    if (
+      Number(event.time) > from &&
+      Number(event.time) <= to &&
+      !fired.has(i)
+    ) {
+      fired.add(i);
+      dispatchSceneEvent(event);
     }
   }
 }
 function getSpeedRampScale(time = playhead) {
-  const event = (shot?.events || []).filter(item => item.type === "speedRamp" && Number(item.time) <= time)
+  const event = (shot?.events || [])
+    .filter((item) => item.type === "speedRamp" && Number(item.time) <= time)
     .sort((a, b) => Number(b.time) - Number(a.time))[0];
   if (!event) return 1;
-  const start = Number(event.time), target = THREE.MathUtils.clamp(Number(event.speed) || 1, 0.05, 2);
+  const start = Number(event.time),
+    target = THREE.MathUtils.clamp(Number(event.speed) || 1, 0.05, 2);
   const down = THREE.MathUtils.clamp(Number(event.rampIn ?? 0.2), 0.01, 5);
   const hold = THREE.MathUtils.clamp(Number(event.duration ?? 1), 0, 20);
   const up = THREE.MathUtils.clamp(Number(event.rampOut ?? 0.2), 0.01, 5);
-  const downEnd = start + down, holdEnd = downEnd + hold, end = holdEnd + up;
-  if (time < downEnd) return THREE.MathUtils.lerp(1, target, ease((time - start) / down, "inOut"));
+  const downEnd = start + down,
+    holdEnd = downEnd + hold,
+    end = holdEnd + up;
+  if (time < downEnd)
+    return THREE.MathUtils.lerp(
+      1,
+      target,
+      ease((time - start) / down, "inOut"),
+    );
   if (time < holdEnd) return target;
-  if (time < end) return THREE.MathUtils.lerp(target, 1, ease((time - holdEnd) / up, "inOut"));
+  if (time < end)
+    return THREE.MathUtils.lerp(
+      target,
+      1,
+      ease((time - holdEnd) / up, "inOut"),
+    );
   return 1;
 }
 function updateMixerTimeScales() {
@@ -1586,14 +1728,30 @@ if (new URLSearchParams(location.search).has("test")) {
     get slowMotion() {
       return slowMotion;
     },
-    get cameraShake() { return cameraShake; },
-    get scriptedShake() { return scriptedShake; },
-    get cameraFovOverride() { return cameraFovOverride; },
-    get cameraBaseQuaternion() { return cameraBaseQuaternion.clone(); },
-    get effectiveMixerScale() { return updateMixerTimeScales(); },
-    get vfxActiveCount() { return vfxPool.filter(b => b.active).length; },
-    get shot() { return shot; },
-    speedScaleAt(time) { return getSpeedRampScale(time); },
+    get cameraShake() {
+      return cameraShake;
+    },
+    get scriptedShake() {
+      return scriptedShake;
+    },
+    get cameraFovOverride() {
+      return cameraFovOverride;
+    },
+    get cameraBaseQuaternion() {
+      return cameraBaseQuaternion.clone();
+    },
+    get effectiveMixerScale() {
+      return updateMixerTimeScales();
+    },
+    get vfxActiveCount() {
+      return vfxPool.filter((b) => b.active).length;
+    },
+    get shot() {
+      return shot;
+    },
+    speedScaleAt(time) {
+      return getSpeedRampScale(time);
+    },
     fireEvents,
     spawnVFX,
     applyCameraShake,
