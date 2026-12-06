@@ -550,6 +550,7 @@ async function load() {
     initialShotCamera.preset,
     selected || initialShotCamera.target || shot.camera.target,
   );
+  setCameraMode("freeOrbit");
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
@@ -631,7 +632,9 @@ function validateSceneDraft(candidate) {
     throw new Error("An event starts after the scene duration.");
   for (const event of candidate.events) {
     if (event.type === "cameraMode" && !normalizeCameraMode(event.value))
-      throw new Error("Camera Mode events need value: freeOrbit, chase, side, or lookAt.");
+      throw new Error(
+        "Camera Mode events need value: freeOrbit, chase, side, or lookAt.",
+      );
   }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
@@ -676,7 +679,9 @@ function renderSceneEventList(candidate) {
 }
 function syncSceneEventControls() {
   const field = document.querySelector("#scene-camera-mode-field");
-  if (field) field.hidden = document.querySelector("#scene-event-type").value !== "cameraMode";
+  if (field)
+    field.hidden =
+      document.querySelector("#scene-event-type").value !== "cameraMode";
 }
 function writeSceneDraft(candidate) {
   document.querySelector("#scene-name").value =
@@ -760,7 +765,9 @@ function initSceneEditor() {
         speedRamp: { speed: 0.25, duration: 2, rampIn: 0.2, rampOut: 0.2 },
         cameraShake: { intensity: 3, duration: 0.4 },
         cameraFOV: { value: 35 },
-        cameraMode: { value: document.querySelector("#scene-camera-mode").value },
+        cameraMode: {
+          value: document.querySelector("#scene-camera-mode").value,
+        },
         vfx: { effect: "sparks", actor: selected },
         lightFlash: { duration: 0.2 },
         sfx: {},
@@ -1707,14 +1714,23 @@ const cameraBaseQuaternion = new THREE.Quaternion();
 const cameraShakeEuler = new THREE.Euler();
 
 function normalizeCameraMode(value) {
-  const key = String(value || "").toLowerCase()
-    .replaceAll(" ", "").replaceAll("-", "").replaceAll("_", "");
-  return ({
-    free: "freeOrbit", freeorbit: "freeOrbit",
-    chase: "chase", chasecam: "chase",
-    side: "side", sidetracking: "side",
-    lookat: "lookAt", lockon: "lookAt",
-  })[key] || null;
+  const key = String(value || "")
+    .toLowerCase()
+    .replaceAll(" ", "")
+    .replaceAll("-", "")
+    .replaceAll("_", "");
+  return (
+    {
+      free: "freeOrbit",
+      freeorbit: "freeOrbit",
+      chase: "chase",
+      chasecam: "chase",
+      side: "side",
+      sidetracking: "side",
+      lookat: "lookAt",
+      lockon: "lookAt",
+    }[key] || null
+  );
 }
 function setCameraMode(value) {
   const mode = normalizeCameraMode(value);
@@ -1765,7 +1781,8 @@ function updateTrackingCamera(dt = 1 / 60) {
   if (trackingMode === "chase" || trackingMode === "side") {
     const desired = new THREE.Vector3();
     if (trackingMode === "chase") {
-      desired.copy(position)
+      desired
+        .copy(position)
         .addScaledVector(forward, -6)
         .add(new THREE.Vector3(0, 2.7, 0));
     } else {
@@ -1773,7 +1790,8 @@ function updateTrackingCamera(dt = 1 / 60) {
         .applyQuaternion(actor.model.quaternion)
         .setY(0)
         .normalize();
-      desired.copy(position)
+      desired
+        .copy(position)
         .addScaledVector(right, 5.5)
         .addScaledVector(forward, -0.75)
         .add(new THREE.Vector3(0, 2.2, 0));
