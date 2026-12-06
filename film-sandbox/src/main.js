@@ -646,7 +646,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
-    const importedIndex = /^custom-character-(\\d+)$/.exec(actorId);
+    const importedIndex = /^custom-character-(\d+)$/.exec(actorId);
     if (importedIndex) nextImportedActor = Math.max(nextImportedActor, Number(importedIndex[1]) + 1);
     const origin = actors.get(selected)?.model.position || new THREE.Vector3();
     model.position.copy(origin).add(new THREE.Vector3(1.5, 0, 0));
@@ -654,7 +654,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     scene.add(model);
     const def = {
       id: actorId,
-      label: name.replace(/\\.glb$/i, ""),
+      label: name.replace(/\.glb$/i, ""),
       spawn: { pos: model.position.toArray(), rotY: model.rotation.y },
       clips: [],
       transform: [
