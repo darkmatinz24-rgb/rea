@@ -9,7 +9,8 @@ export class TakeRecorder {
     this.recorder = null;
     this.chunks = [];
     this.started = 0;
-    this.videoTrack = null;
+    this.dataEvents = 0;
+    this.totalBytes = 0;
   }
   async start() {
     if (!window.MediaRecorder)
@@ -21,47 +22,64 @@ export class TakeRecorder {
     ];
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
-    let video = this.canvas.captureStream(0);
-    this.videoTrack = video.getVideoTracks()[0] || null;
-    if (typeof this.videoTrack?.requestFrame !== "function") {
-      video.getTracks().forEach((track) => track.stop());
-      video = this.canvas.captureStream(30);
-      this.videoTrack = video.getVideoTracks()[0] || null;
-    }
+    const video = this.canvas.captureStream(30);
     const tracks = [
       ...video.getVideoTracks(),
       ...this.destination.stream.getAudioTracks(),
     ];
+    if (!tracks.some((track) => track.kind === "video"))
+      throw new Error("The canvas did not provide a video track.");
+    if (!tracks.some((track) => track.kind === "audio"))
+      throw new Error("The audio destination did not provide an audio track.");
     this.stream = new MediaStream(tracks);
     this.chunks = [];
+    this.dataEvents = 0;
+    this.totalBytes = 0;
     const options = { videoBitsPerSecond: 8000000 };
     if (mimeType) options.mimeType = mimeType;
     this.recorder = new MediaRecorder(this.stream, options);
-    this.recorder.ondataavailable = (e) => {
-      if (e.data.size) this.chunks.push(e.data);
+    this.recorder.ondataavailable = (event) => {
+      this.dataEvents += 1;
+      this.totalBytes += event.data.size;
+      if (event.data.size > 0) this.chunks.push(event.data);
+    };
+    this.recorder.onerror = (event) => {
+      this.onState(
+        "error",
+        event.error?.message || "The browser failed while encoding the recording.",
+      );
     };
     this.recorder.onstop = async () => {
       try {
         const blob = new Blob(this.chunks, {
           type: this.recorder.mimeType || "video/webm",
         });
-        if (!blob.size) throw new Error("The browser produced an empty recording. Try another browser.");
+        if (!blob.size) {
+          throw new Error(
+            "Empty WebM: " +
+              this.dataEvents +
+              " data events, " +
+              this.totalBytes +
+              " bytes; video " +
+              (tracks.find((track) => track.kind === "video")?.readyState ||
+                "missing") +
+              ", audio " +
+              (tracks.find((track) => track.kind === "audio")?.readyState ||
+                "missing") +
+              ".",
+          );
+        }
         await saveTake(blob, (Date.now() - this.started) / 1000);
         this.onState("saved");
       } catch (error) {
         this.onState("error", error.message);
       } finally {
         this.stream.getTracks().forEach((track) => track.stop());
-        this.videoTrack = null;
       }
     };
     this.started = Date.now();
     this.recorder.start(1000);
-    this.captureFrame();
     this.onState("recording");
-  }
-  captureFrame() {
-    if (this.recorder?.state === "recording") this.videoTrack?.requestFrame?.();
   }
   stop() {
     if (this.recorder?.state === "recording") this.recorder.stop();
@@ -137,8 +155,9 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export async function downloadAll() {
-  const { default: JSZip } =
-    await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
+  const { default: JSZip } = await import(
+    "https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm"
+  );
   const zip = new JSZip();
   (await listTakes()).forEach((take, index) =>
     zip.file("take-" + String(index + 1).padStart(2, "0") + ".webm", take.blob),
