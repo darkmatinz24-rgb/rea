@@ -88,7 +88,7 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       recorder.addEventListener("stop", resolve, { once: true });
       recorder.stop();
     });
-    noiseSource.stop();
+    oscillator.stop();
     stream.getTracks().forEach((track) => track.stop());
     await audio.close();
     return {
@@ -146,7 +146,7 @@ test("scene, director controls, and real WebM audio/video recording", async ({
       recorder.addEventListener("stop", resolve, { once: true });
       recorder.stop();
     });
-    oscillator.stop();
+    noiseSource.stop();
     stream.getTracks().forEach((track) => track.stop());
     await audio.close();
     return chunks.reduce((total, chunk) => total + chunk.size, 0);
