@@ -432,6 +432,7 @@ function loop(now) {
     ":" +
     String(Math.floor(playhead % 60)).padStart(2, "0");
   renderer.render(scene, camera);
+  recorder.captureFrame();
 }
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
