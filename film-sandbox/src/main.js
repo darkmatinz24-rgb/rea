@@ -55,11 +55,17 @@ flash.position.set(0, 3, 0);
 scene.add(flash);
 const audio = new (window.AudioContext || window.webkitAudioContext)(),
   audioOut = audio.createMediaStreamDestination();
-const recorder = new TakeRecorder(canvas, audio, audioOut, (state) => {
+const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   if (state === "recording") {
     document.querySelector("#director").classList.add("recording");
     document.querySelector("#recording-dot").hidden = false;
     status.textContent = "Recording";
+  } else if (state === "error") {
+    document.querySelector("#director").classList.remove("recording");
+    document.querySelector("#recording-dot").hidden = true;
+    document.querySelector("#rec").classList.remove("recording");
+    document.querySelector("#rec").textContent = "● REC";
+    status.textContent = message || "Recording failed";
   } else {
     document.querySelector("#director").classList.remove("recording");
     document.querySelector("#recording-dot").hidden = true;
@@ -426,6 +432,7 @@ function loop(now) {
     ":" +
     String(Math.floor(playhead % 60)).padStart(2, "0");
   renderer.render(scene, camera);
+  recorder.captureFrame();
 }
 window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
