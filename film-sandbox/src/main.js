@@ -587,8 +587,273 @@ function refreshActorList() {
     actorBox.append(row);
   }
 }
+
+const SCENE_LIBRARY_KEY = "film-sandbox-scenes-v1";
+function cloneScene(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+function readSceneDraft() {
+  const parsed = JSON.parse(document.querySelector("#scene-json").value);
+  parsed.name =
+    document.querySelector("#scene-name").value.trim() || "Untitled Scene";
+  parsed.duration = Number(document.querySelector("#scene-duration").value);
+  return parsed;
+}
+function validateSceneDraft(candidate) {
+  if (!candidate || typeof candidate !== "object" || Array.isArray(candidate))
+    throw new Error("Scene JSON must be an object.");
+  if (
+    !Number.isFinite(candidate.duration) ||
+    candidate.duration < 1 ||
+    candidate.duration > 600
+  )
+    throw new Error("Scene duration must be between 1 and 600 seconds.");
+  if (!Array.isArray(candidate.events))
+    throw new Error("Scene must contain an events array.");
+  if (!Array.isArray(candidate.cameraShots) || !candidate.cameraShots.length)
+    throw new Error("Scene must contain at least one camera shot.");
+  candidate.events = candidate.events
+    .map((event) => {
+      if (
+        !event ||
+        typeof event.type !== "string" ||
+        !Number.isFinite(Number(event.time)) ||
+        Number(event.time) < 0
+      )
+        throw new Error(
+          "Every event needs a valid non-negative time and a type.",
+        );
+      return { ...event, time: Number(event.time) };
+    })
+    .sort((a, b) => a.time - b.time);
+  if (candidate.events.some((event) => event.time > candidate.duration))
+    throw new Error("An event starts after the scene duration.");
+  if (!Array.isArray(candidate.actors) || !candidate.actors.length)
+    throw new Error("Scene must contain at least one actor.");
+  return candidate;
+}
+function renderSceneEventList(candidate) {
+  const list = document.querySelector("#scene-event-list");
+  list.replaceChildren();
+  if (!candidate.events.length) {
+    const empty = document.createElement("p");
+    empty.className = "scene-empty";
+    empty.textContent = "No scripted events yet. Add one above.";
+    list.append(empty);
+    return;
+  }
+  candidate.events.forEach((event, index) => {
+    const row = document.createElement("div");
+    row.className = "scene-event-row";
+    const label = document.createElement("span");
+    label.textContent = event.time.toFixed(1) + "s · " + event.type;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove event " + (index + 1));
+    remove.onclick = () => {
+      try {
+        const draft = readSceneDraft();
+        draft.events.splice(index, 1);
+        document.querySelector("#scene-json").value = JSON.stringify(
+          draft,
+          null,
+          2,
+        );
+        renderSceneEventList(draft);
+      } catch (error) {
+        showToast("Fix the scene JSON before editing events: " + error.message);
+      }
+    };
+    row.append(label, remove);
+    list.append(row);
+  });
+}
+function writeSceneDraft(candidate) {
+  document.querySelector("#scene-name").value =
+    candidate.name || "Untitled Scene";
+  document.querySelector("#scene-duration").value = String(
+    candidate.duration || 10,
+  );
+  document.querySelector("#scene-json").value = JSON.stringify(
+    candidate,
+    null,
+    2,
+  );
+  renderSceneEventList(candidate);
+}
+function activateScene(candidate) {
+  shot = validateSceneDraft(candidate);
+  playhead = 0;
+  playing = false;
+  fired.clear();
+  actorOverrides.clear();
+  cameraOverride = null;
+  cameraOverrideAt = Infinity;
+  cameraFovOverride = null;
+  scriptedShake = null;
+  restart();
+  document.querySelector("#timeline").max = String(shot.duration);
+  updateTimeline();
+  updateMixerTimeScales();
+  status.textContent = "Scene applied · " + (shot.name || "Untitled Scene");
+  writeSceneDraft(shot);
+}
+function refreshSceneLibrary() {
+  const select = document.querySelector("#scene-library");
+  let saved = [];
+  try {
+    saved = JSON.parse(localStorage.getItem(SCENE_LIBRARY_KEY) || "[]");
+    if (!Array.isArray(saved)) saved = [];
+  } catch {
+    saved = [];
+  }
+  select.replaceChildren();
+  if (!saved.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = "No saved scenes";
+    select.append(option);
+    return;
+  }
+  saved
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name;
+      select.append(option);
+    });
+}
+function initSceneEditor() {
+  writeSceneDraft(shot);
+  refreshSceneLibrary();
+  document.querySelector("#scene-new").onclick = () => {
+    const fresh = cloneScene(shot);
+    fresh.name = "Untitled Scene";
+    fresh.duration = 10;
+    fresh.events = [];
+    activateScene(fresh);
+    status.textContent = "New scene created · add events and preview";
+  };
+  document.querySelector("#scene-add-event").onclick = () => {
+    try {
+      const draft = readSceneDraft();
+      const time = Number(document.querySelector("#scene-event-time").value);
+      if (!Number.isFinite(time) || time < 0 || time > draft.duration)
+        throw new Error("Event time must be within the scene duration.");
+      const type = document.querySelector("#scene-event-type").value;
+      const defaults = {
+        actorAction: { actor: selected, action: "Punch", fadeIn: 0.08 },
+        speedRamp: { speed: 0.25, duration: 2, rampIn: 0.2, rampOut: 0.2 },
+        cameraShake: { intensity: 3, duration: 0.4 },
+        cameraFOV: { value: 35 },
+        vfx: { effect: "sparks", actor: selected },
+        lightFlash: { duration: 0.2 },
+        sfx: {},
+      };
+      draft.events.push({ time, type, ...defaults[type] });
+      draft.events.sort((a, b) => a.time - b.time);
+      document.querySelector("#scene-json").value = JSON.stringify(
+        draft,
+        null,
+        2,
+      );
+      renderSceneEventList(draft);
+      status.textContent = "Added " + type + " event";
+    } catch (error) {
+      showToast("Could not add event: " + error.message);
+    }
+  };
+  document.querySelector("#scene-apply").onclick = () => {
+    try {
+      activateScene(readSceneDraft());
+    } catch (error) {
+      showToast("Scene not applied: " + error.message);
+    }
+  };
+  document.querySelector("#scene-save").onclick = () => {
+    try {
+      const draft = validateSceneDraft(readSceneDraft());
+      const saved = JSON.parse(localStorage.getItem(SCENE_LIBRARY_KEY) || "[]");
+      const item = {
+        id: String(Date.now()) + "-" + Math.random().toString(36).slice(2, 7),
+        name: draft.name || "Untitled Scene",
+        scene: draft,
+        updatedAt: Date.now(),
+      };
+      saved.push(item);
+      localStorage.setItem(SCENE_LIBRARY_KEY, JSON.stringify(saved));
+      refreshSceneLibrary();
+      document.querySelector("#scene-library").value = item.id;
+      status.textContent = "Scene saved on this device";
+    } catch (error) {
+      showToast("Scene could not be saved: " + error.message);
+    }
+  };
+  document.querySelector("#scene-load").onclick = () => {
+    try {
+      const id = document.querySelector("#scene-library").value;
+      const saved = JSON.parse(localStorage.getItem(SCENE_LIBRARY_KEY) || "[]");
+      const item = saved.find((entry) => entry.id === id);
+      if (!item) throw new Error("Choose a saved scene first.");
+      writeSceneDraft(cloneScene(item.scene));
+      status.textContent = "Loaded draft · press Apply & Preview";
+    } catch (error) {
+      showToast("Scene could not be loaded: " + error.message);
+    }
+  };
+  document.querySelector("#scene-export").onclick = () => {
+    try {
+      const draft = validateSceneDraft(readSceneDraft());
+      const blob = new Blob([JSON.stringify(draft, null, 2)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const filename =
+        (draft.name || "scene")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "") || "scene";
+      link.href = url;
+      link.download = filename + ".json";
+      link.click();
+      URL.revokeObjectURL(url);
+      status.textContent = "Scene JSON exported";
+    } catch (error) {
+      showToast("Scene could not be exported: " + error.message);
+    }
+  };
+  document.querySelector("#scene-import").onclick = () =>
+    document.querySelector("#scene-json-file").click();
+  document.querySelector("#scene-json-file").onchange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const candidate = JSON.parse(await file.text());
+      validateSceneDraft(candidate);
+      writeSceneDraft(candidate);
+      status.textContent = "Imported draft · press Apply & Preview";
+    } catch (error) {
+      showToast("Invalid scene file: " + error.message);
+    }
+    event.target.value = "";
+  };
+  document.querySelector("#scene-json").oninput = () => {
+    try {
+      const draft = readSceneDraft();
+      renderSceneEventList(draft);
+    } catch {
+      document.querySelector("#scene-event-list").textContent =
+        "JSON has errors — correct it before applying.";
+    }
+  };
+}
+
 function buildUI() {
   refreshActorList();
+  initSceneEditor();
   drawAnimations();
   document
     .querySelectorAll("[data-tab]")
