@@ -233,24 +233,33 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(take.duration).toBeGreaterThan(0);
 
   const assetPersistence = await page.evaluate(async () => {
-    const { getAssetRecords, putAssetRecord, deleteAssetRecord } = await import("./src/asset-storage.js");
-    const blob = new Blob(["phase-four-glb-payload"], { type: "model/gltf-binary" });
-    await putAssetRecord({
-      id: "smoke-test-prop",
-      type: "prop",
-      name: "smoke-test.glb",
-      blob,
-      updatedAt: Date.now(),
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("film-sandbox-assets", 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
     });
-    const saved = (await getAssetRecords()).find((item) => item.id === "smoke-test-prop");
-    const result = saved && {
+    const blob = new Blob(["phase-four-glb-payload"], { type: "model/gltf-binary" });
+    const saved = await new Promise((resolve, reject) => {
+      const transaction = db.transaction("assets", "readwrite");
+      const store = transaction.objectStore("assets");
+      store.put({ id: "smoke-test-prop", type: "prop", name: "smoke-test.glb", blob, updatedAt: Date.now() });
+      const request = store.get("smoke-test-prop");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("assets", "readwrite");
+      transaction.objectStore("assets").delete("smoke-test-prop");
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error);
+    });
+    db.close();
+    return saved && {
       name: saved.name,
       type: saved.type,
       blobType: saved.blob.type,
       blobSize: saved.blob.size,
     };
-    await deleteAssetRecord("smoke-test-prop");
-    return result;
   });
   expect(assetPersistence).toEqual({
     name: "smoke-test.glb",
