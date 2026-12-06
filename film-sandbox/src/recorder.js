@@ -14,6 +14,7 @@ export class TakeRecorder {
     this.videoTrack = null;
     this.captureCanvas = null;
     this.captureContext = null;
+    this.capturedFrames = 0;
   }
   async start() {
     if (!window.MediaRecorder)
@@ -52,6 +53,7 @@ export class TakeRecorder {
     this.chunks = [];
     this.dataEvents = 0;
     this.totalBytes = 0;
+    this.capturedFrames = 0;
     const options = { videoBitsPerSecond: 8000000 };
     if (mimeType) options.mimeType = mimeType;
     this.recorder = new MediaRecorder(this.stream, options);
@@ -77,6 +79,8 @@ export class TakeRecorder {
             "Empty WebM: " +
               this.dataEvents +
               " data events, " +
+              this.capturedFrames +
+              " copied frames, " +
               this.totalBytes +
               " bytes (" +
               (this.recorder.mimeType || "browser default") +
@@ -124,6 +128,7 @@ export class TakeRecorder {
       this.captureCanvas.width,
       this.captureCanvas.height,
     );
+    this.capturedFrames += 1;
     this.videoTrack?.requestFrame?.();
   }
   stop() {
