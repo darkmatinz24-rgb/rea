@@ -9,6 +9,7 @@ export class TakeRecorder {
     this.recorder = null;
     this.chunks = [];
     this.started = 0;
+    this.videoTrack = null;
   }
   async start() {
     if (!window.MediaRecorder)
@@ -20,7 +21,13 @@ export class TakeRecorder {
     ];
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
-    const video = this.canvas.captureStream(30);
+    let video = this.canvas.captureStream(0);
+    this.videoTrack = video.getVideoTracks()[0] || null;
+    if (typeof this.videoTrack?.requestFrame !== "function") {
+      video.getTracks().forEach((track) => track.stop());
+      video = this.canvas.captureStream(30);
+      this.videoTrack = video.getVideoTracks()[0] || null;
+    }
     const tracks = [
       ...video.getVideoTracks(),
       ...this.destination.stream.getAudioTracks(),
@@ -34,22 +41,30 @@ export class TakeRecorder {
       if (e.data.size) this.chunks.push(e.data);
     };
     this.recorder.onstop = async () => {
-      const blob = new Blob(this.chunks, {
-        type: this.recorder.mimeType || "video/webm",
-      });
-      await saveTake(blob, (Date.now() - this.started) / 1000);
-      this.stream.getTracks().forEach((track) => track.stop());
-      this.onState("saved");
+      try {
+        const blob = new Blob(this.chunks, {
+          type: this.recorder.mimeType || "video/webm",
+        });
+        if (!blob.size) throw new Error("The browser produced an empty recording. Try another browser.");
+        await saveTake(blob, (Date.now() - this.started) / 1000);
+        this.onState("saved");
+      } catch (error) {
+        this.onState("error", error.message);
+      } finally {
+        this.stream.getTracks().forEach((track) => track.stop());
+        this.videoTrack = null;
+      }
     };
     this.started = Date.now();
-    this.recorder.start(250);
+    this.recorder.start(1000);
+    this.captureFrame();
     this.onState("recording");
   }
+  captureFrame() {
+    if (this.recorder?.state === "recording") this.videoTrack?.requestFrame?.();
+  }
   stop() {
-    if (this.recorder?.state === "recording") {
-      this.recorder.requestData();
-      this.recorder.stop();
-    }
+    if (this.recorder?.state === "recording") this.recorder.stop();
   }
 }
 
