@@ -25,7 +25,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
-const controls=new OrbitControls(camera,canvas);controls.enabled=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=1.8;controls.maxDistance=28;controls.maxPolarAngle=Math.PI*.49;
+const controls=new OrbitControls(camera,canvas);controls.enabled=false;controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=0;controls.maxDistance=Infinity;controls.minPolarAngle=0.1;controls.maxPolarAngle=Math.PI-0.1;camera.far=10000;camera.updateProjectionMatrix();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -114,7 +114,12 @@ const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   }
 });
 let shot,
+  defaultAnimationSource = null,
   actors = new Map(),
+  importedProps = [],
+  nextImportedActor = 1,
+  autoForward = false,
+  movementSpeed = 2,
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
@@ -158,6 +163,7 @@ async function load() {
   });
   const loader = new GLTFLoader();
   const gltf = await loader.loadAsync(MODEL_URL);
+  defaultAnimationSource = gltf.scene;
   for (const def of shot.actors) {
     const model = SkeletonUtils.clone(gltf.scene);
     model.traverse((o) => {
@@ -189,6 +195,7 @@ async function load() {
       actions: new Map(),
       active: null,
       activeName: null,
+      movementOffset: new THREE.Vector3(),
     });
   }
   loading.hidden = true;
@@ -199,9 +206,9 @@ async function load() {
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
+function refreshActorList(){const actorBox=document.querySelector("#actor-list");actorBox.replaceChildren();for(const [id,a] of actors){const b=document.createElement("button");b.className="actor-choice"+(id===selected?" active":"");b.textContent=a.def.label||(id==="hero1"?"Hero":id==="enemy1"?"Enemy":id);b.onclick=()=>{selected=id;actorBox.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));if(freeLook)controls.target.copy(a.model.position).add(new THREE.Vector3(0,1.1,0));else applyCamera(currentPreset,selected);drawAnimations();};actorBox.append(b);}}
 function buildUI(){
- const actorBox=document.querySelector("#actor-list");
- for(const [id,a] of actors){const b=document.createElement("button");b.className="actor-choice"+(id===selected?" active":"");b.textContent=a.def.label||(id==="hero1"?"Hero":id==="enemy1"?"Enemy":id);b.onclick=()=>{selected=id;actorBox.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));if(freeLook)controls.target.copy(a.model.position).add(new THREE.Vector3(0,1.1,0));else applyCamera(currentPreset,selected);drawAnimations();};actorBox.append(b);}
+ refreshActorList();
  drawAnimations();
  document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>openPanel(b.dataset.tab)));
  document.querySelector("#drawer-close").onclick=closePanel;
@@ -211,6 +218,12 @@ function buildUI(){
  document.querySelectorAll("[data-camera]").forEach(b=>b.onclick=()=>{currentPreset=b.dataset.camera;cameraOverride=currentPreset;cameraOverrideAt=shot.cameraShots.find(x=>x.start>playhead+1e-4)?.start??Infinity;applyCamera(currentPreset,selected);document.querySelectorAll("[data-camera]").forEach(x=>x.classList.toggle("active",x===b));});
  document.querySelector("#free-look").onchange=e=>setFreeLook(e.target.checked);
  document.querySelector("#camera-shake").onchange=e=>cameraShake=e.target.checked;
+ document.querySelector("#auto-forward").onchange=e=>autoForward=e.target.checked;
+ const speed=document.querySelector("#movement-speed");speed.oninput=()=>{movementSpeed=Number(speed.value);document.querySelector("#movement-speed-value").textContent=movementSpeed.toFixed(1)+" u/s";};
+ document.querySelector("#import-character").onclick=()=>document.querySelector("#character-file").click();
+ document.querySelector("#import-prop").onclick=()=>document.querySelector("#prop-file").click();
+ document.querySelector("#character-file").onchange=e=>{const file=e.target.files?.[0];if(file)importCharacter(file);e.target.value="";};
+ document.querySelector("#prop-file").onchange=e=>{const file=e.target.files?.[0];if(file)importProp(file);e.target.value="";};
  document.querySelector("#slow-mo").onchange=e=>slowMotion=e.target.checked;
  document.querySelector("#play").onclick=play;document.querySelector("#pause").onclick=pause;document.querySelector("#restart").onclick=restart;
  document.querySelector("#timeline").oninput=e=>{pause();playhead=Number(e.target.value);fired.clear();shot.events.forEach((event,index)=>{if(event.time<=playhead)fired.add(index);});applyTime(playhead,true);updateTimeline();};
@@ -226,7 +239,40 @@ function setFreeLook(enabled){freeLook=enabled;controls.enabled=enabled;if(enabl
 function updateTimeline(){const slider=document.querySelector("#timeline");if(slider&&shot){slider.max=shot.duration;slider.value=playhead;document.querySelector("#timeline-time").textContent=playhead.toFixed(1)+"s / "+shot.duration.toFixed(1)+"s";}}
 function startRecording(){const b=document.querySelector("#rec");if(recorder.recorder?.state==="recording"){stopRecording();return;}(async()=>{try{await audio.resume();const count=document.querySelector("#countdown");if(recordFromZero)restart();count.hidden=false;for(const n of ["3","2","1"]){count.textContent=n;await new Promise(r=>setTimeout(r,700));}count.hidden=true;await recorder.start();b.classList.add("recording");b.textContent="■ STOP";play();}catch(e){document.querySelector("#countdown").hidden=true;status.textContent=e.message;}})();}
 function stopRecording(){if(recorder.recorder?.state==="recording"){recorder.stop();pause();}}
-function drawAnimations(){const box=document.querySelector("#animation-actions");box.replaceChildren();const a=actors.get(selected);const desired=[{label:"Idle",match:n=>/^idle/i.test(n)},{label:"Run",match:n=>/run|running/i.test(n)},{label:"Punch",match:n=>/punch/i.test(n)}];desired.forEach(item=>{const name=[...a.clips.keys()].find(item.match);const b=document.createElement("button");b.className="action-button";b.textContent=item.label;b.disabled=!name;b.title=name?"Play "+name:"This character has no "+item.label+" clip";b.onclick=()=>{actorOverrides.set(selected,{name,until:a.def.clips.find(c=>c.start>playhead+1e-4)?.start??Infinity});playActor(a,name,.18,true);status.textContent=selected+" · "+item.label+" override";box.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));};box.append(b);});}
+function drawAnimations(){const box=document.querySelector("#animation-actions");box.replaceChildren();const a=actors.get(selected);const desired=[{label:"Idle",match:n=>/^idle/i.test(n)},{label:"Walk",match:n=>/walk|walking/i.test(n)},{label:"Run",match:n=>/run|running/i.test(n)},{label:"Punch",match:n=>/punch/i.test(n)}];desired.forEach(item=>{const name=[...a.clips.keys()].find(item.match);const b=document.createElement("button");b.className="action-button";b.textContent=item.label;b.disabled=!name;b.title=name?"Play "+name:"This character has no "+item.label+" clip";b.onclick=()=>{actorOverrides.set(selected,{name,until:a.def.clips.find(c=>c.start>playhead+1e-4)?.start??Infinity});playActor(a,name,.18,true);status.textContent=selected+" · "+item.label+" override";box.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));};box.append(b);});}
+function showToast(message){const toast=document.querySelector("#toast");toast.textContent=message;toast.hidden=false;toast.classList.add("toast-error");clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>{toast.hidden=true;},4200);}
+function prepareImportedModel(model){model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});}
+function importCharacter(file){
+ const url=URL.createObjectURL(file),loader=new GLTFLoader();
+ loader.load(url,gltf=>{
+  URL.revokeObjectURL(url);
+  try{
+   const model=gltf.scene;prepareImportedModel(model);
+   const clips=new Map(gltf.animations.map(clip=>[clip.name,clip]));
+   if(!clips.size&&defaultAnimationSource){
+    for(const sourceClip of (actors.get("hero1")?.clips.values()||[])){
+     try{const retargeted=SkeletonUtils.retargetClip(model,defaultAnimationSource,sourceClip.clone());if(retargeted)clips.set(retargeted.name,retargeted);}catch(error){console.warn("Animation retarget skipped:",sourceClip.name,error);}
+    }
+   }
+   const id="custom-character-"+nextImportedActor++;
+   const origin=actors.get(selected)?.model.position||new THREE.Vector3();
+   model.position.copy(origin).add(new THREE.Vector3(1.5,0,0));model.rotation.y=actors.get(selected)?.model.rotation.y||0;scene.add(model);
+   const def={id,label:file.name.replace(/\.glb$/i,""),spawn:{pos:model.position.toArray(),rotY:model.rotation.y},clips:[],transform:[]};
+   actors.set(id,{def,model,mixer:new THREE.AnimationMixer(model),clips,actions:new Map(),active:null,activeName:null,movementOffset:new THREE.Vector3()});
+   selected=id;refreshActorList();drawAnimations();
+   status.textContent="Imported character · "+file.name;
+   if(!clips.size)showToast("Character loaded, but no compatible animation could be retargeted.");
+  }catch(error){console.error(error);showToast("Character import failed: "+error.message);}
+ },undefined,error=>{URL.revokeObjectURL(url);console.error(error);showToast("Character GLB failed to load.");});
+}
+function importProp(file){
+ const url=URL.createObjectURL(file),loader=new GLTFLoader();
+ loader.load(url,gltf=>{
+  URL.revokeObjectURL(url);
+  try{const model=gltf.scene;prepareImportedModel(model);const anchor=actors.get(selected)?.model.position||new THREE.Vector3();model.position.copy(anchor).add(new THREE.Vector3(0,0,-2));scene.add(model);importedProps.push({name:file.name,model});const list=document.querySelector("#world-props");list.querySelector(".asset-empty")?.remove();const item=document.createElement("div");item.className="asset-item";item.textContent=file.name;list.append(item);status.textContent="Imported prop · "+file.name;}
+  catch(error){console.error(error);showToast("Prop import failed: "+error.message);}
+ },undefined,error=>{URL.revokeObjectURL(url);console.error(error);showToast("Prop GLB failed to load.");});
+}
 function playActor(a, name, fade = 0.2, loop = false) {
   const clip = a.clips.get(name);
   if (!clip) {
@@ -315,7 +361,7 @@ function applyTime(t, force = false) {
   for (const [id, a] of actors) {
     const def = a.def;
     const pos = transformAt(def, t);
-    if (pos) a.model.position.copy(pos);
+    if (pos) a.model.position.copy(pos).add(a.movementOffset || new THREE.Vector3());
     const clip =
       def.clips.find((c) => t >= c.start && t < c.end) ||
       def.clips.filter((c) => c.end <= t).at(-1);
@@ -352,6 +398,7 @@ function restart() {
   cameraOverride = null;
   cameraOverrideAt = Infinity;
   for (const a of actors.values()) {
+    a.movementOffset?.set(0,0,0);
     a.active?.stop();
     a.active = null;
     a.activeName = null;
@@ -389,7 +436,15 @@ function loop(now) {
     }
   }
   const animationDelta = elapsed * (slowMotion ? 0.35 : 1);
-  for (const a of actors.values()) a.mixer.update(animationDelta);
+  for (const a of actors.values()) {
+    a.mixer.update(animationDelta);
+    const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
+    if (autoForward && locomotion) {
+      const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(a.model.quaternion).normalize();
+      a.movementOffset.addScaledVector(forward, movementSpeed * animationDelta);
+      a.model.position.addScaledVector(forward, movementSpeed * animationDelta);
+    }
+  }
   updateRain(elapsed);
   if (controls.enabled) controls.update();
   camera.rotation.z = baseCameraRoll + (cameraShake ? Math.sin(now * 0.035) * 0.003 : 0);
