@@ -11,6 +11,7 @@ export class TakeRecorder {
     this.started = 0;
     this.dataEvents = 0;
     this.totalBytes = 0;
+    this.videoTrack = null;
   }
   async start() {
     if (!window.MediaRecorder)
@@ -23,6 +24,7 @@ export class TakeRecorder {
     const mimeType =
       candidates.find((type) => MediaRecorder.isTypeSupported?.(type)) || "";
     const video = this.canvas.captureStream(30);
+    this.videoTrack = video.getVideoTracks()[0] || null;
     const tracks = [
       ...video.getVideoTracks(),
       ...this.destination.stream.getAudioTracks(),
@@ -65,6 +67,8 @@ export class TakeRecorder {
               "); video " +
               (tracks.find((track) => track.kind === "video")?.readyState ||
                 "missing") +
+              " " +
+              JSON.stringify(this.videoTrack?.getSettings?.() || {}) +
               ", audio " +
               (tracks.find((track) => track.kind === "audio")?.readyState ||
                 "missing") +
@@ -77,11 +81,16 @@ export class TakeRecorder {
         this.onState("error", error.message);
       } finally {
         this.stream.getTracks().forEach((track) => track.stop());
+        this.videoTrack = null;
       }
     };
     this.started = Date.now();
     this.recorder.start(1000);
+    this.captureFrame();
     this.onState("recording");
+  }
+  captureFrame() {
+    if (this.recorder?.state === "recording") this.videoTrack?.requestFrame?.();
   }
   stop() {
     if (this.recorder?.state === "recording") this.recorder.stop();
