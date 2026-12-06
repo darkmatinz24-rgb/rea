@@ -335,8 +335,12 @@ async function load() {
   loading.hidden = true;
   buildUI();
   applyLighting("day");
-  applyCamera("wide", selected);
   applyTime(0, true);
+  const initialShotCamera = scriptedCamera(0);
+  applyCamera(
+    initialShotCamera.preset,
+    selected || initialShotCamera.target || shot.camera.target,
+  );
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
