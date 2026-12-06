@@ -238,6 +238,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(await page.evaluate(() => window.__filmSandboxDebug.cameraShake)).toBe(
     true,
   );
+  await page.locator("label.switch-row:has(#camera-shake)").click();
+  await expect(page.locator("#camera-shake")).not.toBeChecked();
   await page.locator("label.switch-row:has(#slow-mo)").click();
   await expect(page.locator("#slow-mo")).toBeChecked();
   expect(await page.evaluate(() => window.__filmSandboxDebug.slowMotion)).toBe(
@@ -270,9 +272,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   const scripted = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
+    d.actors.get("enemy1").clips.set("Dodge", d.actors.get("enemy1").clips.get("Punch"));
     d.shot.events = [
-      { time: 2.5, type: "actorAction", actor: "hero1", action: "Punch" },
-      { time: 2.5, type: "actorAction", actor: "enemy1", action: "Punch" },
+      { time: 2.5, type: "punch", actor: "hero1" },
+      { time: 2.5, type: "dodge", actor: "enemy1" },
       { time: 2.5, type: "cameraShake", intensity: 10, duration: 0.45 },
       { time: 2.5, type: "vfx", effect: "sparks", actor: "hero1" },
       { time: 2.5, type: "speedRamp", speed: 0.2, duration: 1, rampIn: 0.2, rampOut: 0.2 },
@@ -282,7 +285,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     return { hero: d.actors.get("hero1").activeName, enemy: d.actors.get("enemy1").activeName, shake: d.scriptedShake?.intensity, vfx: d.vfxActiveCount };
   });
   expect(scripted.hero).toMatch(/Punch/i);
-  expect(scripted.enemy).toMatch(/Punch/i);
+  expect(scripted.enemy).toMatch(/Dodge/i);
   expect(scripted.shake).toBe(10);
   expect(scripted.vfx).toBe(3);
   await page.waitForTimeout(80);
