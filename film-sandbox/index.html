@@ -1,33 +1,238 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"/>
-<meta name="theme-color" content="#080d15"/><title>Workflow Studio · Film Sandbox</title>
-<link rel="stylesheet" href="./style.css"/>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-</head><body>
-<canvas id="stage" aria-label="3D film stage"></canvas><div id="loading">Preparing your stage…</div>
-<button id="recording-dot" type="button" hidden>■ STOP</button>
-<div id="director">
-<header class="studio-header workflow-ui"><div class="brand"><span class="brand-mark">F</span><div><strong>WORKFLOW STUDIO</strong><small>FILM SANDBOX <i>•</i> SHOT 01</small></div></div><div class="header-status"><span class="live-dot"></span><span id="status">Loading scene</span></div></header>
-<section id="workflow-drawer" class="workflow-drawer workflow-ui" hidden>
-<div class="drawer-head"><div><small>WORKSPACE</small><h2 id="drawer-title">STAGE</h2></div><button id="drawer-close" class="icon-button" aria-label="Close panel">×</button></div>
-<section id="panel-stage" class="workflow-panel">
-<div class="control-section"><div class="section-title"><strong>WEATHER</strong><span>ENVIRONMENT</span></div><div class="segmented"><button data-weather="clear" class="active">☀ Clear</button><button data-weather="rain">☂ Rain</button></div></div>
-<div class="control-section"><div class="section-title"><strong>TIME OF DAY</strong><span>LIGHTING RIG</span></div><div class="lighting-grid"><button data-lighting="day" class="active"><span>☀</span>Day</button><button data-lighting="golden"><span>◒</span>Golden Hour</button><button data-lighting="night"><span>☾</span>Night</button></div></div>
-<div class="control-section"><div class="range-head"><strong>FOG DENSITY</strong><output id="fog-value">0%</output></div><input id="fog-density" type="range" min="0" max="100" value="0"/><div class="range-labels"><span>CLEAR</span><span>THICK MIST</span></div></div>
-</section>
-<section id="panel-world" class="workflow-panel" hidden><div class="empty-world"><span>◇</span><strong>WORLD PROPS</strong><p>Your prop library will live here. Add set dressing, objects and environmental assets in a future update.</p><small>COMING IN A FUTURE PHASE</small></div></section>
-<section id="panel-actors" class="workflow-panel" hidden><div class="control-section"><div class="section-title"><strong>CAST</strong><span>SELECT ACTOR</span></div><div id="actor-list" class="actor-list"></div></div><div class="control-section"><div class="section-title"><strong>PERFORMANCE</strong><span>ANIMATION OVERRIDE</span></div><div id="animation-actions" class="animation-grid"></div></div></section>
-<section id="panel-camera" class="workflow-panel" hidden><div class="control-section"><div class="section-title"><strong>CAMERA RIG</strong><span>CINEMATIC PRESETS</span></div><div class="camera-grid"><button data-camera="wide" class="active">WIDE</button><button data-camera="medium">MEDIUM</button><button data-camera="close">CLOSE</button><button data-camera="low">LOW</button><button data-camera="dutch">DUTCH</button></div></div>
-<label class="switch-row"><span><strong>Free Look</strong><small>Drag to orbit around the selected actor</small></span><input id="free-look" type="checkbox"/><i></i></label>
-<label class="switch-row"><span><strong>Camera Shake</strong><small>Subtle handheld movement</small></span><input id="camera-shake" type="checkbox"/><i></i></label></section>
-<section id="panel-director" class="workflow-panel" hidden><div class="control-section"><div class="section-title"><strong>TRANSPORT</strong><span>SHOT PLAYBACK</span></div><div class="transport"><button id="play" class="primary-button">▶ PLAY</button><button id="pause">Ⅱ PAUSE</button><button id="restart">↺ RESET</button></div></div>
-<div class="control-section"><div class="range-head"><strong>TIMELINE</strong><output id="timeline-time">0.0s / 10.0s</output></div><input id="timeline" type="range" min="0" max="10" step="0.05" value="0"/><div class="timeline-track"><span>00:00</span><span>SHOT 01</span><span id="timer">00:00</span></div></div>
-<label class="switch-row"><span><strong>Slow Motion</strong><small>Playback at 35% speed</small></span><input id="slow-mo" type="checkbox"/><i></i></label>
-<div class="record-block"><button id="rec" class="rec-button">● <span>RECORD TAKE</span></button><small>VIDEO + AUDIO <i>•</i> SAVED ON THIS DEVICE</small></div>
-<div class="takes-block"><div class="section-title"><strong>RECENT TAKES</strong><button id="download-all" class="text-button">DOWNLOAD ALL ↓</button></div><button id="takes-toggle" class="takes-toggle">Show takes</button><div id="take-list" hidden></div></div></section>
-</section>
-<nav class="bottom-nav workflow-ui" aria-label="Workflow categories">
-<button data-tab="stage"><span>◈</span><small>STAGE</small></button><button data-tab="world"><span>◇</span><small>WORLD</small></button><button data-tab="actors"><span>♟</span><small>ACTORS</small></button><button data-tab="camera"><span>◎</span><small>CAMERA</small></button><button data-tab="director"><span>▶</span><small>DIRECTOR</small></button>
-</nav><div id="countdown" hidden></div></div>
-<script type="module" src="./src/main.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#080d15" />
+    <title>Workflow Studio · Film Sandbox</title>
+    <link rel="stylesheet" href="./style.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+          "@three-ws/retarget": "https://esm.sh/@three-ws/retarget@0.1.2?external=three"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="stage" aria-label="3D film stage"></canvas>
+    <div id="loading">Preparing your stage…</div>
+    <button id="recording-dot" type="button" hidden>■ STOP</button>
+    <div id="director">
+      <header class="studio-header workflow-ui">
+        <div class="brand">
+          <span class="brand-mark">F</span>
+          <div>
+            <strong>WORKFLOW STUDIO</strong
+            ><small>FILM SANDBOX <i>•</i> SHOT 01</small>
+          </div>
+        </div>
+        <div class="header-status">
+          <span class="live-dot"></span><span id="status">Loading scene</span>
+        </div>
+      </header>
+      <section id="workflow-drawer" class="workflow-drawer workflow-ui" hidden>
+        <div class="drawer-head">
+          <div>
+            <small>WORKSPACE</small>
+            <h2 id="drawer-title">STAGE</h2>
+          </div>
+          <button
+            id="drawer-close"
+            class="icon-button"
+            aria-label="Close panel"
+          >
+            ×
+          </button>
+        </div>
+        <section id="panel-stage" class="workflow-panel">
+          <div class="control-section">
+            <div class="section-title">
+              <strong>WEATHER</strong><span>ENVIRONMENT</span>
+            </div>
+            <div class="segmented">
+              <button data-weather="clear" class="active">☀ Clear</button
+              ><button data-weather="rain">☂ Rain</button>
+            </div>
+          </div>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>TIME OF DAY</strong><span>LIGHTING RIG</span>
+            </div>
+            <div class="lighting-grid">
+              <button data-lighting="day" class="active">
+                <span>☀</span>Day</button
+              ><button data-lighting="golden"><span>◒</span>Golden Hour</button
+              ><button data-lighting="night"><span>☾</span>Night</button>
+            </div>
+          </div>
+          <div class="control-section">
+            <div class="range-head">
+              <strong>FOG DENSITY</strong><output id="fog-value">0%</output>
+            </div>
+            <input id="fog-density" type="range" min="0" max="100" value="0" />
+            <div class="range-labels">
+              <span>CLEAR</span><span>THICK MIST</span>
+            </div>
+          </div>
+        </section>
+        <section id="panel-world" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>WORLD PROPS</strong><span>LOCAL ASSETS</span>
+            </div>
+            <button id="import-prop" class="import-button" type="button">
+              ＋ Import Prop (.glb)
+            </button>
+            <div id="world-props" class="asset-list">
+              <p class="asset-empty">Imported props will appear here.</p>
+            </div>
+          </div>
+        </section>
+        <section id="panel-actors" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>CAST</strong><span>SELECT ACTOR</span>
+            </div>
+            <div id="actor-list" class="actor-list"></div>
+            <button id="import-character" class="import-button" type="button">
+              ＋ Import Custom Character (.glb)
+            </button>
+          </div>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>PERFORMANCE</strong><span>ANIMATION OVERRIDE</span>
+            </div>
+            <div id="animation-actions" class="animation-grid"></div>
+          </div>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>LOCOMOTION</strong><span>PHYSICAL MOVEMENT</span>
+            </div>
+            <label class="switch-row"
+              ><span
+                ><strong>Auto-Forward</strong
+                ><small>Move while Walk or Run is playing</small></span
+              ><input id="auto-forward" type="checkbox" /><i></i
+            ></label>
+            <div class="range-head">
+              <strong>MOVEMENT SPEED</strong
+              ><output id="movement-speed-value">2.0 u/s</output>
+            </div>
+            <input
+              id="movement-speed"
+              type="range"
+              min="0.5"
+              max="5"
+              step="0.1"
+              value="2"
+            />
+            <div class="range-labels">
+              <span>0.5</span><span>5.0 UNITS / SEC</span>
+            </div>
+          </div>
+        </section>
+        <section id="panel-camera" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>CAMERA RIG</strong><span>CINEMATIC PRESETS</span>
+            </div>
+            <div class="camera-grid">
+              <button data-camera="wide" class="active">WIDE</button
+              ><button data-camera="medium">MEDIUM</button
+              ><button data-camera="close">CLOSE</button
+              ><button data-camera="low">LOW</button
+              ><button data-camera="dutch">DUTCH</button>
+            </div>
+          </div>
+          <label class="switch-row"
+            ><span
+              ><strong>Free Look</strong
+              ><small>Drag to orbit around the selected actor</small></span
+            ><input id="free-look" type="checkbox" /><i></i
+          ></label>
+          <label class="switch-row"
+            ><span
+              ><strong>Camera Shake</strong
+              ><small>Subtle handheld movement</small></span
+            ><input id="camera-shake" type="checkbox" /><i></i
+          ></label>
+        </section>
+        <section id="panel-director" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>TRANSPORT</strong><span>SHOT PLAYBACK</span>
+            </div>
+            <div class="transport">
+              <button id="play" class="primary-button">▶ PLAY</button
+              ><button id="pause">Ⅱ PAUSE</button
+              ><button id="restart">↺ RESET</button>
+            </div>
+          </div>
+          <div class="control-section">
+            <div class="range-head">
+              <strong>TIMELINE</strong
+              ><output id="timeline-time">0.0s / 10.0s</output>
+            </div>
+            <input
+              id="timeline"
+              type="range"
+              min="0"
+              max="10"
+              step="0.05"
+              value="0"
+            />
+            <div class="timeline-track">
+              <span>00:00</span><span>SHOT 01</span
+              ><span id="timer">00:00</span>
+            </div>
+          </div>
+          <label class="switch-row"
+            ><span
+              ><strong>Slow Motion</strong
+              ><small>Playback at 35% speed</small></span
+            ><input id="slow-mo" type="checkbox" /><i></i
+          ></label>
+          <div class="record-block">
+            <button id="rec" class="rec-button">
+              ● <span>RECORD TAKE</span></button
+            ><small>VIDEO + AUDIO <i>•</i> SAVED ON THIS DEVICE</small>
+          </div>
+          <div class="takes-block">
+            <div class="section-title">
+              <strong>RECENT TAKES</strong
+              ><button id="download-all" class="text-button">
+                DOWNLOAD ALL ↓
+              </button>
+            </div>
+            <button id="takes-toggle" class="takes-toggle">Show takes</button>
+            <div id="take-list" hidden></div>
+          </div>
+        </section>
+      </section>
+      <nav class="bottom-nav workflow-ui" aria-label="Workflow categories">
+        <button data-tab="stage"><span>◈</span><small>STAGE</small></button
+        ><button data-tab="world"><span>◇</span><small>WORLD</small></button
+        ><button data-tab="actors"><span>♟</span><small>ACTORS</small></button
+        ><button data-tab="camera"><span>◎</span><small>CAMERA</small></button
+        ><button data-tab="director">
+          <span>▶</span><small>DIRECTOR</small>
+        </button>
+      </nav>
+      <div id="countdown" hidden></div>
+    </div>
+    <input id="character-file" type="file" accept=".glb" hidden /><input
+      id="prop-file"
+      type="file"
+      accept=".glb"
+      hidden
+    />
+    <div id="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
