@@ -175,7 +175,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     name: "smoke-test.glb",
     type: "prop",
     blobType: "model/gltf-binary",
-    blobSize: 23,
+    blobSize: 22,
   });
   expect(pageErrors).toEqual([]);
 });
