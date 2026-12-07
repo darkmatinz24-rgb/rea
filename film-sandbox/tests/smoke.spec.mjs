@@ -381,7 +381,14 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
     const cameraStart = d.camera.position.clone();
-    actor.model.position.set(40, actor.model.position.y, 0);
+    let safeX = 1000;
+    for (const [id, other] of d.actors) {
+      if (id === "hero1") continue;
+      other.model.position.x = safeX;
+      other.model.updateWorldMatrix(true, true);
+      safeX += 1000;
+    }
+    actor.model.position.set(cameraStart.x, actor.model.position.y, 0);
     actor.model.updateWorldMatrix(true, true);
     const towardCamera = d.moveActorTo("hero1", [
       40,
@@ -404,7 +411,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       fogDensity: d.scene.fog.density,
     };
   });
-  expect(depthTravel.towardCamera).toBe(true);
+  expect(depthTravel.towardCamera, JSON.stringify(depthTravel)).toBe(true);
   expect(depthTravel.crossedCamera).toBe(true);
   expect(depthTravel.awayIntoDistance).toBe(true);
   expect(depthTravel.distance).toBeGreaterThan(80);
