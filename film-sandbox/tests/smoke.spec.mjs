@@ -236,6 +236,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("custom-character-1");
     const crate = d.importedProps[0];
+    actor.model.position.x = 40;
+    actor.model.updateWorldMatrix(true, true);
     const before = actor.model.position.clone();
     crate.model.scale.set(5, 3, 0.3);
     crate.model.position.set(before.x, 0, before.z - 1.1);
