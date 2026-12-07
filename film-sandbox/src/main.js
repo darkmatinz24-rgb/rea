@@ -2736,7 +2736,9 @@ function actorBlockedByEnvironment(actor, position, delta) {
   // Broad-phase swept AABB catches thin box-like environment walls even when
   // a ray misses a triangle edge or the imported mesh has no usable face data.
   ensureActorCollision(actor);
-  const startBox = actor.collisionLocalBox.clone().translate(actor.model.position);
+  const startBox = actor.collisionLocalBox
+    .clone()
+    .translate(actor.model.position);
   const endBox = actor.collisionLocalBox.clone().translate(position);
   const sweptBox = startBox.clone().union(endBox);
   const verticalOverlap = (a, b) =>
@@ -2745,24 +2747,33 @@ function actorBlockedByEnvironment(actor, position, delta) {
     if (!mesh?.visible) continue;
     mesh.updateWorldMatrix(true, false);
     const environmentBox = new THREE.Box3().setFromObject(mesh);
-    if (environmentBox.isEmpty() || !verticalOverlap(sweptBox, environmentBox)) continue;
-    if (!sweptBox.intersectsBox(environmentBox) || startBox.intersectsBox(environmentBox)) continue;
-    const overlapsZ = sweptBox.max.z > environmentBox.min.z + 0.01 &&
+    if (environmentBox.isEmpty() || !verticalOverlap(sweptBox, environmentBox))
+      continue;
+    if (
+      !sweptBox.intersectsBox(environmentBox) ||
+      startBox.intersectsBox(environmentBox)
+    )
+      continue;
+    const overlapsZ =
+      sweptBox.max.z > environmentBox.min.z + 0.01 &&
       sweptBox.min.z < environmentBox.max.z - 0.01;
-    const overlapsX = sweptBox.max.x > environmentBox.min.x + 0.01 &&
+    const overlapsX =
+      sweptBox.max.x > environmentBox.min.x + 0.01 &&
       sweptBox.min.x < environmentBox.max.x - 0.01;
-    const crossesX = (delta.x > 0 &&
-      startBox.max.x <= environmentBox.min.x + 0.03 &&
-      endBox.max.x >= environmentBox.min.x) ||
+    const crossesX =
+      (delta.x > 0 &&
+        startBox.max.x <= environmentBox.min.x + 0.03 &&
+        endBox.max.x >= environmentBox.min.x) ||
       (delta.x < 0 &&
-      startBox.min.x >= environmentBox.max.x - 0.03 &&
-      endBox.min.x <= environmentBox.max.x);
-    const crossesZ = (delta.z > 0 &&
-      startBox.max.z <= environmentBox.min.z + 0.03 &&
-      endBox.max.z >= environmentBox.min.z) ||
+        startBox.min.x >= environmentBox.max.x - 0.03 &&
+        endBox.min.x <= environmentBox.max.x);
+    const crossesZ =
+      (delta.z > 0 &&
+        startBox.max.z <= environmentBox.min.z + 0.03 &&
+        endBox.max.z >= environmentBox.min.z) ||
       (delta.z < 0 &&
-      startBox.min.z >= environmentBox.max.z - 0.03 &&
-      endBox.min.z <= environmentBox.max.z);
+        startBox.min.z >= environmentBox.max.z - 0.03 &&
+        endBox.min.z <= environmentBox.max.z);
     if ((crossesX && overlapsZ) || (crossesZ && overlapsX)) return true;
   }
   ensureActorCollision(actor);
