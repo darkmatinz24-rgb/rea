@@ -998,11 +998,11 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
   await page.locator('[data-tab="world"]').click();
   await expect(page.locator("#transform-inspector")).toBeVisible();
   await expect(page.locator("#transform-x")).toBeDisabled();
-
-  await page.locator("#director-mode-toggle").click();
   await page.locator("#spawn-crate").click();
   await page.locator("#stage").click({ position: { x: 400, y: 280 } });
   await expect.poll(() => page.evaluate(() => !window.__filmSandboxDebug.placementPending)).toBe(true);
