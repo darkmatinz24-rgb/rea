@@ -41,6 +41,76 @@ function minimalGlb() {
   return Buffer.concat([header, jsonHeader, paddedJson, binHeader, positions]);
 }
 
+function groundEnvironmentGlb() {
+  const vertices = new Float32Array([
+    -20, 2, -20, -20, 2, 20, 20, 2, 20, 20, 2, -20,
+  ]);
+  const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+  const binary = Buffer.concat([
+    Buffer.from(vertices.buffer),
+    Buffer.from(indices.buffer),
+  ]);
+  const document = {
+    asset: { version: "2.0" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name: "EnvironmentStreet", mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    buffers: [{ byteLength: binary.length }],
+    bufferViews: [
+      {
+        buffer: 0,
+        byteOffset: 0,
+        byteLength: vertices.byteLength,
+        target: 34962,
+      },
+      {
+        buffer: 0,
+        byteOffset: vertices.byteLength,
+        byteLength: indices.byteLength,
+        target: 34963,
+      },
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 4,
+        type: "VEC3",
+        min: [-20, 2, -20],
+        max: [20, 2, 20],
+      },
+      {
+        bufferView: 1,
+        componentType: 5123,
+        count: 6,
+        type: "SCALAR",
+        min: [0],
+        max: [3],
+      },
+    ],
+  };
+  const json = Buffer.from(JSON.stringify(document));
+  const jsonPadding = (4 - (json.length % 4)) % 4;
+  const paddedJson = Buffer.concat([json, Buffer.alloc(jsonPadding, 0x20)]);
+  const totalLength = 12 + 8 + paddedJson.length + 8 + binary.length;
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(0x46546c67, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(totalLength, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(paddedJson.length, 0);
+  jsonHeader.writeUInt32LE(0x4e4f534a, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binary.length, 0);
+  binHeader.writeUInt32LE(0x004e4942, 4);
+  return Buffer.concat([header, jsonHeader, paddedJson, binHeader, binary]);
+}
+const onePixelPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+);
+
 test.use({
   launchOptions: {
     channel: "chromium",
@@ -748,5 +818,175 @@ test("Phase 7 director placement, transform modes and universal prop deletion", 
       page.evaluate(() => window.__filmSandboxDebug.importedProps.length),
     )
     .toBe(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and matte planes", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="stage"]').click();
+  await expect(page.locator("#import-environment")).toBeVisible();
+  await expect(page.locator("#import-skybox")).toBeVisible();
+  await expect(page.locator("#import-floor-texture")).toBeVisible();
+
+  await page.locator("#floor-texture-file").setInputFiles({
+    name: "asphalt.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
+  });
+  await expect
+    .poll(() => page.evaluate(() => !!window.__filmSandboxDebug.floorTexture))
+    .toBe(true);
+  await page.locator("#floor-tiling").evaluate((el) => {
+    el.value = "6";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.floorTexture.repeat.x),
+    )
+    .toBe(6);
+  await page.locator("#floor-surface").evaluate((el) => {
+    el.value = "80";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  const surface = await page.evaluate(() => ({
+    roughness: window.__filmSandboxDebug.floor.material.roughness,
+    metalness: window.__filmSandboxDebug.floor.material.metalness,
+  }));
+  expect(surface.roughness).toBeCloseTo(0.2, 3);
+  expect(surface.metalness).toBeCloseTo(0.52, 3);
+
+  await page.locator("#skybox-file").setInputFiles({
+    name: "studio-panorama.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const d = window.__filmSandboxDebug;
+        return !!d.skyboxTexture && d.scene.background === d.scene.environment;
+      }),
+    )
+    .toBe(true);
+
+  await page.locator("#environment-file").setInputFiles({
+    name: "city-street.glb",
+    mimeType: "model/gltf-binary",
+    buffer: groundEnvironmentGlb(),
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.environmentMeshes.length),
+    )
+    .toBe(1);
+  const environmentState = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    return {
+      floorVisible: d.floor.visible,
+      gridVisible: d.grid.visible,
+      skyboxKept: d.scene.environment === d.skyboxTexture,
+    };
+  });
+  expect(environmentState).toEqual({
+    floorVisible: false,
+    gridVisible: false,
+    skyboxKept: true,
+  });
+
+  const grounding = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.floor.position.y = -10;
+    const actor = d.actors.get("hero1");
+    actor.model.position.set(0, -5, 0);
+    d.clampActorToFloor("hero1");
+    return { groundY: actor.groundY, bottomY: actor.groundWorldBox.min.y };
+  });
+  expect(grounding.groundY).toBeCloseTo(0, 2);
+  expect(grounding.bottomY).toBeCloseTo(0, 2);
+
+  await page.locator("#environment-scale").evaluate((el) => {
+    el.value = "2";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.environmentRoot.scale.x),
+    )
+    .toBe(2);
+
+  const placement = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.camera.position.set(0, 12, 10);
+    d.camera.lookAt(0, 0, 0);
+    d.camera.updateMatrixWorld(true);
+    d.setDirectorMode(true);
+    d.spawnNativeProp("crate");
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    });
+    const prop = d.importedProps[0];
+    return {
+      pending: d.placementPending,
+      visible: prop.model.visible,
+      bottomY: prop.collisionBox.min.y,
+    };
+  });
+  expect(placement.pending).toBeNull();
+  expect(placement.visible).toBe(true);
+  expect(placement.bottomY).toBeCloseTo(0, 1);
+
+  await page.locator('[data-tab="world"]').click();
+  await expect(page.locator("#import-background-plane")).toBeVisible();
+  await page.locator("#background-plane-file").setInputFiles({
+    name: "city-backdrop.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__filmSandboxDebug.importedProps.some(
+          (p) => p.model.userData.isBackgroundPlane,
+        ),
+      ),
+    )
+    .toBe(true);
+  const matte = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const prop = d.importedProps.find(
+      (p) => p.model.userData.isBackgroundPlane,
+    );
+    return {
+      basic: prop.model.material.isMeshBasicMaterial,
+      z: prop.model.position.z,
+      selected: d.selectedSceneObject === prop.model,
+    };
+  });
+  expect(matte).toEqual({ basic: true, z: -100, selected: true });
+  await page.evaluate(() =>
+    window.__filmSandboxDebug.deleteSelectedSceneObject(),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__filmSandboxDebug.importedProps.some(
+          (p) => p.model.userData.isBackgroundPlane,
+        ),
+      ),
+    )
+    .toBe(false);
   expect(pageErrors).toEqual([]);
 });

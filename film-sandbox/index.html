@@ -170,6 +170,95 @@
         <section id="panel-stage" class="workflow-panel">
           <div class="control-section">
             <div class="section-title">
+              <strong>3D STAGE</strong><span>GLB ENVIRONMENT</span>
+            </div>
+            <button id="import-environment" class="import-button" type="button">
+              ＋ Import 3D Environment (.glb)
+            </button>
+            <input
+              id="environment-file"
+              type="file"
+              accept=".glb,model/gltf-binary"
+              hidden
+            />
+            <div class="range-head">
+              <strong>ENVIRONMENT SCALE</strong
+              ><output id="environment-scale-value">1.00×</output>
+            </div>
+            <input
+              id="environment-scale"
+              type="range"
+              min="0.05"
+              max="5"
+              step="0.05"
+              value="1"
+            />
+            <small class="hint-text"
+              >Imported meshes replace the default ground and grid and become
+              the raycast surface for placement and character grounding.</small
+            >
+          </div>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>360° SKYBOX</strong><span>IMAGE-BASED LIGHTING</span>
+            </div>
+            <button id="import-skybox" class="import-button" type="button">
+              ＋ Import Skybox (360°)
+            </button>
+            <input id="skybox-file" type="file" accept="image/*" hidden />
+            <small class="hint-text"
+              >Equirectangular panoramas drive the scene background and material
+              reflections.</small
+            >
+          </div>
+          <div class="control-section" id="floor-texture-controls">
+            <div class="section-title">
+              <strong>CUSTOM FLOOR</strong><span>DEFAULT STAGE ONLY</span>
+            </div>
+            <button
+              id="import-floor-texture"
+              class="import-button"
+              type="button"
+            >
+              ＋ Import Floor Texture
+            </button>
+            <input
+              id="floor-texture-file"
+              type="file"
+              accept="image/*"
+              hidden
+            />
+            <div class="range-head">
+              <strong>TEXTURE TILING</strong
+              ><output id="floor-tiling-value">4×</output>
+            </div>
+            <input
+              id="floor-tiling"
+              type="range"
+              min="1"
+              max="20"
+              step="1"
+              value="4"
+            />
+            <div class="range-head">
+              <strong>ROUGHNESS / METALNESS</strong
+              ><output id="floor-surface-value">0%</output>
+            </div>
+            <input
+              id="floor-surface"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value="0"
+            />
+            <small class="hint-text"
+              >Higher values create a smoother, more reflective wet surface;
+              lower values remain matte.</small
+            >
+          </div>
+          <div class="control-section">
+            <div class="section-title">
               <strong>WEATHER</strong><span>ENVIRONMENT</span>
             </div>
             <div class="segmented">
@@ -238,6 +327,28 @@
               Tap a character, prop or background to select it. After spawning
               or importing, tap the ground to place it.
             </small>
+          </div>
+          <div class="control-section">
+            <div class="section-title">
+              <strong>2.5D BACKGROUND</strong><span>MATTE PAINTING</span>
+            </div>
+            <button
+              id="import-background-plane"
+              class="import-button"
+              type="button"
+            >
+              ＋ Spawn Background Image
+            </button>
+            <input
+              id="background-plane-file"
+              type="file"
+              accept="image/*"
+              hidden
+            />
+            <small class="hint-text"
+              >Adds an unlit image plane behind the stage. Select it to move,
+              scale, or delete it with Director Mode.</small
+            >
           </div>
           <div class="control-section">
             <div class="section-title">

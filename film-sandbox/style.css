@@ -888,3 +888,19 @@ input[type="range"] {
   width: 100%;
   min-height: 48px;
 }
+
+/* Phase 8 staging controls */
+#panel-stage input[type="range"] {
+  width: 100%;
+  accent-color: var(--mint);
+}
+#panel-stage .hint-text,
+#panel-world .hint-text {
+  line-height: 1.55;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
