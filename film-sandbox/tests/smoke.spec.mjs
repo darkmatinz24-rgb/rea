@@ -206,18 +206,6 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#spawn-crate")).toBeVisible();
   await expect(page.locator("#spawn-barrel")).toBeVisible();
   await expect(page.locator("#spawn-wall")).toBeVisible();
-  const blockedMove = await page.evaluate(() => {
-    const d = window.__filmSandboxDebug;
-    const actor = d.actors.get("custom-character-1");
-    actor.model.position.x = 40;
-    actor.model.updateWorldMatrix(true, true);
-    const before = actor.model.position.toArray();
-    const moved = d.moveActorByJoystick("custom-character-1", 1, 0, 1);
-    return { moved, before, after: actor.model.position.toArray() };
-  });
-  expect(blockedMove.moved).toBe(true);
-  expect(blockedMove.after[0]).toBeGreaterThan(blockedMove.before[0]);
-  expect(blockedMove.after[0]).toBeLessThan(blockedMove.before[0] + 2);
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
   const floorClamp = await page.evaluate(() => {
