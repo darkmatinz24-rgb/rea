@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "feature/film-sandbox-phase-8-cinematic-staging"
+      - "feature/film-sandbox-phase-9-placement-physics"
     paths:
       - "film-sandbox/index.html"
       - "film-sandbox/src/main.js"
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   format:
-    if: github.event_name == 'push' && github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging'
+    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,5 +54,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs film-sandbox/style.css
-          git commit -m "style(film-sandbox): format Phase 8 staging controls"
+          git commit -m "style(film-sandbox): format Phase 8/9 scene controls"
           git push origin "HEAD:$BRANCH_NAME"
