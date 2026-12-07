@@ -3192,6 +3192,7 @@ window.addEventListener("resize", () => {
 });
 if (new URLSearchParams(location.search).has("test")) {
   window.__filmSandboxDebug = {
+    THREE,
     scene,
     actors,
     camera,
