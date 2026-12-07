@@ -930,7 +930,8 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
       new THREE.BoxGeometry(0.2, 3, 8),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
     );
-    wall.position.set(1, 2.5, 0);
+    // The environment root is scaled to 2 earlier in this test.
+    wall.position.set(1, 1.5, 0);
     d.environmentRoot.add(wall);
     d.environmentRoot.updateWorldMatrix(true, true);
     d.environmentMeshes.push(wall);
@@ -1104,27 +1105,30 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
   const actorDelta = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
-    const before = actor.def.spawn.pos[0];
+    const beforeSpawn = actor.def.spawn.pos[0];
+    const beforeKeys = actor.def.transform.map((key) => key.pos?.[0] ?? beforeSpawn);
     d.setSelectedSceneObject(actor.model, "Character");
     d.beginTransformEdit();
     actor.model.position.x += 2;
     d.persistSelectedTransform();
-    const expected = before + 2;
+    const expectedSpawn = beforeSpawn + 2;
     const keysMatch = actor.def.transform.every(
-      (key) => Math.abs(key.pos[0] - expected) < 1e-5,
+      (key, index) => Math.abs((key.pos?.[0] ?? actor.def.spawn.pos[0]) - (beforeKeys[index] + 2)) < 1e-5,
     );
+    const expectedAtZero = (actor.def.transform.find((key) => key.time === 0)?.pos?.[0] ?? actor.def.spawn.pos[0]);
     d.applyTime(0, true);
     return {
-      before,
-      expected,
+      beforeSpawn,
+      expectedSpawn,
       spawn: actor.def.spawn.pos[0],
       keysMatch,
+      expectedAtZero,
       applied: actor.model.position.x,
     };
   });
-  expect(actorDelta.spawn).toBeCloseTo(actorDelta.expected, 4);
+  expect(actorDelta.spawn).toBeCloseTo(actorDelta.expectedSpawn, 4);
   expect(actorDelta.keysMatch).toBe(true);
-  expect(actorDelta.applied).toBeCloseTo(actorDelta.expected, 3);
+  expect(actorDelta.applied).toBeCloseTo(actorDelta.expectedAtZero, 3);
   expect(pageErrors).toEqual([]);
 
   await page.reload({ waitUntil: "domcontentloaded" });
