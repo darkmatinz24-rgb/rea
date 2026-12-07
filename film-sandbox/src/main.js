@@ -1807,7 +1807,7 @@ function setCameraMode(value) {
     cameraBaseQuaternion.copy(camera.quaternion);
   }
   const labels = {
-    freeOrbit: "Free Orbit",
+    freeOrbit: "Static / Trackless",
     chase: "Chase Cam",
     side: "Side Tracking",
     lookAt: "Look-At",
