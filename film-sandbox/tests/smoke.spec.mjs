@@ -294,7 +294,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     });
   });
   await expect
-    .poll(() => page.evaluate(() => !window.__filmSandboxDebug.placementPending))
+    .poll(() =>
+      page.evaluate(() => !window.__filmSandboxDebug.placementPending),
+    )
     .toBe(true);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -968,7 +970,11 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     wall.position.copy(d.environmentRoot.worldToLocal(wallWorldCenter));
     d.environmentRoot.updateWorldMatrix(true, true);
     d.environmentMeshes.push(wall);
-    const delta = new THREE.Vector3(wallMinX + 2 - actor.model.position.x, 0, 0);
+    const delta = new THREE.Vector3(
+      wallMinX + 2 - actor.model.position.x,
+      0,
+      0,
+    );
     const blocked = d.actorBlockedByEnvironment(
       actor,
       actor.model.position.clone().add(delta),
