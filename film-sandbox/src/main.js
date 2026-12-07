@@ -1990,7 +1990,14 @@ function clampActorToFloor(actor) {
   actor.model.updateWorldMatrix(true, true);
   applyFootIK(actor, groundY);
   actor.groundWorldBox.setFromObject(actor.model);
-  return Math.abs(actor.groundWorldBox.min.y - groundY) < 0.03;
+  // IK may slightly alter the animated bounds; re-seat the complete actor.
+  const residual = actor.groundWorldBox.min.y - groundY;
+  if (Math.abs(residual) > 1e-5) {
+    actor.model.position.y -= residual;
+    actor.model.updateWorldMatrix(true, true);
+    actor.groundWorldBox.setFromObject(actor.model);
+  }
+  return Math.abs(actor.groundWorldBox.min.y - groundY) < 0.001;
 }
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
