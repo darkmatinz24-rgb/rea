@@ -78,7 +78,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
-  await expect(page.locator("#free-look")).toBeChecked();
+  await expect(page.locator("#free-look")).not.toBeChecked();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.controls.enabled),
+  ).toBe(false);
   await expect(page.locator("#move-joystick")).toBeVisible();
 
   await page.locator('[data-tab="scenes"]').click();
