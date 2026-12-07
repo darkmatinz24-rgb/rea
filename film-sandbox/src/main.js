@@ -1112,7 +1112,7 @@ function setFreeLook(enabled) {
   // This legacy toggle only enables/disables manual OrbitControls input.
   // Free Orbit itself remains trackless and never repositions the camera.
   freeLook = trackingMode === "freeOrbit" && !!enabled;
-  controls.enabled = freeLook;
+  controls.enabled = directorMode || freeLook;
   const toggle = document.querySelector("#free-look");
   if (toggle) toggle.checked = freeLook;
   status.textContent = freeLook
@@ -1884,6 +1884,7 @@ function setCameraMode(value) {
     side: "Side Tracking",
     lookAt: "Look-At",
   };
+  if (directorMode) { freeLook = true; controls.enabled = !transformDragging; }
   status.textContent = "Camera · " + labels[mode];
   return true;
 }
