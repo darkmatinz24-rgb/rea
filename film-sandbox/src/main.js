@@ -389,6 +389,9 @@ const floor = new THREE.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
+const groundRaycaster = new THREE.Raycaster();
+const groundRayOrigin = new THREE.Vector3();
+const groundRayDown = new THREE.Vector3(0, -1, 0);
 const grid = new THREE.GridHelper(10000, 1000, 0x35506b, 0x26384c);
 grid.position.y = 0.012;
 grid.material.transparent = true;
@@ -529,7 +532,7 @@ async function load() {
     const mixer = new THREE.AnimationMixer(model),
       clips = new Map(gltf.animations.map((c) => [c.name, c]));
     mixer.timeScale = slowMotion ? 0.2 : 1.0;
-    actors.set(def.id, {
+    const actor = {
       def,
       model,
       mixer,
@@ -538,7 +541,10 @@ async function load() {
       active: null,
       activeName: null,
       movementOffset: new THREE.Vector3(),
-    });
+    };
+    actors.set(def.id, actor);
+    setupActorRig(actor);
+    ensureActorCollision(actor);
   }
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
   await restoreAssets(savedAssets);
@@ -1263,7 +1269,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
         { time: shot.duration, pos: model.position.toArray() },
       ],
     };
-    actors.set(actorId, {
+    const actor = {
       def,
       model,
       mixer: Object.assign(new THREE.AnimationMixer(model), {
@@ -1274,7 +1280,11 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       active: null,
       activeName: null,
       movementOffset: new THREE.Vector3(),
-    });
+    };
+    actors.set(actorId, actor);
+    setupActorRig(actor);
+    ensureActorCollision(actor);
+    clampActorToFloor(actor);
     if (persist) {
       try {
         await putAssetRecord({
@@ -1331,7 +1341,10 @@ async function addImportedProp(
       model,
       kind: "imported",
       attachment,
+      collisionBox: new THREE.Box3(),
     };
+    if (!attachment) snapObjectToGround(model);
+    ensurePropCollision(prop);
     importedProps.push(prop);
     if (persist) {
       try {
@@ -1592,18 +1605,22 @@ function spawnNativeProp(type) {
     .add(
       new THREE.Vector3(
         (importedProps.length % 3) * 1.8,
-        type === "wall" ? 1.5 : type === "barrel" ? 0.68 : 0.6,
+        0,
         -2 - Math.floor(importedProps.length / 3) * 1.8,
       ),
     );
   scene.add(model);
-  importedProps.push({
+  const prop = {
     id: "native-" + Date.now() + "-" + importedProps.length,
     name,
     model,
     kind: "native",
     attachment: null,
-  });
+    collisionBox: new THREE.Box3(),
+  };
+  snapObjectToGround(model);
+  ensurePropCollision(prop);
+  importedProps.push(prop);
   renderWorldProps();
   renderAttachmentControls();
   status.textContent = "Spawned " + name;
@@ -1839,7 +1856,7 @@ function moveActorByJoystick(actor, x, y, dt) {
   actor.model.rotation.y = Math.atan2(direction.x, direction.z);
   const delta = direction.multiplyScalar(movementSpeed * dt * magnitude);
   if (!tryMoveActor(actor, delta)) return false;
-  actor.movementOffset.add(delta);
+  actor.movementOffset.add(actor.resolvedMovementDelta);
   const walk = [...actor.clips.keys()].find((name) =>
     /walk|walking|run|running/i.test(name),
   );
@@ -1847,54 +1864,211 @@ function moveActorByJoystick(actor, x, y, dt) {
     playActor(actor, walk, 0.12, true);
   return true;
 }
+function snapObjectToGround(model) {
+  if (!model) return false;
+  model.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  if (bounds.isEmpty()) return false;
+  model.position.y -= bounds.min.y;
+  model.updateWorldMatrix(true, true);
+  return true;
+}
+function findRigBone(model, suffix) {
+  let match = null;
+  model.traverse((node) => {
+    if (!node.isBone) return;
+    const name = String(node.name || "")
+      .replace(/[^a-z0-9]/gi, "")
+      .toLowerCase();
+    if (name === suffix || name.endsWith(suffix)) match = node;
+  });
+  return match;
+}
+function setupActorRig(actor) {
+  actor.model.updateWorldMatrix(true, true);
+  actor.legIK = [];
+  for (const side of ["left", "right"]) {
+    const upper = findRigBone(actor.model, side + "upleg");
+    const lower = findRigBone(actor.model, side + "leg");
+    const foot = findRigBone(actor.model, side + "foot");
+    if (!upper || !lower || !foot) continue;
+    const hip = upper.getWorldPosition(new THREE.Vector3());
+    const knee = lower.getWorldPosition(new THREE.Vector3());
+    const ankle = foot.getWorldPosition(new THREE.Vector3());
+    const upperLength = hip.distanceTo(knee);
+    const lowerLength = knee.distanceTo(ankle);
+    if (upperLength < 0.01 || lowerLength < 0.01) continue;
+    actor.legIK.push({
+      upper, lower, foot, upperLength, lowerLength,
+      hip: new THREE.Vector3(), knee: new THREE.Vector3(),
+      ankle: new THREE.Vector3(), targetAnkle: new THREE.Vector3(),
+      targetKnee: new THREE.Vector3(), direction: new THREE.Vector3(),
+      bend: new THREE.Vector3(), current: new THREE.Vector3(),
+      start: new THREE.Vector3(), end: new THREE.Vector3(),
+      targetDirection: new THREE.Vector3(),
+      worldDelta: new THREE.Quaternion(), parentWorld: new THREE.Quaternion(),
+      localDelta: new THREE.Quaternion(),
+    });
+  }
+  return actor.legIK.length;
+}
+function rotateBoneToward(bone, child, targetDirection, leg) {
+  bone.getWorldPosition(leg.start);
+  child.getWorldPosition(leg.end);
+  leg.current.copy(leg.end).sub(leg.start);
+  if (leg.current.lengthSq() < 1e-8 || targetDirection.lengthSq() < 1e-8)
+    return;
+  leg.worldDelta.setFromUnitVectors(
+    leg.current.normalize(),
+    leg.targetDirection.copy(targetDirection).normalize(),
+  );
+  bone.parent.getWorldQuaternion(leg.parentWorld);
+  leg.localDelta.copy(leg.parentWorld).invert()
+    .multiply(leg.worldDelta).multiply(leg.parentWorld);
+  bone.quaternion.premultiply(leg.localDelta).normalize();
+  bone.updateWorldMatrix(true, true);
+}
+function applyFootIK(actor, groundY = 0) {
+  if (!actor?.legIK?.length) return false;
+  for (const leg of actor.legIK) {
+    leg.upper.getWorldPosition(leg.hip);
+    leg.lower.getWorldPosition(leg.knee);
+    leg.foot.getWorldPosition(leg.ankle);
+    const lift = leg.ankle.y - groundY;
+    // Preserve the swing phase; solve only feet close to their stance plane.
+    if (lift > 0.42 || lift < -0.2) continue;
+    leg.targetAnkle.copy(leg.ankle);
+    leg.targetAnkle.y = groundY + 0.035;
+    leg.direction.copy(leg.targetAnkle).sub(leg.hip);
+    const distance = THREE.MathUtils.clamp(
+      leg.direction.length(),
+      Math.abs(leg.upperLength - leg.lowerLength) + 0.001,
+      leg.upperLength + leg.lowerLength - 0.001,
+    );
+    leg.direction.normalize();
+    leg.bend.copy(leg.knee).sub(leg.hip);
+    leg.bend.addScaledVector(leg.direction, -leg.bend.dot(leg.direction));
+    if (leg.bend.lengthSq() < 1e-6)
+      leg.bend.set(0, 0, 1).cross(leg.direction);
+    leg.bend.normalize();
+    const along =
+        (leg.upperLength * leg.upperLength - leg.lowerLength * leg.lowerLength +
+          distance * distance) / (2 * distance),
+      height = Math.sqrt(
+        Math.max(0, leg.upperLength * leg.upperLength - along * along),
+      );
+    leg.targetKnee.copy(leg.hip)
+      .addScaledVector(leg.direction, along)
+      .addScaledVector(leg.bend, height);
+    leg.targetDirection.copy(leg.targetKnee).sub(leg.hip);
+    rotateBoneToward(leg.upper, leg.lower, leg.targetDirection, leg);
+    leg.targetDirection.copy(leg.targetAnkle).sub(leg.targetKnee);
+    rotateBoneToward(leg.lower, leg.foot, leg.targetDirection, leg);
+  }
+  actor.model.updateWorldMatrix(true, true);
+  return true;
+}
 function clampActorToFloor(actor) {
   if (!actor) return false;
-  ensureActorCollision(actor);
-  actor.model.position.y = Math.max(
-    -actor.collisionLocalBox.min.y,
-    actor.model.position.y,
+  actor.model.updateWorldMatrix(true, true);
+  const bounds = actor.groundWorldBox || (actor.groundWorldBox = new THREE.Box3());
+  bounds.setFromObject(actor.model);
+  if (bounds.isEmpty()) return false;
+  const height = Math.max(0.1, bounds.max.y - bounds.min.y);
+  groundRayOrigin.set(
+    actor.model.position.x,
+    Math.max(5, actor.model.position.y + height + 2),
+    actor.model.position.z,
   );
-  return actor.model.position.y + actor.collisionLocalBox.min.y >= -1e-6;
+  groundRaycaster.set(groundRayOrigin, groundRayDown);
+  groundRaycaster.far = Math.max(10, groundRayOrigin.y + 2);
+  const hit = groundRaycaster.intersectObject(floor, false)[0];
+  const groundY = hit?.point.y ?? 0;
+  const localMinY = bounds.min.y - actor.model.position.y;
+  actor.model.position.y = groundY - localMinY;
+  actor.groundY = groundY;
+  actor.model.updateWorldMatrix(true, true);
+  applyFootIK(actor, groundY);
+  actor.groundWorldBox.setFromObject(actor.model);
+  // IK may slightly alter the animated bounds; re-seat the complete actor.
+  const residual = actor.groundWorldBox.min.y - groundY;
+  if (Math.abs(residual) > 1e-5) {
+    actor.model.position.y -= residual;
+    actor.model.updateWorldMatrix(true, true);
+    actor.groundWorldBox.setFromObject(actor.model);
+  }
+  return Math.abs(actor.groundWorldBox.min.y - groundY) < 0.001;
 }
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
     actor.model.updateWorldMatrix(true, true);
     actor.collisionLocalBox = new THREE.Box3().setFromObject(actor.model);
     actor.collisionLocalBox.translate(actor.model.position.clone().negate());
-    actor.collisionWorldBox = actor.collisionLocalBox
-      .clone()
+    actor.collisionWorldBox = actor.collisionLocalBox.clone()
       .translate(actor.model.position);
+    actor.resolvedMovementDelta = new THREE.Vector3();
+    actor.collisionCandidate = new THREE.Vector3();
+    actor.collisionAxisX = new THREE.Vector3();
+    actor.collisionAxisZ = new THREE.Vector3();
   }
   return actor.collisionWorldBox;
 }
 function ensurePropCollision(prop) {
-  if (!prop.collisionBox) {
+  if (!prop.collisionBox || prop.collisionBox.isEmpty()) {
     prop.model.updateWorldMatrix(true, true);
     prop.collisionBox = new THREE.Box3().setFromObject(prop.model);
   }
   return prop.collisionBox;
 }
-function tryMoveActor(actor, delta) {
-  if (!actor || !delta?.isVector3) return false;
-  ensureActorCollision(actor);
-  const candidate = actor.model.position.clone().add(delta);
-  candidate.y = Math.max(-actor.collisionLocalBox.min.y, candidate.y);
-  const nextBox = actor.collisionWorldBox
-    .copy(actor.collisionLocalBox)
-    .translate(candidate);
+function actorCollidesAt(actor, position) {
+  const nextBox = actor.collisionWorldBox.copy(actor.collisionLocalBox)
+    .translate(position);
   for (const prop of importedProps) {
     if (prop.attachment) continue;
-    if (nextBox.intersectsBox(ensurePropCollision(prop))) return false;
+    if (nextBox.intersectsBox(ensurePropCollision(prop))) return true;
   }
   for (const other of actors.values()) {
     if (other === actor) continue;
-    const otherBox = ensureActorCollision(other)
-      .copy(other.collisionLocalBox)
+    ensureActorCollision(other);
+    const otherBox = other.collisionWorldBox.copy(other.collisionLocalBox)
       .translate(other.model.position);
-    if (nextBox.intersectsBox(otherBox)) return false;
+    if (nextBox.intersectsBox(otherBox)) return true;
   }
-  actor.model.position.copy(candidate);
-  return true;
+  return false;
+}
+function tryMoveActor(actor, delta) {
+  if (!actor || !delta?.isVector3) return false;
+  ensureActorCollision(actor);
+  const start = actor.model.position.clone();
+  const steps = Math.max(1, Math.ceil(delta.length() / 0.25));
+  const step = delta.clone().multiplyScalar(1 / steps);
+  for (let i = 0; i < steps; i++) {
+    const target = actor.collisionCandidate.copy(actor.model.position).add(step);
+    target.y = Math.max(-actor.collisionLocalBox.min.y, target.y);
+    if (!actorCollidesAt(actor, target)) {
+      actor.model.position.copy(target);
+      continue;
+    }
+    // Resolve X and Z separately so diagonal movement slides along surfaces.
+    if (Math.abs(step.x) > 1e-7) {
+      const xOnly = actor.collisionAxisX.copy(actor.model.position);
+      xOnly.x += step.x;
+      xOnly.y = target.y;
+      if (!actorCollidesAt(actor, xOnly)) actor.model.position.copy(xOnly);
+    }
+    if (Math.abs(step.z) > 1e-7) {
+      const zOnly = actor.collisionAxisZ.copy(actor.model.position);
+      zOnly.z += step.z;
+      zOnly.y = target.y;
+      if (!actorCollidesAt(actor, zOnly)) actor.model.position.copy(zOnly);
+    }
+  }
+  actor.resolvedMovementDelta.copy(actor.model.position).sub(start);
+  return actor.resolvedMovementDelta.lengthSq() > 1e-10;
+}
+function moveActorTo(actor, target) {
+  if (!actor || !target?.isVector3) return false;
+  return tryMoveActor(actor, target.clone().sub(actor.model.position));
 }
 const cameraShakeQuaternion = new THREE.Quaternion();
 function applyCameraShake(now) {
@@ -2042,7 +2216,11 @@ function applyTime(t, force = false) {
     const def = a.def;
     const pos = transformAt(def, t);
     if (pos) {
-      a.model.position.copy(pos).add(a.movementOffset || new THREE.Vector3());
+      const target = pos.clone().add(a.movementOffset || new THREE.Vector3());
+      // Forced time-zero application is used for load/restart; normal timeline
+      // playback and seeking must pass through the collision resolver.
+      if (force) a.model.position.copy(target);
+      else moveActorTo(a, target);
       clampActorToFloor(a);
     }
     const clip =
@@ -2145,8 +2323,10 @@ function loop(now) {
         .applyQuaternion(a.model.quaternion)
         .normalize();
       const delta = forward.multiplyScalar(movementSpeed * animationDelta);
-      if (tryMoveActor(a, delta)) a.movementOffset.add(delta);
+      if (tryMoveActor(a, delta))
+        a.movementOffset.add(a.resolvedMovementDelta);
     }
+    clampActorToFloor(a);
   }
   updateRain(elapsed);
   updateVFX(elapsed);
@@ -2232,9 +2412,23 @@ if (new URLSearchParams(location.search).has("test")) {
     tryMoveActor(actorId, delta) {
       return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
     },
+    moveActorTo(actorId, position) {
+      return moveActorTo(actors.get(actorId), new THREE.Vector3(...position));
+    },
     clampActorToFloor(actorId) {
       return clampActorToFloor(actors.get(actorId));
     },
+    applyFootIK(actorId) {
+      const actor = actors.get(actorId);
+      return applyFootIK(actor, actor?.groundY ?? 0);
+    },
+    spawnNativeProp,
+    snapObjectToGround,
+    ensurePropCollision,
+    get importedProps() {
+      return importedProps;
+    },
+    applyTime,
     moveActorByJoystick(actorId, x, y, dt) {
       return moveActorByJoystick(actors.get(actorId), x, y, dt);
     },
