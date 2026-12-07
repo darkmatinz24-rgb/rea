@@ -3070,9 +3070,10 @@ function persistSelectedTransform() {
   syncTransformInspector();
   selectionHelper?.update();
 }
-transformControls.addEventListener("mouseDown", () => {
+function beginTransformEdit() {
   transformStart = { position: selectedSceneObject?.position.clone() || null };
-});
+}
+transformControls.addEventListener("mouseDown", beginTransformEdit);
 transformControls.addEventListener("objectChange", () => {
   selectionHelper?.update();
   if (selectedSceneObject) {
@@ -3269,6 +3270,8 @@ if (new URLSearchParams(location.search).has("test")) {
     importFloorTexture,
     importBackgroundPlane,
     snapObjectToSurface,
+    beginTransformEdit,
+    persistSelectedTransform,
     refreshActorCollision,
     actorBlockedByEnvironment,
     raycastStage,
