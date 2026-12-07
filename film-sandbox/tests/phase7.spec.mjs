@@ -1,3 +1,4 @@
+import { test, expect } from "@playwright/test";
 
 
 test("Phase 7 director placement, transform modes and universal prop deletion", async ({ page }) => {
