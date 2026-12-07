@@ -1515,6 +1515,7 @@ function buildUI() {
       const axis = input.dataset.axis;
       const value = Number(input.value);
       if (!Number.isFinite(value)) return syncTransformInspector();
+      transformStart = { position: selectedSceneObject.position.clone() };
       if (input.dataset.group === "position") selectedSceneObject.position[axis] = value;
       else if (input.dataset.group === "rotation") selectedSceneObject.rotation[axis] = THREE.MathUtils.degToRad(value);
       else selectedSceneObject.scale[axis] = Math.max(0.001, value);
@@ -1955,16 +1956,31 @@ async function restoreAssets(records) {
   for (const record of records) {
     if (!record.blob) continue;
     try {
-      if (record.type === "character")
-        await loadCharacterAsset(record.blob, record.name, record.id, false);
-      else if (record.type === "prop")
-        await addImportedProp(
+      if (record.type === "character") {
+        const actor = await loadCharacterAsset(record.blob, record.name, record.id, false);
+        if (record.transform) {
+          actor.model.position.fromArray(record.transform.position || actor.model.position.toArray());
+          actor.model.rotation.set(...(record.transform.rotation || [0, actor.model.rotation.y, 0]));
+          actor.model.scale.fromArray(record.transform.scale || actor.model.scale.toArray());
+          if (record.transform.spawn) actor.def.spawn = record.transform.spawn;
+          if (record.transform.animationTransform) actor.def.transform = record.transform.animationTransform;
+          refreshActorCollision(actor);
+        }
+      } else if (record.type === "prop") {
+        const prop = await addImportedProp(
           record.blob,
           record.name,
           record.id,
           false,
           record.attachment || null,
         );
+        if (record.transform) {
+          prop.model.position.fromArray(record.transform.position || prop.model.position.toArray());
+          prop.model.rotation.set(...(record.transform.rotation || [0, 0, 0]));
+          prop.model.scale.fromArray(record.transform.scale || prop.model.scale.toArray());
+          ensurePropCollision(prop, true);
+        }
+      }
     } catch (error) {
       console.warn("Saved asset could not be restored:", record.name, error);
     }
@@ -2984,6 +3000,8 @@ function persistSelectedTransform() {
             position: object.position.toArray(),
             rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
             scale: object.scale.toArray(),
+            spawn: actor.def.spawn,
+            animationTransform: actor.def.transform,
           }, updatedAt: Date.now() });
         }).catch((error) => showToast("Character transform could not be saved: " + error.message));
       }
