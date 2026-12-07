@@ -924,8 +924,8 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     .toBe(2);
 
   const environmentWall = await page.evaluate(async () => {
-    const THREE = await import("three");
     const d = window.__filmSandboxDebug;
+    const THREE = d.THREE;
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 3, 8),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
