@@ -890,5 +890,11 @@ input[type="range"] {
 }
 
 /* Phase 8 staging controls */
-#panel-stage input[type="range"]{width:100%;accent-color:var(--mint)}
-#panel-stage .hint-text,#panel-world .hint-text{line-height:1.55}
+#panel-stage input[type="range"] {
+  width: 100%;
+  accent-color: var(--mint);
+}
+#panel-stage .hint-text,
+#panel-world .hint-text {
+  line-height: 1.55;
+}
