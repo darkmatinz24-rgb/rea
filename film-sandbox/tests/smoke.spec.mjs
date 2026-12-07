@@ -236,7 +236,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("custom-character-1");
     const crate = d.importedProps[0];
-    actor.model.position.x = 100;
+    actor.model.position.x = 1000;
     actor.model.updateWorldMatrix(true, true);
     d.tryMoveActor("custom-character-1", [0, 0, 0]);
     const before = actor.model.position.clone();
@@ -265,6 +265,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
         min: crate.collisionBox.min.toArray(),
         max: crate.collisionBox.max.toArray(),
       },
+      actors: [...d.actors.entries()].map(([id, item]) => ({
+        id,
+        position: item.model.position.toArray(),
+      })),
     };
   });
   expect(wallSlide.moved, JSON.stringify(wallSlide)).toBe(true);
