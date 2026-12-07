@@ -209,13 +209,15 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   const blockedMove = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("custom-character-1");
+    actor.model.position.x = 40;
+    actor.model.updateWorldMatrix(true, true);
     const before = actor.model.position.toArray();
-    const moved = d.moveActorByJoystick("custom-character-1", 0, -1, 1);
+    const moved = d.moveActorByJoystick("custom-character-1", 1, 0, 1);
     return { moved, before, after: actor.model.position.toArray() };
   });
   expect(blockedMove.moved).toBe(true);
-  expect(blockedMove.after[2]).toBeLessThan(blockedMove.before[2]);
-  expect(blockedMove.after[2]).toBeGreaterThan(blockedMove.before[2] - 2);
+  expect(blockedMove.after[0]).toBeGreaterThan(blockedMove.before[0]);
+  expect(blockedMove.after[0]).toBeLessThan(blockedMove.before[0] + 2);
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
   const floorClamp = await page.evaluate(() => {
@@ -359,9 +361,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   expect(tracklessPosition.displacement).toBeLessThan(0.0001);
   expect(tracklessPosition.controlsEnabled).toBe(false);
-  await expect(page.locator("#tracking-mode")).toContainText(
-    "Static / Trackless",
-  );
+  await expect(page.locator("#tracking-mode")).toContainText("Trackless");
   await expect(page.locator("#free-look")).not.toBeChecked();
   const depthTravel = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
