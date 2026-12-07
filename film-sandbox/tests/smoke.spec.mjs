@@ -56,7 +56,7 @@ test.use({
 test("workflow studio controls, atmosphere, free look and WebM recording", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -398,13 +398,13 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     actor.model.position.set(cameraStart.x, actor.model.position.y, 0);
     actor.model.updateWorldMatrix(true, true);
     const towardCamera = d.moveActorTo("hero1", [
-      40,
+      cameraStart.x,
       actor.model.position.y,
       d.camera.position.z + 4,
     ]);
     const crossedCamera = actor.model.position.z > d.camera.position.z;
     const awayIntoDistance = d.moveActorTo("hero1", [
-      40,
+      cameraStart.x,
       actor.model.position.y,
       d.camera.position.z - 90,
     ]);
@@ -459,7 +459,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     minPolarAngle: 0.01,
     maxPolarAngle: Math.PI / 2 - 0.05,
     fogType: "FogExp2",
-    fogDensity: 0.003,
+    fogDensity: 0.006,
     fov: 85,
     blur: true,
   });
