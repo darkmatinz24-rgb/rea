@@ -355,9 +355,49 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     };
   });
   expect(tracklessPosition.displacement).toBeLessThan(0.0001);
-  expect(tracklessPosition.controlsEnabled).toBe(true);
+  expect(tracklessPosition.controlsEnabled).toBe(false);
+  await expect(page.locator("#tracking-mode")).toContainText("Static / Trackless");
+  await expect(page.locator("#free-look")).not.toBeChecked();
+  const depthTravel = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const cameraStart = d.camera.position.clone();
+    actor.model.position.set(40, actor.model.position.y, 0);
+    actor.model.updateWorldMatrix(true, true);
+    const towardCamera = d.moveActorTo("hero1", [
+      40,
+      actor.model.position.y,
+      d.camera.position.z + 4,
+    ]);
+    const crossedCamera = actor.model.position.z > d.camera.position.z;
+    const awayIntoDistance = d.moveActorTo("hero1", [
+      40,
+      actor.model.position.y,
+      d.camera.position.z - 90,
+    ]);
+    d.updateTrackingCamera(0.5);
+    return {
+      towardCamera,
+      crossedCamera,
+      awayIntoDistance,
+      distance: actor.model.position.distanceTo(d.camera.position),
+      cameraDisplacement: d.camera.position.distanceTo(cameraStart),
+      fogDensity: d.scene.fog.density,
+    };
+  });
+  expect(depthTravel.towardCamera).toBe(true);
+  expect(depthTravel.crossedCamera).toBe(true);
+  expect(depthTravel.awayIntoDistance).toBe(true);
+  expect(depthTravel.distance).toBeGreaterThan(80);
+  expect(depthTravel.cameraDisplacement).toBeLessThan(0.0001);
+  expect(depthTravel.fogDensity).toBeGreaterThanOrEqual(0.006);
   await page.locator("#scene-camera-mode").selectOption("freeOrbit");
   await page.locator("#tracking-mode").selectOption("freeOrbit");
+  await page.locator("label.switch-row:has(#free-look)").click();
+  await expect(page.locator("#free-look")).toBeChecked();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.controls.enabled),
+  ).toBe(true);
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
   await expect(page.locator("#lens-fov")).toHaveAttribute("min", "24");
