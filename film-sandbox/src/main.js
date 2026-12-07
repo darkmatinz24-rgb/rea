@@ -674,12 +674,7 @@ function disposeObjectResources(root) {
 
   scene.traverse((object) => {
     if (object !== root && !root.getObjectById(object.id)) {
-      collect(
-        object,
-        retainedGeometry,
-        retainedMaterials,
-        retainedTextures,
-      );
+      collect(object, retainedGeometry, retainedMaterials, retainedTextures);
     }
   });
 
@@ -715,7 +710,9 @@ async function deleteSelectedSceneObject() {
   }
 
   if (kind === "Character") {
-    const entry = [...actors.entries()].find(([, actor]) => actor.model === object);
+    const entry = [...actors.entries()].find(
+      ([, actor]) => actor.model === object,
+    );
     if (entry) {
       await removeCharacter(entry[0]);
       return;
@@ -783,7 +780,8 @@ function setDirectorMode(enabled) {
   }
 }
 function raycastStage(event) {
-  if (event.target !== canvas || event.button !== 0 || transformDragging) return;
+  if (event.target !== canvas || event.button !== 0 || transformDragging)
+    return;
 
   const rect = canvas.getBoundingClientRect();
   scenePointer.set(
@@ -2792,10 +2790,18 @@ if (new URLSearchParams(location.search).has("test")) {
     setSelectedSceneObject,
     deleteSelectedSceneObject,
     setDirectorMode,
-    get placementPending() { return placementPending; },
-    get directorMode() { return directorMode; },
-    get selectedSceneObject() { return selectedSceneObject; },
-    get transformControls() { return transformControls; },
+    get placementPending() {
+      return placementPending;
+    },
+    get directorMode() {
+      return directorMode;
+    },
+    get selectedSceneObject() {
+      return selectedSceneObject;
+    },
+    get transformControls() {
+      return transformControls;
+    },
     ensurePropCollision,
     get importedProps() {
       return importedProps;
