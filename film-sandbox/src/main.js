@@ -2724,7 +2724,7 @@ function actorCollidesAt(actor, position) {
     if (nextBox.intersectsBox(ensurePropCollision(prop))) return true;
   }
   for (const other of actors.values()) {
-    if (other === actor) continue;
+    if (other === actor || !other.model.visible) continue;
     ensureActorCollision(other);
     const otherBox = other.collisionWorldBox
       .copy(other.collisionLocalBox)
