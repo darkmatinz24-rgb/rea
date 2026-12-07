@@ -278,6 +278,26 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#spawn-wall")).toBeVisible();
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
+  // Commit the spawned crate before using it as a collision obstacle. A
+  // pending placement preview is intentionally excluded from actor collision.
+  await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.camera.position.set(0, 12, 10);
+    d.camera.lookAt(0, 0, 0);
+    d.camera.updateMatrixWorld(true);
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    });
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => !window.__filmSandboxDebug.placementPending),
+    )
+    .toBe(true);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
@@ -382,7 +402,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
     timeout: 15000,
   });
-  await expect(page.locator("#world-props .asset-item")).toHaveCount(1, {
+  // Both the committed native crate and imported GLB prop survive reload.
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(2, {
     timeout: 15000,
   });
   await page.locator('[data-tab="actors"]').click();
@@ -923,6 +944,57 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     )
     .toBe(2);
 
+  const environmentWall = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const THREE = d.THREE;
+    const actor = d.actors.get("hero1");
+    for (const [id, other] of d.actors) {
+      if (id === "hero1") continue;
+      other.model.position.x = 1000;
+      other.model.updateWorldMatrix(true, true);
+    }
+    actor.model.position.set(0, actor.model.position.y, 0);
+    d.refreshActorCollision(actor);
+    const startBox = d.refreshActorCollision(actor).clone();
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 3, 8),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+    );
+    d.environmentRoot.add(wall);
+    d.environmentRoot.updateWorldMatrix(true, true);
+    const wallMinX = startBox.max.x + 0.35;
+    const wallWorldCenter = new THREE.Vector3(
+      wallMinX + 0.2,
+      (startBox.min.y + startBox.max.y) * 0.5,
+      actor.model.position.z,
+    );
+    wall.position.copy(d.environmentRoot.worldToLocal(wallWorldCenter));
+    d.environmentRoot.updateWorldMatrix(true, true);
+    d.environmentMeshes.push(wall);
+    const delta = new THREE.Vector3(
+      wallMinX + 2 - actor.model.position.x,
+      0,
+      0,
+    );
+    const blocked = d.actorBlockedByEnvironment(
+      actor,
+      actor.model.position.clone().add(delta),
+      delta,
+    );
+    d.tryMoveActor("hero1", delta.toArray());
+    return {
+      blocked,
+      stoppedAt: actor.model.position.x,
+      wallMinX,
+      actorStartMaxX: startBox.max.x,
+    };
+  });
+  expect(environmentWall.blocked, JSON.stringify(environmentWall)).toBe(true);
+  expect(
+    environmentWall.stoppedAt,
+    JSON.stringify(environmentWall),
+  ).toBeLessThan(environmentWall.wallMinX);
+
   const placement = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     d.camera.position.set(0, 12, 10);
@@ -989,4 +1061,141 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     )
     .toBe(false);
   expect(pageErrors).toEqual([]);
+});
+
+test("Phase 9 precise placement, transform persistence and actor timeline integrity", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+  await page.locator('[data-tab="world"]').click();
+  await expect(page.locator("#transform-inspector")).toBeVisible();
+  await expect(page.locator("#transform-x")).toBeDisabled();
+  await page.locator("#spawn-crate").click();
+  await page.locator("#stage").click({ position: { x: 400, y: 280 } });
+  await expect
+    .poll(() =>
+      page.evaluate(() => !window.__filmSandboxDebug.placementPending),
+    )
+    .toBe(true);
+
+  const placed = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const prop = d.importedProps.at(-1);
+    const center = prop.collisionBox.getCenter(
+      new (d.scene.constructor === Object
+        ? Object
+        : d.camera.position.constructor)(),
+    );
+    return {
+      visible: prop.model.visible,
+      boundsCenterX: center.x,
+      objectX: prop.model.position.x,
+      primitive: prop.primitive,
+    };
+  });
+  expect(placed.visible).toBe(true);
+  expect(placed.primitive).toBe("crate");
+  expect(placed.boundsCenterX).toBeCloseTo(placed.objectX, 3);
+
+  const transformSave = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const prop = d.importedProps.at(-1);
+    d.setSelectedSceneObject(prop.model, "Prop");
+    d.beginTransformEdit();
+    prop.model.position.x += 3;
+    d.persistSelectedTransform();
+    return {
+      x: prop.model.position.x,
+      boundsX: prop.collisionBox.getCenter(prop.model.position.clone()).x,
+    };
+  });
+  expect(transformSave.x).toBeCloseTo(transformSave.boundsX, 3);
+  await expect
+    .poll(async () =>
+      page.evaluate(async () => {
+        const db = await new Promise((resolve, reject) => {
+          const request = indexedDB.open("film-sandbox-assets", 1);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return new Promise((resolve, reject) => {
+          const request = db
+            .transaction("assets")
+            .objectStore("assets")
+            .getAll();
+          request.onsuccess = () => {
+            const item = request.result.find(
+              (record) => record.type === "native-prop",
+            );
+            db.close();
+            resolve(item?.transform?.position?.[0]);
+          };
+          request.onerror = () => reject(request.error);
+        });
+      }),
+    )
+    .toBeCloseTo(transformSave.x, 3);
+
+  const actorDelta = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const beforeSpawn = actor.def.spawn.pos[0];
+    const beforeKeys = actor.def.transform.map(
+      (key) => key.pos?.[0] ?? beforeSpawn,
+    );
+    d.setSelectedSceneObject(actor.model, "Character");
+    d.beginTransformEdit();
+    actor.model.position.x += 2;
+    d.persistSelectedTransform();
+    const expectedSpawn = beforeSpawn + 2;
+    const keysMatch = actor.def.transform.every(
+      (key, index) =>
+        Math.abs(
+          (key.pos?.[0] ?? actor.def.spawn.pos[0]) - (beforeKeys[index] + 2),
+        ) < 1e-5,
+    );
+    const expectedAtZero =
+      actor.def.transform.find((key) => key.time === 0)?.pos?.[0] ??
+      actor.def.spawn.pos[0];
+    d.applyTime(0, true);
+    return {
+      beforeSpawn,
+      expectedSpawn,
+      spawn: actor.def.spawn.pos[0],
+      keysMatch,
+      expectedAtZero,
+      applied: actor.model.position.x,
+    };
+  });
+  expect(actorDelta.spawn).toBeCloseTo(actorDelta.expectedSpawn, 4);
+  expect(actorDelta.keysMatch).toBe(true);
+  expect(actorDelta.applied).toBeCloseTo(actorDelta.expectedAtZero, 3);
+  expect(pageErrors).toEqual([]);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.importedProps.length),
+    )
+    .toBe(1);
+  const restored = await page.evaluate(() => {
+    const prop = window.__filmSandboxDebug.importedProps[0];
+    return {
+      x: prop.model.position.x,
+      visible: prop.model.visible,
+      primitive: prop.primitive,
+    };
+  });
+  expect(restored.x).toBeCloseTo(transformSave.x, 3);
+  expect(restored.visible).toBe(true);
+  expect(restored.primitive).toBe("crate");
 });
