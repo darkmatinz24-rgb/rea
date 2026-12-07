@@ -573,7 +573,16 @@ function snapObjectToSurface(model, point, normal = null, alignToSurface = false
   model.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(model);
   if (bounds.isEmpty()) return false;
-  model.position.add(new THREE.Vector3(0, point.y - bounds.min.y, 0));
+  const surfaceNormal = alignToSurface && normal?.isVector3
+    ? normal.clone().normalize()
+    : new THREE.Vector3(0, 1, 0);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const support = half.x * Math.abs(surfaceNormal.x) +
+    half.y * Math.abs(surfaceNormal.y) +
+    half.z * Math.abs(surfaceNormal.z);
+  const lowestProjection = center.dot(surfaceNormal) - support;
+  model.position.addScaledVector(surfaceNormal, point.dot(surfaceNormal) - lowestProjection);
   model.updateWorldMatrix(true, true);
   return true;
 }
@@ -932,7 +941,7 @@ async function deleteSelectedSceneObject() {
       const [prop] = importedProps.splice(index, 1);
       prop.model.parent?.remove(prop.model);
       disposeObjectResources(prop.model);
-      if (prop.kind === "imported") {
+      if (prop.kind === "imported" || prop.primitive) {
         await deleteAssetRecord(prop.id).catch((error) =>
           showToast(error.message),
         );
@@ -1027,6 +1036,20 @@ function raycastStage(event) {
         drawAnimations();
       } else if (pending.prop) {
         ensurePropCollision(pending.prop, true);
+        if (pending.prop.primitive) {
+          void putAssetRecord({
+            id: pending.prop.id,
+            type: "native-prop",
+            name: pending.prop.name,
+            primitive: pending.prop.primitive,
+            transform: {
+              position: pending.object.position.toArray(),
+              rotation: [pending.object.rotation.x, pending.object.rotation.y, pending.object.rotation.z],
+              scale: pending.object.scale.toArray(),
+            },
+            updatedAt: Date.now(),
+          }).catch((error) => showToast("Placed prop could not be saved: " + error.message));
+        }
       }
 
       setSelectedSceneObject(pending.object, pending.kind);
@@ -1954,8 +1977,12 @@ function importProp(file) {
 }
 async function restoreAssets(records) {
   for (const record of records) {
-    if (!record.blob) continue;
     try {
+      if (record.type === "native-prop") {
+        spawnNativeProp(record.primitive, record);
+        continue;
+      }
+      if (!record.blob) continue;
       if (record.type === "character") {
         const actor = await loadCharacterAsset(record.blob, record.name, record.id, false);
         if (record.transform) {
@@ -2167,8 +2194,8 @@ function applyBackgroundImage(file) {
     },
   );
 }
-function spawnNativeProp(type) {
-  if (!directorMode) setDirectorMode(true);
+function spawnNativeProp(type, restoreRecord = null) {
+  if (!directorMode && !restoreRecord) setDirectorMode(true);
   const material = new THREE.MeshStandardMaterial({
     color: type === "barrel" ? 0x9a633e : type === "wall" ? 0x8a929c : 0x8d6a43,
     roughness: 0.82,
@@ -2188,23 +2215,30 @@ function spawnNativeProp(type) {
   model.castShadow = true;
   model.receiveShadow = true;
   model.position.set(0, 0, 0);
-  model.visible = false;
+  model.visible = !!restoreRecord;
   scene.add(model);
   const prop = {
-    id: "native-" + Date.now() + "-" + importedProps.length,
+    id: restoreRecord?.id || "native-" + Date.now() + "-" + importedProps.length,
     name,
     model,
     kind: "native",
+    primitive: type,
     attachment: null,
     collisionBox: new THREE.Box3(),
   };
-  snapObjectToGround(model);
-  ensurePropCollision(prop);
+  if (restoreRecord?.transform) {
+    model.position.fromArray(restoreRecord.transform.position || [0, 0, 0]);
+    model.rotation.set(...(restoreRecord.transform.rotation || [0, 0, 0]));
+    model.scale.fromArray(restoreRecord.transform.scale || [1, 1, 1]);
+  } else {
+    snapObjectToGround(model);
+  }
+  ensurePropCollision(prop, true);
   importedProps.push(prop);
-  placementPending = { object: model, kind: "Prop", prop };
+  if (!restoreRecord) placementPending = { object: model, kind: "Prop", prop };
   renderWorldProps();
   renderAttachmentControls();
-  status.textContent = "Tap the ground to place " + name;
+  status.textContent = restoreRecord ? "Restored " + name : "Tap the ground to place " + name;
 }
 function pingActor(actor) {
   if (locatorPing) {
@@ -2719,13 +2753,17 @@ function tryMoveActor(actor, delta) {
       const xOnly = actor.collisionAxisX.copy(actor.model.position);
       xOnly.x += step.x;
       xOnly.y = target.y;
-      if (!actorCollidesAt(actor, xOnly)) actor.model.position.copy(xOnly);
+      if (!actorCollidesAt(actor, xOnly) &&
+        !actorBlockedByEnvironment(actor, xOnly, new THREE.Vector3(step.x, 0, 0)))
+        actor.model.position.copy(xOnly);
     }
     if (Math.abs(step.z) > 1e-7) {
       const zOnly = actor.collisionAxisZ.copy(actor.model.position);
       zOnly.z += step.z;
       zOnly.y = target.y;
-      if (!actorCollidesAt(actor, zOnly)) actor.model.position.copy(zOnly);
+      if (!actorCollidesAt(actor, zOnly) &&
+        !actorBlockedByEnvironment(actor, zOnly, new THREE.Vector3(0, 0, step.z)))
+        actor.model.position.copy(zOnly);
     }
   }
   actor.resolvedMovementDelta.copy(actor.model.position).sub(start);
@@ -3010,14 +3048,20 @@ function persistSelectedTransform() {
     const prop = importedProps.find((item) => item.model === object);
     if (prop) {
       ensurePropCollision(prop, true);
+      const transform = {
+        position: object.position.toArray(),
+        rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+        scale: object.scale.toArray(),
+      };
       if (prop.kind === "imported") {
         void getAssetRecords().then((records) => {
           const record = records.find((item) => item.id === prop.id);
-          if (record) return putAssetRecord({ ...record, transform: {
-            position: object.position.toArray(),
-            rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
-            scale: object.scale.toArray(),
-          }, updatedAt: Date.now() });
+          if (record) return putAssetRecord({ ...record, transform, updatedAt: Date.now() });
+        }).catch((error) => showToast("Prop transform could not be saved: " + error.message));
+      } else if (prop.primitive) {
+        void putAssetRecord({
+          id: prop.id, type: "native-prop", name: prop.name,
+          primitive: prop.primitive, transform, updatedAt: Date.now(),
         }).catch((error) => showToast("Prop transform could not be saved: " + error.message));
       }
     }
