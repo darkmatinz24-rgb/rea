@@ -1,6 +1,14 @@
 name: Phase 7 formatter
 
 on:
+  push:
+    branches:
+      - "feature/film-sandbox-phase-7-director-placement"
+    paths:
+      - "film-sandbox/index.html"
+      - "film-sandbox/src/main.js"
+      - "film-sandbox/tests/smoke.spec.mjs"
+      - ".github/workflows/phase7-format.yml"
   pull_request:
     paths:
       - "film-sandbox/index.html"
@@ -12,19 +20,19 @@ permissions:
   contents: write
 
 concurrency:
-  group: phase7-format-${{ github.event.pull_request.number }}
+  group: phase7-format-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   format:
-    if: github.event.pull_request.head.ref == 'feature/film-sandbox-phase-7-director-placement'
+    if: github.ref_name == 'feature/film-sandbox-phase-7-director-placement'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out Phase 7 branch
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -65,4 +73,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
           git commit -m "style(film-sandbox): apply Phase 7 formatting"
-          git push origin HEAD:${{ github.event.pull_request.head.ref }}
+          git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}
