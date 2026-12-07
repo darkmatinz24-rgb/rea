@@ -1106,16 +1106,23 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
     const beforeSpawn = actor.def.spawn.pos[0];
-    const beforeKeys = actor.def.transform.map((key) => key.pos?.[0] ?? beforeSpawn);
+    const beforeKeys = actor.def.transform.map(
+      (key) => key.pos?.[0] ?? beforeSpawn,
+    );
     d.setSelectedSceneObject(actor.model, "Character");
     d.beginTransformEdit();
     actor.model.position.x += 2;
     d.persistSelectedTransform();
     const expectedSpawn = beforeSpawn + 2;
     const keysMatch = actor.def.transform.every(
-      (key, index) => Math.abs((key.pos?.[0] ?? actor.def.spawn.pos[0]) - (beforeKeys[index] + 2)) < 1e-5,
+      (key, index) =>
+        Math.abs(
+          (key.pos?.[0] ?? actor.def.spawn.pos[0]) - (beforeKeys[index] + 2),
+        ) < 1e-5,
     );
-    const expectedAtZero = (actor.def.transform.find((key) => key.time === 0)?.pos?.[0] ?? actor.def.spawn.pos[0]);
+    const expectedAtZero =
+      actor.def.transform.find((key) => key.time === 0)?.pos?.[0] ??
+      actor.def.spawn.pos[0];
     d.applyTime(0, true);
     return {
       beforeSpawn,
