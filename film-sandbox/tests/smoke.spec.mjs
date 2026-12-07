@@ -381,12 +381,19 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
     const cameraStart = d.camera.position.clone();
-    let safeX = 1000;
+    let safeX = cameraStart.x + 10000;
     for (const [id, other] of d.actors) {
       if (id === "hero1") continue;
       other.model.position.x = safeX;
       other.model.updateWorldMatrix(true, true);
-      safeX += 1000;
+      safeX += 10000;
+    }
+    for (const prop of d.importedProps) {
+      prop.model.position.x = safeX;
+      prop.model.updateWorldMatrix(true, true);
+      prop.collisionBox = null;
+      d.ensurePropCollision(prop);
+      safeX += 10000;
     }
     actor.model.position.set(cameraStart.x, actor.model.position.y, 0);
     actor.model.updateWorldMatrix(true, true);
@@ -407,6 +414,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       crossedCamera,
       awayIntoDistance,
       distance: actor.model.position.distanceTo(d.camera.position),
+      cameraStart: cameraStart.toArray(),
       cameraDisplacement: d.camera.position.distanceTo(cameraStart),
       fogDensity: d.scene.fog.density,
     };
