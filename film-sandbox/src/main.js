@@ -604,8 +604,8 @@ async function deleteSelectedSceneObject() {
   const object=selectedSceneObject,kind=selectedSceneKind;setSelectedSceneObject(null);transformControls.detach();
   if(kind==="Background"){if(backgroundPlate)backgroundPlate.dispose();backgroundPlate=null;scene.background=new THREE.Color(0x111a27);status.textContent="Background removed";return;}
   if(kind==="Character"){const entry=[...actors.entries()].find(([,actor])=>actor.model===object);if(entry){await removeCharacter(entry[0]);return;}}
-  if(kind==="Prop"){const index=importedProps.findIndex(prop=>prop.model===object);if(index>=0){const [prop]=importedProps.splice(index,1);scene.remove(prop.model);disposeObjectResources(prop.model);if(prop.kind==="imported")await deleteAssetRecord(prop.id).catch(error=>showToast(error.message));renderWorldProps();renderAttachmentControls();status.textContent="Prop deleted";return;}}
-  scene.remove(object);disposeObjectResources(object);
+  if(kind==="Prop"){const index=importedProps.findIndex(prop=>prop.model===object);if(index>=0){const [prop]=importedProps.splice(index,1);prop.model.parent?.remove(prop.model);disposeObjectResources(prop.model);if(prop.kind==="imported")await deleteAssetRecord(prop.id).catch(error=>showToast(error.message));renderWorldProps();renderAttachmentControls();status.textContent="Prop deleted";return;}}
+  object.parent?.remove(object);disposeObjectResources(object);
 }
 function setDirectorMode(enabled) {
   directorMode=!!enabled;const toggle=document.querySelector("#director-mode-toggle");
