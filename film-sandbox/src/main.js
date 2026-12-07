@@ -2720,7 +2720,7 @@ function actorCollidesAt(actor, position) {
     .copy(actor.collisionLocalBox)
     .translate(position);
   for (const prop of importedProps) {
-    if (prop.attachment) continue;
+    if (prop.attachment || !prop.model.visible) continue;
     if (nextBox.intersectsBox(ensurePropCollision(prop))) return true;
   }
   for (const other of actors.values()) {
