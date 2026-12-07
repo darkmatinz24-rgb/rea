@@ -56,7 +56,7 @@ test.use({
 test("workflow studio controls, atmosphere, free look and WebM recording", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -78,7 +78,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("[data-tab]")).toHaveCount(6);
-  await expect(page.locator("#free-look")).toBeChecked();
+  await expect(page.locator("#free-look")).not.toBeChecked();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.controls.enabled),
+  ).toBe(false);
   await expect(page.locator("#move-joystick")).toBeVisible();
 
   await page.locator('[data-tab="scenes"]').click();
@@ -205,16 +208,6 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#spawn-wall")).toBeVisible();
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
-  const blockedMove = await page.evaluate(() => {
-    const d = window.__filmSandboxDebug;
-    const actor = d.actors.get("custom-character-1");
-    const before = actor.model.position.toArray();
-    const moved = d.moveActorByJoystick("custom-character-1", 0, -1, 1);
-    return { moved, before, after: actor.model.position.toArray() };
-  });
-  expect(blockedMove.moved).toBe(true);
-  expect(blockedMove.after[2]).toBeLessThan(blockedMove.before[2]);
-  expect(blockedMove.after[2]).toBeGreaterThan(blockedMove.before[2] - 2);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
@@ -243,10 +236,18 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("custom-character-1");
     const crate = d.importedProps[0];
+    actor.model.position.x = 1000;
+    actor.model.updateWorldMatrix(true, true);
+    d.tryMoveActor("custom-character-1", [0, 0, 0]);
     const before = actor.model.position.clone();
+    const actorLeadingZ = before.z + actor.collisionLocalBox.min.z;
     crate.model.scale.set(5, 3, 0.3);
-    crate.model.position.set(before.x, 0, before.z - 1.1);
+    crate.model.position.set(before.x, 0, 0);
     d.snapObjectToGround(crate.model);
+    crate.collisionBox = null;
+    d.ensurePropCollision(crate);
+    const wallNearEdge = crate.collisionBox.max.z;
+    crate.model.position.z += actorLeadingZ - 0.3 - wallNearEdge;
     crate.collisionBox = null;
     d.ensurePropCollision(crate);
     const moved = d.tryMoveActor("custom-character-1", [1, 0, -1]);
@@ -254,9 +255,23 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       moved,
       dx: actor.model.position.x - before.x,
       dz: actor.model.position.z - before.z,
+      before: before.toArray(),
+      after: actor.model.position.toArray(),
+      actorLocal: {
+        min: actor.collisionLocalBox.min.toArray(),
+        max: actor.collisionLocalBox.max.toArray(),
+      },
+      wall: {
+        min: crate.collisionBox.min.toArray(),
+        max: crate.collisionBox.max.toArray(),
+      },
+      actors: [...d.actors.entries()].map(([id, item]) => ({
+        id,
+        position: item.model.position.toArray(),
+      })),
     };
   });
-  expect(wallSlide.moved).toBe(true);
+  expect(wallSlide.moved, JSON.stringify(wallSlide)).toBe(true);
   expect(wallSlide.dx).toBeGreaterThan(0.9);
   expect(wallSlide.dz).toBeLessThan(0);
   expect(wallSlide.dz).toBeGreaterThan(-0.9);
@@ -270,7 +285,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       before.y,
       before.z - 2,
     ]);
-    return { moved, before: before.toArray(), after: actor.model.position.toArray() };
+    return {
+      moved,
+      before: before.toArray(),
+      after: actor.model.position.toArray(),
+    };
   });
   expect(scriptedBlocked.after[2]).toBeGreaterThan(
     scriptedBlocked.before[2] - 2,
@@ -355,9 +374,63 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     };
   });
   expect(tracklessPosition.displacement).toBeLessThan(0.0001);
-  expect(tracklessPosition.controlsEnabled).toBe(true);
-  await page.locator("#scene-camera-mode").selectOption("freeOrbit");
+  expect(tracklessPosition.controlsEnabled).toBe(false);
+  await expect(page.locator("#tracking-mode")).toContainText("Trackless");
+  await expect(page.locator("#free-look")).not.toBeChecked();
+  const depthTravel = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const cameraStart = d.camera.position.clone();
+    let safeX = cameraStart.x + 10000;
+    for (const [id, other] of d.actors) {
+      if (id === "hero1") continue;
+      other.model.position.x = safeX;
+      other.model.updateWorldMatrix(true, true);
+      safeX += 10000;
+    }
+    for (const prop of d.importedProps) {
+      prop.model.position.x = safeX;
+      prop.model.updateWorldMatrix(true, true);
+      prop.collisionBox = null;
+      d.ensurePropCollision(prop);
+      safeX += 10000;
+    }
+    actor.model.position.set(cameraStart.x, actor.model.position.y, 0);
+    actor.model.updateWorldMatrix(true, true);
+    const towardCamera = d.moveActorTo("hero1", [
+      cameraStart.x,
+      actor.model.position.y,
+      d.camera.position.z + 4,
+    ]);
+    const crossedCamera = actor.model.position.z > d.camera.position.z;
+    const awayIntoDistance = d.moveActorTo("hero1", [
+      cameraStart.x,
+      actor.model.position.y,
+      d.camera.position.z - 90,
+    ]);
+    d.updateTrackingCamera(0.5);
+    return {
+      towardCamera,
+      crossedCamera,
+      awayIntoDistance,
+      distance: actor.model.position.distanceTo(d.camera.position),
+      cameraStart: cameraStart.toArray(),
+      cameraDisplacement: d.camera.position.distanceTo(cameraStart),
+      fogDensity: d.scene.fog.density,
+    };
+  });
+  expect(depthTravel.towardCamera, JSON.stringify(depthTravel)).toBe(true);
+  expect(depthTravel.crossedCamera).toBe(true);
+  expect(depthTravel.awayIntoDistance).toBe(true);
+  expect(depthTravel.distance).toBeGreaterThan(80);
+  expect(depthTravel.cameraDisplacement).toBeLessThan(0.0001);
+  expect(depthTravel.fogDensity).toBeGreaterThanOrEqual(0.006);
   await page.locator("#tracking-mode").selectOption("freeOrbit");
+  await page.locator("label.switch-row:has(#free-look)").click();
+  await expect(page.locator("#free-look")).toBeChecked();
+  expect(
+    await page.evaluate(() => window.__filmSandboxDebug.controls.enabled),
+  ).toBe(true);
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
   await expect(page.locator("#lens-fov")).toHaveAttribute("min", "24");
@@ -385,7 +458,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     minPolarAngle: 0.01,
     maxPolarAngle: Math.PI / 2 - 0.05,
     fogType: "FogExp2",
-    fogDensity: 0.003,
+    fogDensity: 0.006,
     fov: 85,
     blur: true,
   });

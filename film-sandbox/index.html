@@ -330,11 +330,14 @@
             </div>
             <label class="field-label" for="tracking-mode">TRACKING MODE</label>
             <select id="tracking-mode" class="studio-select">
-              <option value="freeOrbit" selected>Free Orbit</option>
+              <option value="freeOrbit" selected>Static / Trackless</option>
               <option value="chase">Chase Cam</option>
               <option value="side">Side Tracking</option>
               <option value="lookAt">Look-At (Lock-On)</option>
             </select>
+            <small class="hint-text">
+              Fixed camera; distance fog fades receding actors.
+            </small>
             <div class="camera-grid">
               <button data-camera="wide" class="active">WIDE</button
               ><button data-camera="medium">MEDIUM</button
@@ -345,8 +348,8 @@
           </div>
           <label class="switch-row"
             ><span
-              ><strong>Orbit Controls</strong
-              ><small>Enable manual orbit input in Free Orbit mode</small></span
+              ><strong>Manual Orbit Controls</strong
+              ><small> Optional: reposition the fixed camera </small></span
             ><input id="free-look" type="checkbox" /><i></i
           ></label>
           <div class="control-section">

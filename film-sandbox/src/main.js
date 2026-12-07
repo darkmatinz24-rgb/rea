@@ -20,7 +20,7 @@ const canvas = document.querySelector("#stage"),
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111a27);
 const fogColor = new THREE.Color(0x111a27);
-scene.fog = new THREE.FogExp2(fogColor, 0.003);
+scene.fog = new THREE.FogExp2(fogColor, 0.006);
 const camera = new THREE.PerspectiveCamera(
   42,
   innerWidth / innerHeight,
@@ -129,7 +129,7 @@ function applyLighting(name) {
 function updateFog() {
   scene.fog = new THREE.FogExp2(
     fogColor,
-    0.003 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.012,
+    0.006 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.014,
   );
 }
 function sampleBackgroundFogColor(texture) {
@@ -1046,13 +1046,13 @@ function closePanel() {
 function setFreeLook(enabled) {
   // This legacy toggle only enables/disables manual OrbitControls input.
   // Free Orbit itself remains trackless and never repositions the camera.
-  freeLook = !!enabled;
-  controls.enabled = trackingMode === "freeOrbit" && freeLook;
+  freeLook = trackingMode === "freeOrbit" && !!enabled;
+  controls.enabled = freeLook;
   const toggle = document.querySelector("#free-look");
   if (toggle) toggle.checked = freeLook;
   status.textContent = freeLook
-    ? "Free Orbit · drag to orbit"
-    : "Free Orbit · controls paused";
+    ? "Static camera · manual orbit enabled"
+    : "Static camera · locked";
 }
 function setupMovementJoystick() {
   const base = document.querySelector(".joystick-base");
@@ -1795,24 +1795,31 @@ function setCameraMode(value) {
   if (select) select.value = mode;
   const toggle = document.querySelector("#free-look");
   if (mode === "freeOrbit") {
-    // Unlock the camera without moving it or retargeting its OrbitControls pivot.
-    freeLook = true;
-    controls.enabled = true;
-    if (toggle) toggle.checked = true;
+    // Trackless keeps the camera fixed while actors remain free to cross its plane.
+    // Manual orbit is opt-in and does not affect actor movement.
+    freeLook = false;
+    controls.enabled = false;
+    if (toggle) {
+      toggle.checked = false;
+      toggle.disabled = false;
+    }
     cameraBaseQuaternion.copy(camera.quaternion);
   } else {
     freeLook = false;
     controls.enabled = false;
-    if (toggle) toggle.checked = false;
+    if (toggle) {
+      toggle.checked = false;
+      toggle.disabled = true;
+    }
     cameraBaseQuaternion.copy(camera.quaternion);
   }
   const labels = {
-    freeOrbit: "Static / Trackless",
+    freeOrbit: "Static / Trackless · camera locked",
     chase: "Chase Cam",
     side: "Side Tracking",
     lookAt: "Look-At",
   };
-  status.textContent = "Camera tracking · " + labels[mode];
+  status.textContent = "Camera · " + labels[mode];
   return true;
 }
 function updateTrackingCamera(dt = 1 / 60) {
@@ -1899,14 +1906,24 @@ function setupActorRig(actor) {
     const lowerLength = knee.distanceTo(ankle);
     if (upperLength < 0.01 || lowerLength < 0.01) continue;
     actor.legIK.push({
-      upper, lower, foot, upperLength, lowerLength,
-      hip: new THREE.Vector3(), knee: new THREE.Vector3(),
-      ankle: new THREE.Vector3(), targetAnkle: new THREE.Vector3(),
-      targetKnee: new THREE.Vector3(), direction: new THREE.Vector3(),
-      bend: new THREE.Vector3(), current: new THREE.Vector3(),
-      start: new THREE.Vector3(), end: new THREE.Vector3(),
+      upper,
+      lower,
+      foot,
+      upperLength,
+      lowerLength,
+      hip: new THREE.Vector3(),
+      knee: new THREE.Vector3(),
+      ankle: new THREE.Vector3(),
+      targetAnkle: new THREE.Vector3(),
+      targetKnee: new THREE.Vector3(),
+      direction: new THREE.Vector3(),
+      bend: new THREE.Vector3(),
+      current: new THREE.Vector3(),
+      start: new THREE.Vector3(),
+      end: new THREE.Vector3(),
       targetDirection: new THREE.Vector3(),
-      worldDelta: new THREE.Quaternion(), parentWorld: new THREE.Quaternion(),
+      worldDelta: new THREE.Quaternion(),
+      parentWorld: new THREE.Quaternion(),
       localDelta: new THREE.Quaternion(),
     });
   }
@@ -1923,8 +1940,11 @@ function rotateBoneToward(bone, child, targetDirection, leg) {
     leg.targetDirection.copy(targetDirection).normalize(),
   );
   bone.parent.getWorldQuaternion(leg.parentWorld);
-  leg.localDelta.copy(leg.parentWorld).invert()
-    .multiply(leg.worldDelta).multiply(leg.parentWorld);
+  leg.localDelta
+    .copy(leg.parentWorld)
+    .invert()
+    .multiply(leg.worldDelta)
+    .multiply(leg.parentWorld);
   bone.quaternion.premultiply(leg.localDelta).normalize();
   bone.updateWorldMatrix(true, true);
 }
@@ -1948,16 +1968,18 @@ function applyFootIK(actor, groundY = 0) {
     leg.direction.normalize();
     leg.bend.copy(leg.knee).sub(leg.hip);
     leg.bend.addScaledVector(leg.direction, -leg.bend.dot(leg.direction));
-    if (leg.bend.lengthSq() < 1e-6)
-      leg.bend.set(0, 0, 1).cross(leg.direction);
+    if (leg.bend.lengthSq() < 1e-6) leg.bend.set(0, 0, 1).cross(leg.direction);
     leg.bend.normalize();
     const along =
-        (leg.upperLength * leg.upperLength - leg.lowerLength * leg.lowerLength +
-          distance * distance) / (2 * distance),
+        (leg.upperLength * leg.upperLength -
+          leg.lowerLength * leg.lowerLength +
+          distance * distance) /
+        (2 * distance),
       height = Math.sqrt(
         Math.max(0, leg.upperLength * leg.upperLength - along * along),
       );
-    leg.targetKnee.copy(leg.hip)
+    leg.targetKnee
+      .copy(leg.hip)
       .addScaledVector(leg.direction, along)
       .addScaledVector(leg.bend, height);
     leg.targetDirection.copy(leg.targetKnee).sub(leg.hip);
@@ -1971,7 +1993,8 @@ function applyFootIK(actor, groundY = 0) {
 function clampActorToFloor(actor) {
   if (!actor) return false;
   actor.model.updateWorldMatrix(true, true);
-  const bounds = actor.groundWorldBox || (actor.groundWorldBox = new THREE.Box3());
+  const bounds =
+    actor.groundWorldBox || (actor.groundWorldBox = new THREE.Box3());
   bounds.setFromObject(actor.model);
   if (bounds.isEmpty()) return false;
   const height = Math.max(0.1, bounds.max.y - bounds.min.y);
@@ -2004,7 +2027,8 @@ function ensureActorCollision(actor) {
     actor.model.updateWorldMatrix(true, true);
     actor.collisionLocalBox = new THREE.Box3().setFromObject(actor.model);
     actor.collisionLocalBox.translate(actor.model.position.clone().negate());
-    actor.collisionWorldBox = actor.collisionLocalBox.clone()
+    actor.collisionWorldBox = actor.collisionLocalBox
+      .clone()
       .translate(actor.model.position);
     actor.resolvedMovementDelta = new THREE.Vector3();
     actor.collisionCandidate = new THREE.Vector3();
@@ -2021,7 +2045,8 @@ function ensurePropCollision(prop) {
   return prop.collisionBox;
 }
 function actorCollidesAt(actor, position) {
-  const nextBox = actor.collisionWorldBox.copy(actor.collisionLocalBox)
+  const nextBox = actor.collisionWorldBox
+    .copy(actor.collisionLocalBox)
     .translate(position);
   for (const prop of importedProps) {
     if (prop.attachment) continue;
@@ -2030,7 +2055,8 @@ function actorCollidesAt(actor, position) {
   for (const other of actors.values()) {
     if (other === actor) continue;
     ensureActorCollision(other);
-    const otherBox = other.collisionWorldBox.copy(other.collisionLocalBox)
+    const otherBox = other.collisionWorldBox
+      .copy(other.collisionLocalBox)
       .translate(other.model.position);
     if (nextBox.intersectsBox(otherBox)) return true;
   }
@@ -2043,7 +2069,9 @@ function tryMoveActor(actor, delta) {
   const steps = Math.max(1, Math.ceil(delta.length() / 0.25));
   const step = delta.clone().multiplyScalar(1 / steps);
   for (let i = 0; i < steps; i++) {
-    const target = actor.collisionCandidate.copy(actor.model.position).add(step);
+    const target = actor.collisionCandidate
+      .copy(actor.model.position)
+      .add(step);
     target.y = Math.max(-actor.collisionLocalBox.min.y, target.y);
     if (!actorCollidesAt(actor, target)) {
       actor.model.position.copy(target);
@@ -2323,8 +2351,7 @@ function loop(now) {
         .applyQuaternion(a.model.quaternion)
         .normalize();
       const delta = forward.multiplyScalar(movementSpeed * animationDelta);
-      if (tryMoveActor(a, delta))
-        a.movementOffset.add(a.resolvedMovementDelta);
+      if (tryMoveActor(a, delta)) a.movementOffset.add(a.resolvedMovementDelta);
     }
     clampActorToFloor(a);
   }
