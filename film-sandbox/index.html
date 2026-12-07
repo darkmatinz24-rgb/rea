@@ -222,6 +222,11 @@
         </section>
         <section id="panel-world" class="workflow-panel" hidden>
           <div class="control-section">
+            <div class="section-title"><strong>SELECTION</strong><span id="selected-object-label">Nothing selected</span></div>
+            <button id="delete-selected" class="delete-selected" type="button" disabled>🗑 Delete Selected</button>
+            <small class="hint-text">Tap a character, prop or background to select it. After spawning or importing, tap the ground to place it.</small>
+          </div>
+          <div class="control-section">
             <div class="section-title">
               <strong>PROP SPAWNER</strong><span>THREE.JS PRIMITIVES</span>
             </div>
@@ -379,6 +384,15 @@
           ></label>
         </section>
         <section id="panel-director" class="workflow-panel" hidden>
+          <div class="control-section">
+            <div class="section-title"><strong>SCENE MODE</strong><span>SETUP / PLAYBACK</span></div>
+            <button id="director-mode-toggle" class="action-button active" type="button">DIRECTOR MODE · ON</button>
+            <small class="hint-text">Director: orbit and transform assets. Simulation: playback, tracking and recording.</small>
+          </div>
+          <div class="control-section">
+            <div class="section-title"><strong>TRANSFORM</strong><span>SELECTED OBJECT</span></div>
+            <div class="segmented transform-mode"><button type="button" data-transform-mode="translate" class="active">MOVE</button><button type="button" data-transform-mode="rotate">ROTATE</button><button type="button" data-transform-mode="scale">SCALE</button></div>
+          </div>
           <div class="control-section">
             <div class="section-title">
               <strong>TRANSPORT</strong><span>SHOT PLAYBACK</span>
