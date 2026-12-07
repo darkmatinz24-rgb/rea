@@ -2769,8 +2769,11 @@ function actorBlockedByEnvironment(actor, position, delta) {
         .clone()
         .applyMatrix3(environmentMoveNormal)
         .normalize();
+      // Only block movement into a wall face. A ray grazing along a
+      // wall must remain free so the axis-slide resolver can preserve motion.
       if (
         Math.abs(worldNormal.y) < 0.55 &&
+        worldNormal.dot(environmentMoveDirection) < -0.2 &&
         hit.distance < distance + halfWidth * 0.5
       )
         return true;
