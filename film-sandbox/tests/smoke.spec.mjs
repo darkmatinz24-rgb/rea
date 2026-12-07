@@ -233,7 +233,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const crate = d.importedProps[0];
     crate.model.position.y += 4;
     d.snapObjectToGround(crate.model);
-    crate.collisionBox = new THREE.Box3();
+    crate.collisionBox = null;
     return d.ensurePropCollision(crate).min.y;
   });
   expect(groundedProp).toBeCloseTo(0, 3);
@@ -246,7 +246,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     crate.model.scale.set(5, 3, 0.3);
     crate.model.position.set(before.x, 0, before.z - 1.1);
     d.snapObjectToGround(crate.model);
-    crate.collisionBox = new THREE.Box3();
+    crate.collisionBox = null;
     d.ensurePropCollision(crate);
     const moved = d.tryMoveActor("custom-character-1", [1, 0, -1]);
     return {
@@ -258,6 +258,20 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(wallSlide.moved).toBe(true);
   expect(wallSlide.dx).toBeGreaterThan(0.9);
   expect(Math.abs(wallSlide.dz)).toBeLessThan(0.001);
+
+  const scriptedBlocked = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("custom-character-1");
+    const before = actor.model.position.clone();
+    const moved = d.moveActorTo("custom-character-1", [
+      before.x,
+      before.y,
+      before.z - 2,
+    ]);
+    return { moved, before: before.toArray(), after: actor.model.position.toArray() };
+  });
+  expect(scriptedBlocked.moved).toBe(false);
+  expect(scriptedBlocked.after[2]).toBeCloseTo(scriptedBlocked.before[2], 3);
 
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
