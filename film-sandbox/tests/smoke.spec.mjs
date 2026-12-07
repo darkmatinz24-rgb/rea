@@ -73,6 +73,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     });
   });
 
+  console.log("[smoke] opening app");
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
@@ -84,6 +85,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   ).toBe(false);
   await expect(page.locator("#move-joystick")).toBeVisible();
 
+  console.log("[smoke] initial app loaded; testing scenes");
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#panel-scenes")).toBeVisible();
   await expect(page.locator("#move-joystick")).toBeHidden();
@@ -135,6 +137,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#scene-json")).toHaveValue(/"speed": 0\.25/);
   await page.locator("#scene-apply").click();
 
+  console.log("[smoke] scenes complete; testing stage and actors");
   await page.locator("#drawer-close").click();
   await expect(page.locator("#move-joystick")).toBeVisible();
   await page.locator('[data-tab="stage"]').click();
@@ -201,6 +204,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     "image/*",
   );
 
+  console.log("[smoke] actors complete; testing world and collisions");
   await page.locator('[data-tab="world"]').click();
   await expect(page.getByRole("button", { name: /Import Prop/ })).toBeVisible();
   await expect(page.locator("#spawn-crate")).toBeVisible();
@@ -307,6 +311,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     timeout: 15000,
   });
 
+  console.log("[smoke] collision checks complete; testing persistence reload");
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
@@ -328,6 +333,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     timeout: 15000,
   });
 
+  console.log("[smoke] persistence checks complete; testing camera and depth");
   await page.locator('[data-tab="camera"]').click();
   await expect(page.locator("[data-camera]")).toHaveCount(5);
   await expect(page.locator("#tracking-mode")).toHaveValue("freeOrbit");
@@ -482,6 +488,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("label.switch-row:has(#free-look)").click();
   await expect(page.locator("#free-look")).not.toBeChecked();
 
+  console.log("[smoke] camera checks complete; testing director and VFX");
   await page.locator('[data-tab="director"]').click();
   await page.locator("label.switch-row:has(#camera-shake)").click();
   await expect(page.locator("#camera-shake")).toBeChecked();
@@ -579,6 +586,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     24,
   );
 
+  console.log("[smoke] director checks complete; testing playback and recording");
   await page.locator("#timeline").evaluate((el) => {
     el.value = "2.5";
     el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -680,5 +688,6 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     blobType: "model/gltf-binary",
     blobSize: 22,
   });
+  console.log("[smoke] recording and persistence complete");
   expect(pageErrors).toEqual([]);
 });
