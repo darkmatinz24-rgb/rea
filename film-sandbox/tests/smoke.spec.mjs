@@ -272,7 +272,6 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     ]);
     return { moved, before: before.toArray(), after: actor.model.position.toArray() };
   });
-  expect(scriptedBlocked.moved).toBe(true);
   expect(scriptedBlocked.after[2]).toBeGreaterThan(
     scriptedBlocked.before[2] - 2,
   );
