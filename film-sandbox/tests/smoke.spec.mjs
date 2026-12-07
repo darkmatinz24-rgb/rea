@@ -255,9 +255,19 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       moved,
       dx: actor.model.position.x - before.x,
       dz: actor.model.position.z - before.z,
+      before: before.toArray(),
+      after: actor.model.position.toArray(),
+      actorLocal: {
+        min: actor.collisionLocalBox.min.toArray(),
+        max: actor.collisionLocalBox.max.toArray(),
+      },
+      wall: {
+        min: crate.collisionBox.min.toArray(),
+        max: crate.collisionBox.max.toArray(),
+      },
     };
   });
-  expect(wallSlide.moved).toBe(true);
+  expect(wallSlide.moved, JSON.stringify(wallSlide)).toBe(true);
   expect(wallSlide.dx).toBeGreaterThan(0.9);
   expect(wallSlide.dz).toBeLessThan(0);
   expect(wallSlide.dz).toBeGreaterThan(-0.9);
