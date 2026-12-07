@@ -923,6 +923,27 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     )
     .toBe(2);
 
+  const environmentWall = await page.evaluate(async () => {
+    const THREE = await import("three");
+    const d = window.__filmSandboxDebug;
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 3, 8),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+    );
+    wall.position.set(1, 2.5, 0);
+    d.environmentRoot.add(wall);
+    d.environmentRoot.updateWorldMatrix(true, true);
+    d.environmentMeshes.push(wall);
+    const actor = d.actors.get("hero1");
+    actor.model.position.set(0, actor.model.position.y, 0);
+    return d.actorBlockedByEnvironment(
+      actor,
+      actor.model.position.clone().add(new THREE.Vector3(4, 0, 0)),
+      new THREE.Vector3(4, 0, 0),
+    );
+  });
+  expect(environmentWall).toBe(true);
+
   const placement = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     d.camera.position.set(0, 12, 10);
