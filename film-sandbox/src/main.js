@@ -2217,7 +2217,10 @@ function applyTime(t, force = false) {
     const pos = transformAt(def, t);
     if (pos) {
       const target = pos.clone().add(a.movementOffset || new THREE.Vector3());
-      moveActorTo(a, target);
+      // Forced time-zero application is used for load/restart; normal timeline
+      // playback and seeking must pass through the collision resolver.
+      if (force) a.model.position.copy(target);
+      else moveActorTo(a, target);
       clampActorToFloor(a);
     }
     const clip =
