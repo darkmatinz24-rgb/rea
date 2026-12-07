@@ -1795,8 +1795,8 @@ function setCameraMode(value) {
   if (select) select.value = mode;
   const toggle = document.querySelector("#free-look");
   if (mode === "freeOrbit") {
-    // Trackless means the camera remains at its current world-space transform.
-    // Manual orbit is opt-in; the character is free to cross the camera plane.
+    // Trackless keeps the camera fixed while actors remain free to cross its plane.
+    // Manual orbit is opt-in and does not affect actor movement.
     freeLook = false;
     controls.enabled = false;
     if (toggle) {
