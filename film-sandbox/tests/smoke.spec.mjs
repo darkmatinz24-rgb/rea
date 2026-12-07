@@ -221,11 +221,44 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const clamped = d.clampActorToFloor("hero1");
     return {
       clamped,
-      bottomY: actor.model.position.y + actor.collisionLocalBox.min.y,
+      bottomY: actor.groundWorldBox.min.y,
+      legIKSupported: actor.legIK.length > 0,
     };
   });
   expect(floorClamp.clamped).toBe(true);
-  expect(floorClamp.bottomY).toBeGreaterThanOrEqual(-0.001);
+  expect(floorClamp.bottomY).toBeCloseTo(0, 2);
+
+  const groundedProp = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const crate = d.importedProps[0];
+    crate.model.position.y += 4;
+    d.snapObjectToGround(crate.model);
+    crate.collisionBox = new THREE.Box3();
+    return d.ensurePropCollision(crate).min.y;
+  });
+  expect(groundedProp).toBeCloseTo(0, 3);
+
+  const wallSlide = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("custom-character-1");
+    const crate = d.importedProps[0];
+    const before = actor.model.position.clone();
+    crate.model.scale.set(5, 3, 0.3);
+    crate.model.position.set(before.x, 0, before.z - 1.1);
+    d.snapObjectToGround(crate.model);
+    crate.collisionBox = new THREE.Box3();
+    d.ensurePropCollision(crate);
+    const moved = d.tryMoveActor("custom-character-1", [1, 0, -1]);
+    return {
+      moved,
+      dx: actor.model.position.x - before.x,
+      dz: actor.model.position.z - before.z,
+    };
+  });
+  expect(wallSlide.moved).toBe(true);
+  expect(wallSlide.dx).toBeGreaterThan(0.9);
+  expect(Math.abs(wallSlide.dz)).toBeLessThan(0.001);
+
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
   await expect(page.locator("#prop-file")).toHaveAttribute("accept", ".glb");
