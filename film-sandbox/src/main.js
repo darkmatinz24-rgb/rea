@@ -414,6 +414,7 @@ async function importEnvironment(file){
   if(environmentRoot){scene.remove(environmentRoot);disposeObjectResources(environmentRoot);}
   environmentRoot=nextRoot; environmentMeshes=nextMeshes;
   environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3())); environmentBaseMinY=bounds.min.y; scene.add(environmentRoot);
+  if(floorTexture){floor.material.map=null;floorTexture.dispose();floorTexture=null;floor.material.needsUpdate=true;}
   floor.visible=false;grid.visible=false;applyEnvironmentScale(document.querySelector("#environment-scale")?.value||1);
   document.querySelector("#floor-texture-controls").hidden=true;status.textContent="3D environment loaded · "+file.name;
  }catch(error){showToast("Environment import failed: "+error.message);console.error(error);}
