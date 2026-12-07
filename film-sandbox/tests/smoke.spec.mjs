@@ -1020,12 +1020,15 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   expect(pageErrors).toEqual([]);
 });
 
-
-test("Phase 9 precise placement, transform persistence and actor timeline integrity", async ({ page }) => {
+test("Phase 9 precise placement, transform persistence and actor timeline integrity", async ({
+  page,
+}) => {
   test.setTimeout(120000);
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await page.locator('[data-tab="director"]').click();
   await page.locator("#director-mode-toggle").click();
@@ -1034,12 +1037,20 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
   await expect(page.locator("#transform-x")).toBeDisabled();
   await page.locator("#spawn-crate").click();
   await page.locator("#stage").click({ position: { x: 400, y: 280 } });
-  await expect.poll(() => page.evaluate(() => !window.__filmSandboxDebug.placementPending)).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => !window.__filmSandboxDebug.placementPending),
+    )
+    .toBe(true);
 
   const placed = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const prop = d.importedProps.at(-1);
-    const center = prop.collisionBox.getCenter(new (d.scene.constructor === Object ? Object : d.camera.position.constructor)());
+    const center = prop.collisionBox.getCenter(
+      new (d.scene.constructor === Object
+        ? Object
+        : d.camera.position.constructor)(),
+    );
     return {
       visible: prop.model.visible,
       boundsCenterX: center.x,
@@ -1064,22 +1075,31 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
     };
   });
   expect(transformSave.x).toBeCloseTo(transformSave.boundsX, 3);
-  await expect.poll(async () => page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("film-sandbox-assets", 1);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    return new Promise((resolve, reject) => {
-      const request = db.transaction("assets").objectStore("assets").getAll();
-      request.onsuccess = () => {
-        const item = request.result.find((record) => record.type === "native-prop");
-        db.close();
-        resolve(item?.transform?.position?.[0]);
-      };
-      request.onerror = () => reject(request.error);
-    });
-  })).toBeCloseTo(transformSave.x, 3);
+  await expect
+    .poll(async () =>
+      page.evaluate(async () => {
+        const db = await new Promise((resolve, reject) => {
+          const request = indexedDB.open("film-sandbox-assets", 1);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return new Promise((resolve, reject) => {
+          const request = db
+            .transaction("assets")
+            .objectStore("assets")
+            .getAll();
+          request.onsuccess = () => {
+            const item = request.result.find(
+              (record) => record.type === "native-prop",
+            );
+            db.close();
+            resolve(item?.transform?.position?.[0]);
+          };
+          request.onerror = () => reject(request.error);
+        });
+      }),
+    )
+    .toBeCloseTo(transformSave.x, 3);
 
   const actorDelta = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -1090,9 +1110,17 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
     actor.model.position.x += 2;
     d.persistSelectedTransform();
     const expected = before + 2;
-    const keysMatch = actor.def.transform.every((key) => Math.abs(key.pos[0] - expected) < 1e-5);
+    const keysMatch = actor.def.transform.every(
+      (key) => Math.abs(key.pos[0] - expected) < 1e-5,
+    );
     d.applyTime(0, true);
-    return { before, expected, spawn: actor.def.spawn.pos[0], keysMatch, applied: actor.model.position.x };
+    return {
+      before,
+      expected,
+      spawn: actor.def.spawn.pos[0],
+      keysMatch,
+      applied: actor.model.position.x,
+    };
   });
   expect(actorDelta.spawn).toBeCloseTo(actorDelta.expected, 4);
   expect(actorDelta.keysMatch).toBe(true);
@@ -1101,13 +1129,20 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.importedProps.length)).toBe(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.importedProps.length),
+    )
+    .toBe(1);
   const restored = await page.evaluate(() => {
     const prop = window.__filmSandboxDebug.importedProps[0];
-    return { x: prop.model.position.x, visible: prop.model.visible, primitive: prop.primitive };
+    return {
+      x: prop.model.position.x,
+      visible: prop.model.visible,
+      primitive: prop.primitive,
+    };
   });
   expect(restored.x).toBeCloseTo(transformSave.x, 3);
   expect(restored.visible).toBe(true);
   expect(restored.primitive).toBe("crate");
 });
-
