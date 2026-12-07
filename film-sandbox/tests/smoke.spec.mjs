@@ -813,9 +813,9 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     name: "asphalt.png", mimeType: "image/png", buffer: onePixelPng,
   });
   await expect.poll(() => page.evaluate(() => !!window.__filmSandboxDebug.floorTexture)).toBe(true);
-  await page.locator("#floor-tiling").fill("6");
+  await page.locator("#floor-tiling").evaluate(el => { el.value = "6"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.floorTexture.repeat.x)).toBe(6);
-  await page.locator("#floor-surface").fill("80");
+  await page.locator("#floor-surface").evaluate(el => { el.value = "80"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   const surface = await page.evaluate(() => ({
     roughness: window.__filmSandboxDebug.floor.material.roughness,
     metalness: window.__filmSandboxDebug.floor.material.metalness,
@@ -852,7 +852,7 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   expect(grounding.groundY).toBeCloseTo(0, 2);
   expect(grounding.bottomY).toBeCloseTo(0, 2);
 
-  await page.locator("#environment-scale").fill("2");
+  await page.locator("#environment-scale").evaluate(el => { el.value = "2"; el.dispatchEvent(new Event("input", { bubbles: true })); });
   await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.environmentRoot.scale.x)).toBe(2);
 
   const placement = await page.evaluate(() => {
@@ -865,7 +865,7 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     const rect = d.renderer.domElement.getBoundingClientRect();
     d.raycastStage({ target: d.renderer.domElement, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
     const prop = d.importedProps[0];
-    return { pending: d.placementPending, visible: prop.model.visible, bottomY: new (d.floor.constructor === Object ? Object : Object)().constructor === Object ? prop.model.position.y : prop.model.position.y };
+    return { pending: d.placementPending, visible: prop.model.visible, bottomY: prop.collisionBox.min.y };
   });
   expect(placement.pending).toBeNull();
   expect(placement.visible).toBe(true);
