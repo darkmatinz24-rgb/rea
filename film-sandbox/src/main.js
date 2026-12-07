@@ -41,12 +41,18 @@ const controls = new OrbitControls(camera, canvas);
 controls.enabled = false;
 const transformControls = new TransformControls(camera, renderer.domElement);
 transformControls.setSize(0.9);
-scene.add(transformControls.getHelper());
+scene.add(transformControls);
 transformControls.enabled = false;
-transformControls.getHelper().visible = false;
-let selectedSceneObject = null, selectedSceneKind = null, selectionHelper = null;
-let placementPending = null, directorMode = false, simulationTrackingMode = "freeOrbit", transformDragging = false;
-const sceneRaycaster = new THREE.Raycaster(), scenePointer = new THREE.Vector2();
+transformControls.visible = false;
+let selectedSceneObject = null;
+let selectedSceneKind = null;
+let selectionHelper = null;
+let placementPending = null;
+let directorMode = false;
+let simulationTrackingMode = "freeOrbit";
+let transformDragging = false;
+const sceneRaycaster = new THREE.Raycaster();
+const scenePointer = new THREE.Vector2();
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
 controls.minDistance = 1.8;
@@ -569,58 +575,273 @@ async function load() {
   );
   setCameraMode("freeOrbit");
   const modeButton = document.querySelector("#director-mode-toggle");
-  if (modeButton) { modeButton.textContent = "SIMULATION MODE · ON"; modeButton.classList.remove("active"); }
+  if (modeButton) {
+    modeButton.textContent = "SIMULATION MODE · ON";
+    modeButton.classList.remove("active");
+  }
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
 function setSelectedSceneObject(object, kind = null) {
-  selectedSceneObject = object || null; selectedSceneKind = kind;
-  if (selectionHelper) { scene.remove(selectionHelper); selectionHelper.geometry.dispose(); selectionHelper.material.dispose(); selectionHelper = null; }
-  if (selectedSceneObject) { selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd); selectionHelper.material.depthTest = false; selectionHelper.material.transparent = true; selectionHelper.material.opacity = 0.95; selectionHelper.renderOrder = 999; scene.add(selectionHelper); }
-  if (directorMode && selectedSceneObject) { transformControls.attach(selectedSceneObject); transformControls.enabled = true; transformControls.getHelper().visible = true; }
-  else { transformControls.detach(); transformControls.enabled = false; transformControls.getHelper().visible = false; }
-  const label = document.querySelector("#selected-object-label"); if (label) label.textContent = selectedSceneKind === "Background" ? "Background selected" : selectedSceneObject ? (kind || "Object") + " selected" : "Nothing selected";
-  const remove = document.querySelector("#delete-selected"); if (remove) remove.disabled = !selectedSceneObject && kind !== "Background";
+  selectedSceneObject = object || null;
+  selectedSceneKind = kind;
+
+  if (selectionHelper) {
+    scene.remove(selectionHelper);
+    selectionHelper.geometry.dispose();
+    selectionHelper.material.dispose();
+    selectionHelper = null;
+  }
+
+  if (selectedSceneObject) {
+    selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd);
+    selectionHelper.material.depthTest = false;
+    selectionHelper.material.transparent = true;
+    selectionHelper.material.opacity = 0.95;
+    selectionHelper.renderOrder = 999;
+    scene.add(selectionHelper);
+  }
+
+  if (directorMode && selectedSceneObject) {
+    transformControls.attach(selectedSceneObject);
+    transformControls.enabled = true;
+    transformControls.visible = true;
+  } else {
+    transformControls.detach();
+    transformControls.enabled = false;
+    transformControls.visible = false;
+  }
+
+  const label = document.querySelector("#selected-object-label");
+  if (label) {
+    label.textContent =
+      selectedSceneKind === "Background"
+        ? "Background selected"
+        : selectedSceneObject
+          ? (kind || "Object") + " selected"
+          : "Nothing selected";
+  }
+
+  const remove = document.querySelector("#delete-selected");
+  if (remove) {
+    remove.disabled = !selectedSceneObject && kind !== "Background";
+  }
 }
 function getSceneObjectFromHit(object) {
   let node = object;
   while (node && node !== scene) {
-    for (const [id, actor] of actors) if (node === actor.model) return {object:actor.model,kind:"Character",id,actor};
-    for (const prop of importedProps) if (node === prop.model) return {object:prop.model,kind:"Prop",id:prop.id,prop};
+    for (const [id, actor] of actors) {
+      if (node === actor.model) {
+        return { object: actor.model, kind: "Character", id, actor };
+      }
+    }
+    for (const prop of importedProps) {
+      if (node === prop.model) {
+        return { object: prop.model, kind: "Prop", id: prop.id, prop };
+      }
+    }
     node = node.parent;
   }
   return null;
 }
 function disposeObjectResources(root) {
-  const retainedGeometry=new Set(),retainedMaterials=new Set(),retainedTextures=new Set();
-  const collect=(object,g,m,t)=>object.traverse(node=>{if(node.geometry)g.add(node.geometry);const mats=Array.isArray(node.material)?node.material:node.material?[node.material]:[];for(const mat of mats){m.add(mat);for(const value of Object.values(mat))if(value?.isTexture)t.add(value);}if(node.skeleton?.boneTexture)t.add(node.skeleton.boneTexture);});
-  scene.traverse(object=>{if(object!==root&&!root.getObjectById(object.id))collect(object,retainedGeometry,retainedMaterials,retainedTextures);});
-  const geometries=new Set(),materials=new Set(),textures=new Set();collect(root,geometries,materials,textures);
-  for(const item of geometries)if(!retainedGeometry.has(item))item.dispose();
-  for(const item of textures)if(!retainedTextures.has(item))item.dispose();
-  for(const item of materials)if(!retainedMaterials.has(item))item.dispose();
+  const retainedGeometry = new Set();
+  const retainedMaterials = new Set();
+  const retainedTextures = new Set();
+
+  const collect = (object, geometries, materials, textures) => {
+    object.traverse((node) => {
+      if (node.geometry) geometries.add(node.geometry);
+
+      const nodeMaterials = Array.isArray(node.material)
+        ? node.material
+        : node.material
+          ? [node.material]
+          : [];
+
+      for (const material of nodeMaterials) {
+        materials.add(material);
+        for (const value of Object.values(material)) {
+          if (value?.isTexture) textures.add(value);
+        }
+      }
+
+      if (node.skeleton?.boneTexture) {
+        textures.add(node.skeleton.boneTexture);
+      }
+    });
+  };
+
+  scene.traverse((object) => {
+    if (object !== root && !root.getObjectById(object.id)) {
+      collect(
+        object,
+        retainedGeometry,
+        retainedMaterials,
+        retainedTextures,
+      );
+    }
+  });
+
+  const geometries = new Set();
+  const materials = new Set();
+  const textures = new Set();
+  collect(root, geometries, materials, textures);
+
+  for (const geometry of geometries) {
+    if (!retainedGeometry.has(geometry)) geometry.dispose();
+  }
+  for (const texture of textures) {
+    if (!retainedTextures.has(texture)) texture.dispose();
+  }
+  for (const material of materials) {
+    if (!retainedMaterials.has(material)) material.dispose();
+  }
 }
 async function deleteSelectedSceneObject() {
-  if(!selectedSceneObject&&selectedSceneKind!=="Background")return;
-  const object=selectedSceneObject,kind=selectedSceneKind;setSelectedSceneObject(null);transformControls.detach();
-  if(kind==="Background"){if(backgroundPlate)backgroundPlate.dispose();backgroundPlate=null;scene.background=new THREE.Color(0x111a27);status.textContent="Background removed";return;}
-  if(kind==="Character"){const entry=[...actors.entries()].find(([,actor])=>actor.model===object);if(entry){await removeCharacter(entry[0]);return;}}
-  if(kind==="Prop"){const index=importedProps.findIndex(prop=>prop.model===object);if(index>=0){const [prop]=importedProps.splice(index,1);prop.model.parent?.remove(prop.model);disposeObjectResources(prop.model);if(prop.kind==="imported")await deleteAssetRecord(prop.id).catch(error=>showToast(error.message));renderWorldProps();renderAttachmentControls();status.textContent="Prop deleted";return;}}
-  object.parent?.remove(object);disposeObjectResources(object);
+  if (!selectedSceneObject && selectedSceneKind !== "Background") return;
+
+  const object = selectedSceneObject;
+  const kind = selectedSceneKind;
+  setSelectedSceneObject(null);
+  transformControls.detach();
+
+  if (kind === "Background") {
+    if (backgroundPlate) backgroundPlate.dispose();
+    backgroundPlate = null;
+    scene.background = new THREE.Color(0x111a27);
+    status.textContent = "Background removed";
+    return;
+  }
+
+  if (kind === "Character") {
+    const entry = [...actors.entries()].find(([, actor]) => actor.model === object);
+    if (entry) {
+      await removeCharacter(entry[0]);
+      return;
+    }
+  }
+
+  if (kind === "Prop") {
+    const index = importedProps.findIndex((prop) => prop.model === object);
+    if (index >= 0) {
+      const [prop] = importedProps.splice(index, 1);
+      prop.model.parent?.remove(prop.model);
+      disposeObjectResources(prop.model);
+      if (prop.kind === "imported") {
+        await deleteAssetRecord(prop.id).catch((error) =>
+          showToast(error.message),
+        );
+      }
+      renderWorldProps();
+      renderAttachmentControls();
+      status.textContent = "Prop deleted";
+      return;
+    }
+  }
+
+  object.parent?.remove(object);
+  disposeObjectResources(object);
 }
 function setDirectorMode(enabled) {
-  directorMode=!!enabled;const toggle=document.querySelector("#director-mode-toggle");
-  if(toggle){toggle.textContent=directorMode?"DIRECTOR MODE · ON":"SIMULATION MODE · ON";toggle.classList.toggle("active",directorMode);}
-  if(directorMode){simulationTrackingMode=trackingMode;playing=false;autoForward=false;const auto=document.querySelector("#auto-forward");if(auto)auto.checked=false;setCameraMode("freeOrbit");freeLook=true;controls.enabled=true;if(selectedSceneObject){transformControls.attach(selectedSceneObject);transformControls.enabled=true;transformControls.getHelper().visible=true;}status.textContent="Director Mode · arrange your scene";}
-  else{transformControls.detach();transformControls.enabled=false;transformControls.getHelper().visible=false;controls.enabled=false;freeLook=false;setCameraMode(simulationTrackingMode);status.textContent="Simulation Mode · playback ready";play();}
+  directorMode = !!enabled;
+  const toggle = document.querySelector("#director-mode-toggle");
+
+  if (toggle) {
+    toggle.textContent = directorMode
+      ? "DIRECTOR MODE · ON"
+      : "SIMULATION MODE · ON";
+    toggle.classList.toggle("active", directorMode);
+  }
+
+  if (directorMode) {
+    simulationTrackingMode = trackingMode;
+    playing = false;
+    autoForward = false;
+    const auto = document.querySelector("#auto-forward");
+    if (auto) auto.checked = false;
+    setCameraMode("freeOrbit");
+    freeLook = true;
+    controls.enabled = true;
+
+    if (selectedSceneObject) {
+      transformControls.attach(selectedSceneObject);
+      transformControls.enabled = true;
+      transformControls.visible = true;
+    }
+
+    status.textContent = "Director Mode · arrange your scene";
+  } else {
+    transformControls.detach();
+    transformControls.enabled = false;
+    transformControls.visible = false;
+    controls.enabled = false;
+    freeLook = false;
+    setCameraMode(simulationTrackingMode);
+    status.textContent = "Simulation Mode · playback ready";
+    play();
+  }
 }
 function raycastStage(event) {
-  if(event.target!==canvas||event.button!==0||transformDragging)return;
-  const rect=canvas.getBoundingClientRect();scenePointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);sceneRaycaster.setFromCamera(scenePointer,camera);
-  if(placementPending&&directorMode){const hit=sceneRaycaster.intersectObject(floor,false)[0];if(hit){const pending=placementPending;pending.object.position.set(hit.point.x,0,hit.point.z);snapObjectToGround(pending.object);pending.object.visible=true;pending.object.updateWorldMatrix(true,true);placementPending=null;if(pending.actor){pending.actor.def.spawn={pos:pending.object.position.toArray(),rotY:pending.object.rotation.y};pending.actor.def.transform=[{time:0,pos:pending.object.position.toArray()},{time:shot.duration,pos:pending.object.position.toArray()}];selected=pending.actor.def.id;refreshActorList();drawAnimations();}else if(pending.prop)ensurePropCollision(pending.prop);setSelectedSceneObject(pending.object,pending.kind);status.textContent="Asset placed";}return;}
-  const hits=sceneRaycaster.intersectObjects(scene.children,true);for(const hit of hits){if(hit.object===floor||hit.object===grid)continue;const found=getSceneObjectFromHit(hit.object);if(found){if(found.actor)selected=found.id;setSelectedSceneObject(found.object,found.kind);return;}}
-  if(hits.some(hit=>hit.object===floor||hit.object===grid)){setSelectedSceneObject(null);return;}
-  if(backgroundPlate)setSelectedSceneObject(null,"Background");else setSelectedSceneObject(null);
+  if (event.target !== canvas || event.button !== 0 || transformDragging) return;
+
+  const rect = canvas.getBoundingClientRect();
+  scenePointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1,
+  );
+  sceneRaycaster.setFromCamera(scenePointer, camera);
+
+  if (placementPending && directorMode) {
+    const hit = sceneRaycaster.intersectObject(floor, false)[0];
+    if (hit) {
+      const pending = placementPending;
+      pending.object.position.set(hit.point.x, 0, hit.point.z);
+      snapObjectToGround(pending.object);
+      pending.object.visible = true;
+      pending.object.updateWorldMatrix(true, true);
+      placementPending = null;
+
+      if (pending.actor) {
+        pending.actor.def.spawn = {
+          pos: pending.object.position.toArray(),
+          rotY: pending.object.rotation.y,
+        };
+        pending.actor.def.transform = [
+          { time: 0, pos: pending.object.position.toArray() },
+          { time: shot.duration, pos: pending.object.position.toArray() },
+        ];
+        selected = pending.actor.def.id;
+        refreshActorList();
+        drawAnimations();
+      } else if (pending.prop) {
+        ensurePropCollision(pending.prop);
+      }
+
+      setSelectedSceneObject(pending.object, pending.kind);
+      status.textContent = "Asset placed";
+    }
+    return;
+  }
+
+  const hits = sceneRaycaster.intersectObjects(scene.children, true);
+  for (const hit of hits) {
+    if (hit.object === floor || hit.object === grid) continue;
+    const found = getSceneObjectFromHit(hit.object);
+    if (found) {
+      if (found.actor) selected = found.id;
+      setSelectedSceneObject(found.object, found.kind);
+      return;
+    }
+  }
+
+  if (hits.some((hit) => hit.object === floor || hit.object === grid)) {
+    setSelectedSceneObject(null);
+    return;
+  }
+
+  if (backgroundPlate) setSelectedSceneObject(null, "Background");
+  else setSelectedSceneObject(null);
 }
 function refreshActorList() {
   const actorBox = document.querySelector("#actor-list");
@@ -1036,9 +1257,18 @@ function buildUI() {
   document.querySelector("#spawn-barrel").onclick = () =>
     spawnNativeProp("barrel");
   document.querySelector("#spawn-wall").onclick = () => spawnNativeProp("wall");
-  document.querySelector("#delete-selected").onclick = () => void deleteSelectedSceneObject();
-  document.querySelector("#director-mode-toggle").onclick = () => setDirectorMode(!directorMode);
-  document.querySelectorAll("[data-transform-mode]").forEach(button => { button.onclick = () => { transformControls.setMode(button.dataset.transformMode); document.querySelectorAll("[data-transform-mode]").forEach(item => item.classList.toggle("active",item===button)); }; });
+  document.querySelector("#delete-selected").onclick = () =>
+    void deleteSelectedSceneObject();
+  document.querySelector("#director-mode-toggle").onclick = () =>
+    setDirectorMode(!directorMode);
+  document.querySelectorAll("[data-transform-mode]").forEach((button) => {
+    button.onclick = () => {
+      transformControls.setMode(button.dataset.transformMode);
+      document.querySelectorAll("[data-transform-mode]").forEach((item) => {
+        item.classList.toggle("active", item === button);
+      });
+    };
+  });
   document.querySelector("#attach-actor").onchange = renderBoneOptions;
   document.querySelector("#attach-to-bone").onclick = attachSelectedProp;
   document.querySelector("#detach-prop").onclick = detachSelectedProp;
@@ -1059,7 +1289,10 @@ function buildUI() {
     animationCategory = e.target.value;
     drawAnimations();
   };
-  document.querySelector("#play").onclick = () => { if (directorMode) setDirectorMode(false); else play(); };
+  document.querySelector("#play").onclick = () => {
+    if (directorMode) setDirectorMode(false);
+    else play();
+  };
   document.querySelector("#pause").onclick = pause;
   document.querySelector("#restart").onclick = restart;
   document.querySelector("#timeline").oninput = (e) => {
@@ -1367,7 +1600,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       }
     }
     selected = actorId;
-    if (persist) { if (!directorMode) setDirectorMode(true); placementPending = { object: model, kind: "Character", actor }; }
+    if (persist) {
+      if (!directorMode) setDirectorMode(true);
+      placementPending = { object: model, kind: "Character", actor };
+    }
     refreshActorList();
     drawAnimations();
     renderAttachmentControls();
@@ -1413,7 +1649,10 @@ async function addImportedProp(
     if (!attachment && !persist) snapObjectToGround(model);
     if (!persist) ensurePropCollision(prop);
     importedProps.push(prop);
-    if (persist && !attachment) { if (!directorMode) setDirectorMode(true); placementPending = { object: model, kind: "Prop", prop }; }
+    if (persist && !attachment) {
+      if (!directorMode) setDirectorMode(true);
+      placementPending = { object: model, kind: "Prop", prop };
+    }
     if (persist) {
       try {
         await putAssetRecord({
@@ -1884,7 +2123,10 @@ function setCameraMode(value) {
     side: "Side Tracking",
     lookAt: "Look-At",
   };
-  if (directorMode) { freeLook = true; controls.enabled = !transformDragging; }
+  if (directorMode) {
+    freeLook = true;
+    controls.enabled = !transformDragging;
+  }
   status.textContent = "Camera · " + labels[mode];
   return true;
 }
@@ -2382,11 +2624,33 @@ function pause() {
   playing = false;
   status.textContent = "Paused";
 }
-transformControls.addEventListener("dragging-changed",event=>{transformDragging=event.value;controls.enabled=directorMode&&!event.value;});
-transformControls.addEventListener("objectChange",()=>selectionHelper?.update());
-let stagePointerStart=null;
-canvas.addEventListener("pointerdown",event=>{if(event.target===canvas)stagePointerStart={x:event.clientX,y:event.clientY,id:event.pointerId};});
-canvas.addEventListener("pointerup",event=>{if(!stagePointerStart||stagePointerStart.id!==event.pointerId)return;const moved=Math.hypot(event.clientX-stagePointerStart.x,event.clientY-stagePointerStart.y);stagePointerStart=null;if(moved<9)raycastStage(event);});
+transformControls.addEventListener("dragging-changed", (event) => {
+  transformDragging = event.value;
+  controls.enabled = directorMode && !event.value;
+});
+transformControls.addEventListener("objectChange", () =>
+  selectionHelper?.update(),
+);
+
+let stagePointerStart = null;
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.target === canvas) {
+    stagePointerStart = {
+      x: event.clientX,
+      y: event.clientY,
+      id: event.pointerId,
+    };
+  }
+});
+canvas.addEventListener("pointerup", (event) => {
+  if (!stagePointerStart || stagePointerStart.id !== event.pointerId) return;
+  const moved = Math.hypot(
+    event.clientX - stagePointerStart.x,
+    event.clientY - stagePointerStart.y,
+  );
+  stagePointerStart = null;
+  if (moved < 9) raycastStage(event);
+});
 const clock = new THREE.Clock();
 function loop(now) {
   requestAnimationFrame(loop);
@@ -2426,7 +2690,11 @@ function loop(now) {
     }
     clampActorToFloor(a);
   }
-  if (!directorMode) { updateRain(elapsed); updateVFX(elapsed); updateTrackingCamera(elapsed); }
+  if (!directorMode) {
+    updateRain(elapsed);
+    updateVFX(elapsed);
+    updateTrackingCamera(elapsed);
+  }
   if (selectionHelper) selectionHelper.update();
   if (controls.enabled) {
     controls.update();
