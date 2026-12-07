@@ -3025,10 +3025,11 @@ function persistSelectedTransform() {
     if (actor) {
       const previous = transformStart?.position || object.position.clone();
       const delta = object.position.clone().sub(previous);
-      actor.def.spawn.pos = actor.def.spawn.pos.map((value, i) => value + delta.getComponent(i));
+      const previousSpawn = actor.def.spawn.pos.slice();
+      actor.def.spawn.pos = previousSpawn.map((value, i) => value + delta.getComponent(i));
       actor.def.transform = (actor.def.transform || []).map((key) => ({
         ...key,
-        pos: (key.pos || actor.def.spawn.pos).map((value, i) => value + delta.getComponent(i)),
+        pos: (key.pos || previousSpawn).map((value, i) => value + delta.getComponent(i)),
       }));
       refreshActorCollision(actor);
       if (actor.def.id.startsWith("custom-character-")) {
