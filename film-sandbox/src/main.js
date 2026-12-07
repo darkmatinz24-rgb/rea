@@ -43,7 +43,7 @@ const transformControls = new TransformControls(camera, renderer.domElement);
 transformControls.setSize(0.9);
 scene.add(transformControls.getHelper());
 transformControls.enabled = false;
-transformControls.visible = false;
+transformControls.getHelper().visible = false;
 let selectedSceneObject = null, selectedSceneKind = null, selectionHelper = null;
 let placementPending = null, directorMode = true, simulationTrackingMode = "freeOrbit", transformDragging = false;
 const sceneRaycaster = new THREE.Raycaster(), scenePointer = new THREE.Vector2();
@@ -575,8 +575,8 @@ function setSelectedSceneObject(object, kind = null) {
   selectedSceneObject = object || null; selectedSceneKind = kind;
   if (selectionHelper) { scene.remove(selectionHelper); selectionHelper.geometry.dispose(); selectionHelper.material.dispose(); selectionHelper = null; }
   if (selectedSceneObject) { selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd); selectionHelper.material.depthTest = false; selectionHelper.material.transparent = true; selectionHelper.material.opacity = 0.95; selectionHelper.renderOrder = 999; scene.add(selectionHelper); }
-  if (directorMode && selectedSceneObject) { transformControls.attach(selectedSceneObject); transformControls.enabled = true; transformControls.visible = true; }
-  else { transformControls.detach(); transformControls.enabled = false; transformControls.visible = false; }
+  if (directorMode && selectedSceneObject) { transformControls.attach(selectedSceneObject); transformControls.enabled = true; transformControls.getHelper().visible = true; }
+  else { transformControls.detach(); transformControls.enabled = false; transformControls.getHelper().visible = false; }
   const label = document.querySelector("#selected-object-label"); if (label) label.textContent = selectedSceneKind === "Background" ? "Background selected" : selectedSceneObject ? (kind || "Object") + " selected" : "Nothing selected";
   const remove = document.querySelector("#delete-selected"); if (remove) remove.disabled = !selectedSceneObject && kind !== "Background";
 }
@@ -609,8 +609,8 @@ async function deleteSelectedSceneObject() {
 function setDirectorMode(enabled) {
   directorMode=!!enabled;const toggle=document.querySelector("#director-mode-toggle");
   if(toggle){toggle.textContent=directorMode?"DIRECTOR MODE · ON":"SIMULATION MODE · ON";toggle.classList.toggle("active",directorMode);}
-  if(directorMode){simulationTrackingMode=trackingMode;playing=false;autoForward=false;const auto=document.querySelector("#auto-forward");if(auto)auto.checked=false;setCameraMode("freeOrbit");freeLook=true;controls.enabled=true;if(selectedSceneObject){transformControls.attach(selectedSceneObject);transformControls.enabled=true;transformControls.visible=true;}status.textContent="Director Mode · arrange your scene";}
-  else{transformControls.detach();transformControls.enabled=false;transformControls.visible=false;controls.enabled=false;freeLook=false;setCameraMode(simulationTrackingMode);status.textContent="Simulation Mode · playback ready";play();}
+  if(directorMode){simulationTrackingMode=trackingMode;playing=false;autoForward=false;const auto=document.querySelector("#auto-forward");if(auto)auto.checked=false;setCameraMode("freeOrbit");freeLook=true;controls.enabled=true;if(selectedSceneObject){transformControls.attach(selectedSceneObject);transformControls.enabled=true;transformControls.getHelper().visible=true;}status.textContent="Director Mode · arrange your scene";}
+  else{transformControls.detach();transformControls.enabled=false;transformControls.getHelper().visible=false;controls.enabled=false;freeLook=false;setCameraMode(simulationTrackingMode);status.textContent="Simulation Mode · playback ready";play();}
 }
 function raycastStage(event) {
   if(event.target!==canvas||event.button!==0||transformDragging)return;
@@ -1587,9 +1587,11 @@ async function removeCharacter(id) {
       void persistPropAttachment(prop);
     }
   }
+  if (selectedSceneObject === actor.model) setSelectedSceneObject(null);
   actor.mixer.stopAllAction();
   actor.mixer.uncacheRoot(actor.model);
   scene.remove(actor.model);
+  disposeObjectResources(actor.model);
   actors.delete(id);
   if (id.startsWith("custom-character-"))
     await deleteAssetRecord(id).catch((error) => showToast(error.message));
@@ -1848,6 +1850,7 @@ function setCameraMode(value) {
     showToast("Choose a valid camera tracking mode.");
     return false;
   }
+  if (directorMode && mode !== "freeOrbit") simulationTrackingMode = mode;
   trackingMode = mode;
   const select = document.querySelector("#tracking-mode");
   if (select) select.value = mode;
