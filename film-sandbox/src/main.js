@@ -408,10 +408,11 @@ async function importEnvironment(file){
   const gltf=await new GLTFLoader().parseAsync(await file.arrayBuffer(),""); const content=gltf.scene; content.updateWorldMatrix(true,true);
   const bounds=new THREE.Box3().setFromObject(content); if(bounds.isEmpty())throw Error("The GLB contains no renderable geometry.");
   const nextRoot=new THREE.Group(); nextRoot.name="Imported 3D Environment"; nextRoot.add(content);
+  const nextMeshes=[];
+  nextRoot.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;nextMeshes.push(node);}});
+  if(!nextMeshes.length)throw Error("The GLB contains no meshes.");
   if(environmentRoot){scene.remove(environmentRoot);disposeObjectResources(environmentRoot);}
-  environmentRoot=nextRoot; environmentMeshes=[];
-  environmentRoot.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;environmentMeshes.push(node);}});
-  if(!environmentMeshes.length)throw Error("The GLB contains no meshes.");
+  environmentRoot=nextRoot; environmentMeshes=nextMeshes;
   environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3())); environmentBaseMinY=bounds.min.y; scene.add(environmentRoot);
   floor.visible=false;grid.visible=false;applyEnvironmentScale(document.querySelector("#environment-scale")?.value||1);
   document.querySelector("#floor-texture-controls").hidden=true;status.textContent="3D environment loaded · "+file.name;
@@ -420,7 +421,9 @@ async function importEnvironment(file){
 function importSkybox(file){
  if(!file?.type.startsWith("image/"))return showToast("Choose a valid 360° image.");const url=URL.createObjectURL(file);
  new THREE.TextureLoader().load(url,texture=>{texture.mapping=THREE.EquirectangularReflectionMapping;texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
-  if(skyboxTexture)skyboxTexture.dispose();skyboxTexture=texture;scene.background=texture;scene.environment=texture;sampleBackgroundFogColor(texture);URL.revokeObjectURL(url);status.textContent="360° skybox applied · "+file.name;
+  if(skyboxTexture)skyboxTexture.dispose();
+  if(backgroundPlate){backgroundPlate.dispose();backgroundPlate=null;}
+  skyboxTexture=texture;scene.background=texture;scene.environment=texture;sampleBackgroundFogColor(texture);URL.revokeObjectURL(url);status.textContent="360° skybox applied · "+file.name;
  },undefined,error=>{URL.revokeObjectURL(url);showToast("Skybox failed to load.");console.error(error);});
 }
 function importFloorTexture(file){
