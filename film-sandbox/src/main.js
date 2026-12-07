@@ -618,6 +618,7 @@ function raycastStage(event) {
   const rect=canvas.getBoundingClientRect();scenePointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);sceneRaycaster.setFromCamera(scenePointer,camera);
   if(placementPending&&directorMode){const hit=sceneRaycaster.intersectObject(floor,false)[0];if(hit){const pending=placementPending;pending.object.position.set(hit.point.x,0,hit.point.z);snapObjectToGround(pending.object);pending.object.visible=true;pending.object.updateWorldMatrix(true,true);placementPending=null;if(pending.actor){pending.actor.def.spawn={pos:pending.object.position.toArray(),rotY:pending.object.rotation.y};pending.actor.def.transform=[{time:0,pos:pending.object.position.toArray()},{time:shot.duration,pos:pending.object.position.toArray()}];selected=pending.actor.def.id;refreshActorList();drawAnimations();}else if(pending.prop)ensurePropCollision(pending.prop);setSelectedSceneObject(pending.object,pending.kind);status.textContent="Asset placed";}return;}
   const hits=sceneRaycaster.intersectObjects(scene.children,true);for(const hit of hits){if(hit.object===floor||hit.object===grid)continue;const found=getSceneObjectFromHit(hit.object);if(found){if(found.actor)selected=found.id;setSelectedSceneObject(found.object,found.kind);return;}}
+  if(hits.some(hit=>hit.object===floor||hit.object===grid)){setSelectedSceneObject(null);return;}
   if(backgroundPlate)setSelectedSceneObject(null,"Background");else setSelectedSceneObject(null);
 }
 function refreshActorList() {
@@ -2523,7 +2524,6 @@ if (new URLSearchParams(location.search).has("test")) {
     setDirectorMode,
     get placementPending() { return placementPending; },
     get directorMode() { return directorMode; },
-    get importedProps() { return importedProps; },
     get selectedSceneObject() { return selectedSceneObject; },
     get transformControls() { return transformControls; },
     ensurePropCollision,
