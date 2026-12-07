@@ -1,0 +1,68 @@
+name: Phase 7 formatter
+
+on:
+  pull_request:
+    paths:
+      - "film-sandbox/index.html"
+      - "film-sandbox/src/main.js"
+      - "film-sandbox/tests/smoke.spec.mjs"
+      - ".github/workflows/phase7-format.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase7-format-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    if: github.event.pull_request.head.ref == 'feature/film-sandbox-phase-7-director-placement'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out Phase 7 branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install pinned formatter
+        run: npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false oxfmt@0.80.0
+
+      - name: Format the three CI-failing files
+        run: npx --prefix film-sandbox oxfmt --write film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+
+      - name: Verify formatting
+        run: npx --prefix film-sandbox oxfmt --check film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+
+      - name: Preserve formatter patch
+        if: always()
+        run: git diff --binary -- film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs > phase7-format.patch
+
+      - name: Upload formatter patch
+        if: always()
+        uses: actions/upload-artifact@ea0a6c6f7d6b1b5b9f2f6e0b8b7f9b2f3b7f8a9c # v4
+        with:
+          name: phase7-format-patch
+          path: phase7-format.patch
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Commit formatting changes to the Phase 7 branch
+        run: |
+          if git diff --quiet -- film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs; then
+            echo "No formatting changes were necessary."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+          git commit -m "style(film-sandbox): apply Phase 7 formatting"
+          git push origin HEAD:${{ github.event.pull_request.head.ref }}
