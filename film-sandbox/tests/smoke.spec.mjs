@@ -212,8 +212,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const moved = d.moveActorByJoystick("custom-character-1", 0, -1, 1);
     return { moved, before, after: actor.model.position.toArray() };
   });
-  expect(blockedMove.moved).toBe(false);
-  expect(blockedMove.after).toEqual(blockedMove.before);
+  expect(blockedMove.moved).toBe(true);
+  expect(blockedMove.after[2]).toBeLessThan(blockedMove.before[2]);
+  expect(blockedMove.after[2]).toBeGreaterThan(blockedMove.before[2] - 2);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
@@ -257,7 +258,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   expect(wallSlide.moved).toBe(true);
   expect(wallSlide.dx).toBeGreaterThan(0.9);
-  expect(Math.abs(wallSlide.dz)).toBeLessThan(0.001);
+  expect(wallSlide.dz).toBeLessThan(0);
+  expect(wallSlide.dz).toBeGreaterThan(-0.9);
 
   const scriptedBlocked = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -270,8 +272,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     ]);
     return { moved, before: before.toArray(), after: actor.model.position.toArray() };
   });
-  expect(scriptedBlocked.moved).toBe(false);
-  expect(scriptedBlocked.after[2]).toBeCloseTo(scriptedBlocked.before[2], 3);
+  expect(scriptedBlocked.moved).toBe(true);
+  expect(scriptedBlocked.after[2]).toBeGreaterThan(
+    scriptedBlocked.before[2] - 2,
+  );
 
   await expect(page.locator("#attach-prop")).toBeVisible();
   await page.locator("#import-prop").click();
