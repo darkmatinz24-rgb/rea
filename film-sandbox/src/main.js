@@ -20,7 +20,7 @@ const canvas = document.querySelector("#stage"),
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111a27);
 const fogColor = new THREE.Color(0x111a27);
-scene.fog = new THREE.FogExp2(fogColor, 0.003);
+scene.fog = new THREE.FogExp2(fogColor, 0.006);
 const camera = new THREE.PerspectiveCamera(
   42,
   innerWidth / innerHeight,
@@ -129,7 +129,7 @@ function applyLighting(name) {
 function updateFog() {
   scene.fog = new THREE.FogExp2(
     fogColor,
-    0.003 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.012,
+    0.006 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.014,
   );
 }
 function sampleBackgroundFogColor(texture) {
@@ -1046,13 +1046,13 @@ function closePanel() {
 function setFreeLook(enabled) {
   // This legacy toggle only enables/disables manual OrbitControls input.
   // Free Orbit itself remains trackless and never repositions the camera.
-  freeLook = !!enabled;
-  controls.enabled = trackingMode === "freeOrbit" && freeLook;
+  freeLook = trackingMode === "freeOrbit" && !!enabled;
+  controls.enabled = freeLook;
   const toggle = document.querySelector("#free-look");
   if (toggle) toggle.checked = freeLook;
   status.textContent = freeLook
-    ? "Free Orbit · drag to orbit"
-    : "Free Orbit · controls paused";
+    ? "Static camera · manual orbit enabled"
+    : "Static camera · locked";
 }
 function setupMovementJoystick() {
   const base = document.querySelector(".joystick-base");
@@ -1795,24 +1795,31 @@ function setCameraMode(value) {
   if (select) select.value = mode;
   const toggle = document.querySelector("#free-look");
   if (mode === "freeOrbit") {
-    // Unlock the camera without moving it or retargeting its OrbitControls pivot.
-    freeLook = true;
-    controls.enabled = true;
-    if (toggle) toggle.checked = true;
+    // Trackless means the camera remains at its current world-space transform.
+    // Manual orbit is opt-in; the character is free to cross the camera plane.
+    freeLook = false;
+    controls.enabled = false;
+    if (toggle) {
+      toggle.checked = false;
+      toggle.disabled = false;
+    }
     cameraBaseQuaternion.copy(camera.quaternion);
   } else {
     freeLook = false;
     controls.enabled = false;
-    if (toggle) toggle.checked = false;
+    if (toggle) {
+      toggle.checked = false;
+      toggle.disabled = true;
+    }
     cameraBaseQuaternion.copy(camera.quaternion);
   }
   const labels = {
-    freeOrbit: "Static / Trackless",
+    freeOrbit: "Static / Trackless · camera locked",
     chase: "Chase Cam",
     side: "Side Tracking",
     lookAt: "Look-At",
   };
-  status.textContent = "Camera tracking · " + labels[mode];
+  status.textContent = "Camera · " + labels[mode];
   return true;
 }
 function updateTrackingCamera(dt = 1 / 60) {
