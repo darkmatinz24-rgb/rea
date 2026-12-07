@@ -45,7 +45,7 @@ scene.add(transformControls.getHelper());
 transformControls.enabled = false;
 transformControls.getHelper().visible = false;
 let selectedSceneObject = null, selectedSceneKind = null, selectionHelper = null;
-let placementPending = null, directorMode = true, simulationTrackingMode = "freeOrbit", transformDragging = false;
+let placementPending = null, directorMode = false, simulationTrackingMode = "freeOrbit", transformDragging = false;
 const sceneRaycaster = new THREE.Raycaster(), scenePointer = new THREE.Vector2();
 controls.enableDamping = true;
 controls.dampingFactor = 0.075;
@@ -567,7 +567,8 @@ async function load() {
     selected || initialShotCamera.target || shot.camera.target,
   );
   setCameraMode("freeOrbit");
-  setDirectorMode(true);
+  const modeButton = document.querySelector("#director-mode-toggle");
+  if (modeButton) { modeButton.textContent = "SIMULATION MODE · ON"; modeButton.classList.remove("active"); }
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
@@ -1364,7 +1365,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       }
     }
     selected = actorId;
-    if (persist) placementPending = { object: model, kind: "Character", actor };
+    if (persist) { if (!directorMode) setDirectorMode(true); placementPending = { object: model, kind: "Character", actor }; }
     refreshActorList();
     drawAnimations();
     renderAttachmentControls();
@@ -1410,7 +1411,7 @@ async function addImportedProp(
     if (!attachment && !persist) snapObjectToGround(model);
     if (!persist) ensurePropCollision(prop);
     importedProps.push(prop);
-    if (persist && !attachment) placementPending = { object: model, kind: "Prop", prop };
+    if (persist && !attachment) { if (!directorMode) setDirectorMode(true); placementPending = { object: model, kind: "Prop", prop }; }
     if (persist) {
       try {
         await putAssetRecord({
@@ -1648,6 +1649,7 @@ function applyBackgroundImage(file) {
   );
 }
 function spawnNativeProp(type) {
+  if (!directorMode) setDirectorMode(true);
   const material = new THREE.MeshStandardMaterial({
     color: type === "barrel" ? 0x9a633e : type === "wall" ? 0x8a929c : 0x8d6a43,
     roughness: 0.82,
@@ -1850,7 +1852,7 @@ function setCameraMode(value) {
     showToast("Choose a valid camera tracking mode.");
     return false;
   }
-  if (directorMode && mode !== "freeOrbit") simulationTrackingMode = mode;
+  if (!directorMode || mode !== "freeOrbit") simulationTrackingMode = mode;
   trackingMode = mode;
   const select = document.querySelector("#tracking-mode");
   if (select) select.value = mode;
@@ -2521,6 +2523,9 @@ if (new URLSearchParams(location.search).has("test")) {
     setDirectorMode,
     get placementPending() { return placementPending; },
     get directorMode() { return directorMode; },
+    get importedProps() { return importedProps; },
+    get selectedSceneObject() { return selectedSceneObject; },
+    get transformControls() { return transformControls; },
     ensurePropCollision,
     get importedProps() {
       return importedProps;
