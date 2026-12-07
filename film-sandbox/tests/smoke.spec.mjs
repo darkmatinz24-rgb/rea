@@ -58,12 +58,36 @@ function groundEnvironmentGlb() {
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
     buffers: [{ byteLength: binary.length }],
     bufferViews: [
-      { buffer: 0, byteOffset: 0, byteLength: vertices.byteLength, target: 34962 },
-      { buffer: 0, byteOffset: vertices.byteLength, byteLength: indices.byteLength, target: 34963 },
+      {
+        buffer: 0,
+        byteOffset: 0,
+        byteLength: vertices.byteLength,
+        target: 34962,
+      },
+      {
+        buffer: 0,
+        byteOffset: vertices.byteLength,
+        byteLength: indices.byteLength,
+        target: 34963,
+      },
     ],
     accessors: [
-      { bufferView: 0, componentType: 5126, count: 4, type: "VEC3", min: [-20, 2, -20], max: [20, 2, 20] },
-      { bufferView: 1, componentType: 5123, count: 6, type: "SCALAR", min: [0], max: [3] },
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 4,
+        type: "VEC3",
+        min: [-20, 2, -20],
+        max: [20, 2, 20],
+      },
+      {
+        bufferView: 1,
+        componentType: 5123,
+        count: 6,
+        type: "SCALAR",
+        min: [0],
+        max: [3],
+      },
     ],
   };
   const json = Buffer.from(JSON.stringify(document));
@@ -797,12 +821,15 @@ test("Phase 7 director placement, transform modes and universal prop deletion", 
   expect(pageErrors).toEqual([]);
 });
 
-
-test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and matte planes", async ({ page }) => {
+test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and matte planes", async ({
+  page,
+}) => {
   test.setTimeout(90000);
   const pageErrors = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("#import-environment")).toBeVisible();
@@ -810,12 +837,26 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   await expect(page.locator("#import-floor-texture")).toBeVisible();
 
   await page.locator("#floor-texture-file").setInputFiles({
-    name: "asphalt.png", mimeType: "image/png", buffer: onePixelPng,
+    name: "asphalt.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
   });
-  await expect.poll(() => page.evaluate(() => !!window.__filmSandboxDebug.floorTexture)).toBe(true);
-  await page.locator("#floor-tiling").evaluate(el => { el.value = "6"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.floorTexture.repeat.x)).toBe(6);
-  await page.locator("#floor-surface").evaluate(el => { el.value = "80"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect
+    .poll(() => page.evaluate(() => !!window.__filmSandboxDebug.floorTexture))
+    .toBe(true);
+  await page.locator("#floor-tiling").evaluate((el) => {
+    el.value = "6";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.floorTexture.repeat.x),
+    )
+    .toBe(6);
+  await page.locator("#floor-surface").evaluate((el) => {
+    el.value = "80";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   const surface = await page.evaluate(() => ({
     roughness: window.__filmSandboxDebug.floor.material.roughness,
     metalness: window.__filmSandboxDebug.floor.material.metalness,
@@ -824,22 +865,42 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   expect(surface.metalness).toBeCloseTo(0.52, 3);
 
   await page.locator("#skybox-file").setInputFiles({
-    name: "studio-panorama.png", mimeType: "image/png", buffer: onePixelPng,
+    name: "studio-panorama.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
   });
-  await expect.poll(() => page.evaluate(() => {
-    const d = window.__filmSandboxDebug;
-    return !!d.skyboxTexture && d.scene.background === d.scene.environment;
-  })).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const d = window.__filmSandboxDebug;
+        return !!d.skyboxTexture && d.scene.background === d.scene.environment;
+      }),
+    )
+    .toBe(true);
 
   await page.locator("#environment-file").setInputFiles({
-    name: "city-street.glb", mimeType: "model/gltf-binary", buffer: groundEnvironmentGlb(),
+    name: "city-street.glb",
+    mimeType: "model/gltf-binary",
+    buffer: groundEnvironmentGlb(),
   });
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.environmentMeshes.length)).toBe(1);
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.environmentMeshes.length),
+    )
+    .toBe(1);
   const environmentState = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
-    return { floorVisible: d.floor.visible, gridVisible: d.grid.visible, skyboxKept: d.scene.environment === d.skyboxTexture };
+    return {
+      floorVisible: d.floor.visible,
+      gridVisible: d.grid.visible,
+      skyboxKept: d.scene.environment === d.skyboxTexture,
+    };
   });
-  expect(environmentState).toEqual({ floorVisible: false, gridVisible: false, skyboxKept: true });
+  expect(environmentState).toEqual({
+    floorVisible: false,
+    gridVisible: false,
+    skyboxKept: true,
+  });
 
   const grounding = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -852,8 +913,15 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   expect(grounding.groundY).toBeCloseTo(0, 2);
   expect(grounding.bottomY).toBeCloseTo(0, 2);
 
-  await page.locator("#environment-scale").evaluate(el => { el.value = "2"; el.dispatchEvent(new Event("input", { bubbles: true })); });
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.environmentRoot.scale.x)).toBe(2);
+  await page.locator("#environment-scale").evaluate((el) => {
+    el.value = "2";
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => window.__filmSandboxDebug.environmentRoot.scale.x),
+    )
+    .toBe(2);
 
   const placement = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -863,9 +931,18 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     d.setDirectorMode(true);
     d.spawnNativeProp("crate");
     const rect = d.renderer.domElement.getBoundingClientRect();
-    d.raycastStage({ target: d.renderer.domElement, button: 0, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    });
     const prop = d.importedProps[0];
-    return { pending: d.placementPending, visible: prop.model.visible, bottomY: prop.collisionBox.min.y };
+    return {
+      pending: d.placementPending,
+      visible: prop.model.visible,
+      bottomY: prop.collisionBox.min.y,
+    };
   });
   expect(placement.pending).toBeNull();
   expect(placement.visible).toBe(true);
@@ -874,16 +951,42 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
   await page.locator('[data-tab="world"]').click();
   await expect(page.locator("#import-background-plane")).toBeVisible();
   await page.locator("#background-plane-file").setInputFiles({
-    name: "city-backdrop.png", mimeType: "image/png", buffer: onePixelPng,
+    name: "city-backdrop.png",
+    mimeType: "image/png",
+    buffer: onePixelPng,
   });
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.importedProps.some(p => p.model.userData.isBackgroundPlane))).toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__filmSandboxDebug.importedProps.some(
+          (p) => p.model.userData.isBackgroundPlane,
+        ),
+      ),
+    )
+    .toBe(true);
   const matte = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
-    const prop = d.importedProps.find(p => p.model.userData.isBackgroundPlane);
-    return { basic: prop.model.material.isMeshBasicMaterial, z: prop.model.position.z, selected: d.selectedSceneObject === prop.model };
+    const prop = d.importedProps.find(
+      (p) => p.model.userData.isBackgroundPlane,
+    );
+    return {
+      basic: prop.model.material.isMeshBasicMaterial,
+      z: prop.model.position.z,
+      selected: d.selectedSceneObject === prop.model,
+    };
   });
   expect(matte).toEqual({ basic: true, z: -100, selected: true });
-  await page.evaluate(() => window.__filmSandboxDebug.deleteSelectedSceneObject());
-  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.importedProps.some(p => p.model.userData.isBackgroundPlane))).toBe(false);
+  await page.evaluate(() =>
+    window.__filmSandboxDebug.deleteSelectedSceneObject(),
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.__filmSandboxDebug.importedProps.some(
+          (p) => p.model.userData.isBackgroundPlane,
+        ),
+      ),
+    )
+    .toBe(false);
   expect(pageErrors).toEqual([]);
 });

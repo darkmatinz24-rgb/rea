@@ -147,14 +147,37 @@ function updateFog() {
     0.006 + (Math.max(0, Math.min(100, fogAmount)) / 100) * 0.014,
   );
 }
-function sampleBackgroundFogColor(texture){
- try{
-  const image=texture.image,w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;if(!w||!h)return;
-  const sample=document.createElement("canvas");sample.width=32;sample.height=16;const ctx=sample.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0,32,16);
-  const pixels=ctx.getImageData(0,0,32,16).data;let r=0,g=0,b=0,n=0;
-  for(let i=0;i<pixels.length;i+=4){if(pixels[i+3]<8)continue;r+=pixels[i];g+=pixels[i+1];b+=pixels[i+2];n++;}
-  if(!n)return;fogColor.setRGB(r/n/255,g/n/255,b/n/255).convertSRGBToLinear();updateFog();
- }catch(error){console.warn("Could not sample background image for fog color:",error);}
+function sampleBackgroundFogColor(texture) {
+  try {
+    const image = texture.image,
+      w = image.naturalWidth || image.width,
+      h = image.naturalHeight || image.height;
+    if (!w || !h) return;
+    const sample = document.createElement("canvas");
+    sample.width = 32;
+    sample.height = 16;
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(image, 0, 0, 32, 16);
+    const pixels = ctx.getImageData(0, 0, 32, 16).data;
+    let r = 0,
+      g = 0,
+      b = 0,
+      n = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] < 8) continue;
+      r += pixels[i];
+      g += pixels[i + 1];
+      b += pixels[i + 2];
+      n++;
+    }
+    if (!n) return;
+    fogColor
+      .setRGB(r / n / 255, g / n / 255, b / n / 255)
+      .convertSRGBToLinear();
+    updateFog();
+  } catch (error) {
+    console.warn("Could not sample background image for fog color:", error);
+  }
 }
 function createRain() {
   if (rain) return;
@@ -393,56 +416,203 @@ grid.position.y = 0.012;
 grid.material.transparent = true;
 grid.material.opacity = 0.24;
 scene.add(grid);
-let environmentRoot=null, environmentMeshes=[], environmentBaseCenter=new THREE.Vector3(), environmentBaseMinY=0, environmentMaxY=0;
-let skyboxTexture=null, floorTexture=null;
-function stageGroundHits(raycaster){return environmentRoot?raycaster.intersectObjects(environmentMeshes,true):raycaster.intersectObject(floor,false);}
-function applyEnvironmentScale(value){
- if(!environmentRoot)return; const scale=THREE.MathUtils.clamp(Number(value)||1,0.05,5);
- environmentRoot.scale.setScalar(scale); environmentRoot.position.set(-environmentBaseCenter.x*scale,-environmentBaseMinY*scale,-environmentBaseCenter.z*scale);
- environmentRoot.updateWorldMatrix(true,true); environmentMaxY=new THREE.Box3().setFromObject(environmentRoot).max.y;
- const out=document.querySelector("#environment-scale-value"); if(out)out.textContent=scale.toFixed(2)+"×";
+let environmentRoot = null,
+  environmentMeshes = [],
+  environmentBaseCenter = new THREE.Vector3(),
+  environmentBaseMinY = 0,
+  environmentMaxY = 0;
+let skyboxTexture = null,
+  floorTexture = null;
+function stageGroundHits(raycaster) {
+  return environmentRoot
+    ? raycaster.intersectObjects(environmentMeshes, true)
+    : raycaster.intersectObject(floor, false);
 }
-async function importEnvironment(file){
- if(!file||!/\.glb$/i.test(file.name))return showToast("Choose a .glb environment file.");
- try{
-  const gltf=await new GLTFLoader().parseAsync(await file.arrayBuffer(),""); const content=gltf.scene; content.updateWorldMatrix(true,true);
-  const bounds=new THREE.Box3().setFromObject(content); if(bounds.isEmpty())throw Error("The GLB contains no renderable geometry.");
-  const nextRoot=new THREE.Group(); nextRoot.name="Imported 3D Environment"; nextRoot.add(content);
-  const nextMeshes=[];
-  nextRoot.traverse(node=>{if(node.isMesh){node.castShadow=true;node.receiveShadow=true;nextMeshes.push(node);}});
-  if(!nextMeshes.length)throw Error("The GLB contains no meshes.");
-  if(environmentRoot){scene.remove(environmentRoot);disposeObjectResources(environmentRoot);}
-  environmentRoot=nextRoot; environmentMeshes=nextMeshes;
-  environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3())); environmentBaseMinY=bounds.min.y; scene.add(environmentRoot);
-  if(floorTexture){floor.material.map=null;floorTexture.dispose();floorTexture=null;floor.material.needsUpdate=true;}
-  floor.visible=false;grid.visible=false;applyEnvironmentScale(document.querySelector("#environment-scale")?.value||1);
-  document.querySelector("#floor-texture-controls").hidden=true;status.textContent="3D environment loaded · "+file.name;
- }catch(error){showToast("Environment import failed: "+error.message);console.error(error);}
+function applyEnvironmentScale(value) {
+  if (!environmentRoot) return;
+  const scale = THREE.MathUtils.clamp(Number(value) || 1, 0.05, 5);
+  environmentRoot.scale.setScalar(scale);
+  environmentRoot.position.set(
+    -environmentBaseCenter.x * scale,
+    -environmentBaseMinY * scale,
+    -environmentBaseCenter.z * scale,
+  );
+  environmentRoot.updateWorldMatrix(true, true);
+  environmentMaxY = new THREE.Box3().setFromObject(environmentRoot).max.y;
+  const out = document.querySelector("#environment-scale-value");
+  if (out) out.textContent = scale.toFixed(2) + "×";
 }
-function importSkybox(file){
- if(!file?.type.startsWith("image/"))return showToast("Choose a valid 360° image.");const url=URL.createObjectURL(file);
- new THREE.TextureLoader().load(url,texture=>{texture.mapping=THREE.EquirectangularReflectionMapping;texture.colorSpace=THREE.SRGBColorSpace;texture.needsUpdate=true;
-  if(skyboxTexture)skyboxTexture.dispose();
-  if(backgroundPlate){backgroundPlate.dispose();backgroundPlate=null;}
-  skyboxTexture=texture;scene.background=texture;scene.environment=texture;sampleBackgroundFogColor(texture);URL.revokeObjectURL(url);status.textContent="360° skybox applied · "+file.name;
- },undefined,error=>{URL.revokeObjectURL(url);showToast("Skybox failed to load.");console.error(error);});
+async function importEnvironment(file) {
+  if (!file || !/\.glb$/i.test(file.name))
+    return showToast("Choose a .glb environment file.");
+  try {
+    const gltf = await new GLTFLoader().parseAsync(
+      await file.arrayBuffer(),
+      "",
+    );
+    const content = gltf.scene;
+    content.updateWorldMatrix(true, true);
+    const bounds = new THREE.Box3().setFromObject(content);
+    if (bounds.isEmpty())
+      throw Error("The GLB contains no renderable geometry.");
+    const nextRoot = new THREE.Group();
+    nextRoot.name = "Imported 3D Environment";
+    nextRoot.add(content);
+    const nextMeshes = [];
+    nextRoot.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+        nextMeshes.push(node);
+      }
+    });
+    if (!nextMeshes.length) throw Error("The GLB contains no meshes.");
+    if (environmentRoot) {
+      scene.remove(environmentRoot);
+      disposeObjectResources(environmentRoot);
+    }
+    environmentRoot = nextRoot;
+    environmentMeshes = nextMeshes;
+    environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3()));
+    environmentBaseMinY = bounds.min.y;
+    scene.add(environmentRoot);
+    if (floorTexture) {
+      floor.material.map = null;
+      floorTexture.dispose();
+      floorTexture = null;
+      floor.material.needsUpdate = true;
+    }
+    floor.visible = false;
+    grid.visible = false;
+    applyEnvironmentScale(
+      document.querySelector("#environment-scale")?.value || 1,
+    );
+    document.querySelector("#floor-texture-controls").hidden = true;
+    status.textContent = "3D environment loaded · " + file.name;
+  } catch (error) {
+    showToast("Environment import failed: " + error.message);
+    console.error(error);
+  }
 }
-function importFloorTexture(file){
- if(environmentRoot)return showToast("Custom floor textures are available only on the default stage.");if(!file?.type.startsWith("image/"))return showToast("Choose a valid floor image.");
- const url=URL.createObjectURL(file);new THREE.TextureLoader().load(url,texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  const n=Number(document.querySelector("#floor-tiling")?.value||4);texture.repeat.set(n,n);if(floorTexture)floorTexture.dispose();floorTexture=texture;floor.material.map=texture;floor.material.color.set(0xffffff);floor.material.needsUpdate=true;
-  URL.revokeObjectURL(url);status.textContent="Floor texture applied · "+file.name;
- },undefined,error=>{URL.revokeObjectURL(url);showToast("Floor texture failed to load.");console.error(error);});
+function importSkybox(file) {
+  if (!file?.type.startsWith("image/"))
+    return showToast("Choose a valid 360° image.");
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(
+    url,
+    (texture) => {
+      texture.mapping = THREE.EquirectangularReflectionMapping;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.needsUpdate = true;
+      if (skyboxTexture) skyboxTexture.dispose();
+      if (backgroundPlate) {
+        backgroundPlate.dispose();
+        backgroundPlate = null;
+      }
+      skyboxTexture = texture;
+      scene.background = texture;
+      scene.environment = texture;
+      sampleBackgroundFogColor(texture);
+      URL.revokeObjectURL(url);
+      status.textContent = "360° skybox applied · " + file.name;
+    },
+    undefined,
+    (error) => {
+      URL.revokeObjectURL(url);
+      showToast("Skybox failed to load.");
+      console.error(error);
+    },
+  );
 }
-function applyFloorSurface(value){const n=THREE.MathUtils.clamp(Number(value)||0,0,100);floor.material.roughness=1-n/100;floor.material.metalness=n/100*.65;floor.material.needsUpdate=true;const out=document.querySelector("#floor-surface-value");if(out)out.textContent=n+"%";}
-function snapObjectToSurface(model,y){if(!model)return false;model.updateWorldMatrix(true,true);const b=new THREE.Box3().setFromObject(model);if(b.isEmpty())return false;model.position.y+=y-b.min.y;model.updateWorldMatrix(true,true);return true;}
-function importBackgroundPlane(file){
- if(!file?.type.startsWith("image/"))return showToast("Choose a valid background image.");const url=URL.createObjectURL(file);
- new THREE.TextureLoader().load(url,texture=>{texture.colorSpace=THREE.SRGBColorSpace;const plane=new THREE.Mesh(new THREE.PlaneGeometry(240,135),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,toneMapped:false}));
-  plane.name="Matte Painting · "+file.name;plane.position.set(0,32,-100);plane.userData.isBackgroundPlane=true;scene.add(plane);
-  importedProps.push({id:"background-plane-"+Date.now(),name:"Background · "+file.name,model:plane,kind:"native",attachment:{backgroundPlane:true},collisionBox:new THREE.Box3()});
-  renderWorldProps();if(!directorMode)setDirectorMode(true);setSelectedSceneObject(plane,"Prop");URL.revokeObjectURL(url);status.textContent="2.5D background plane added";
- },undefined,error=>{URL.revokeObjectURL(url);showToast("Background image failed to load.");console.error(error);});
+function importFloorTexture(file) {
+  if (environmentRoot)
+    return showToast(
+      "Custom floor textures are available only on the default stage.",
+    );
+  if (!file?.type.startsWith("image/"))
+    return showToast("Choose a valid floor image.");
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(
+    url,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      const n = Number(document.querySelector("#floor-tiling")?.value || 4);
+      texture.repeat.set(n, n);
+      if (floorTexture) floorTexture.dispose();
+      floorTexture = texture;
+      floor.material.map = texture;
+      floor.material.color.set(0xffffff);
+      floor.material.needsUpdate = true;
+      URL.revokeObjectURL(url);
+      status.textContent = "Floor texture applied · " + file.name;
+    },
+    undefined,
+    (error) => {
+      URL.revokeObjectURL(url);
+      showToast("Floor texture failed to load.");
+      console.error(error);
+    },
+  );
+}
+function applyFloorSurface(value) {
+  const n = THREE.MathUtils.clamp(Number(value) || 0, 0, 100);
+  floor.material.roughness = 1 - n / 100;
+  floor.material.metalness = (n / 100) * 0.65;
+  floor.material.needsUpdate = true;
+  const out = document.querySelector("#floor-surface-value");
+  if (out) out.textContent = n + "%";
+}
+function snapObjectToSurface(model, y) {
+  if (!model) return false;
+  model.updateWorldMatrix(true, true);
+  const b = new THREE.Box3().setFromObject(model);
+  if (b.isEmpty()) return false;
+  model.position.y += y - b.min.y;
+  model.updateWorldMatrix(true, true);
+  return true;
+}
+function importBackgroundPlane(file) {
+  if (!file?.type.startsWith("image/"))
+    return showToast("Choose a valid background image.");
+  const url = URL.createObjectURL(file);
+  new THREE.TextureLoader().load(
+    url,
+    (texture) => {
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 135),
+        new THREE.MeshBasicMaterial({
+          map: texture,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        }),
+      );
+      plane.name = "Matte Painting · " + file.name;
+      plane.position.set(0, 32, -100);
+      plane.userData.isBackgroundPlane = true;
+      scene.add(plane);
+      importedProps.push({
+        id: "background-plane-" + Date.now(),
+        name: "Background · " + file.name,
+        model: plane,
+        kind: "native",
+        attachment: { backgroundPlane: true },
+        collisionBox: new THREE.Box3(),
+      });
+      renderWorldProps();
+      if (!directorMode) setDirectorMode(true);
+      setSelectedSceneObject(plane, "Prop");
+      URL.revokeObjectURL(url);
+      status.textContent = "2.5D background plane added";
+    },
+    undefined,
+    (error) => {
+      URL.revokeObjectURL(url);
+      showToast("Background image failed to load.");
+      console.error(error);
+    },
+  );
 }
 const flash = new THREE.PointLight(0xffffff, 0, 9);
 flash.position.set(0, 3, 0);
@@ -1278,17 +1448,43 @@ function buildUI() {
     if (file) applyBackgroundImage(file);
     e.target.value = "";
   };
-  document.querySelector("#import-environment").onclick=()=>document.querySelector("#environment-file").click();
-  document.querySelector("#environment-file").onchange=e=>{const file=e.target.files?.[0];if(file)void importEnvironment(file);e.target.value="";};
-  document.querySelector("#environment-scale").oninput=e=>applyEnvironmentScale(e.target.value);
-  document.querySelector("#import-skybox").onclick=()=>document.querySelector("#skybox-file").click();
-  document.querySelector("#skybox-file").onchange=e=>{const file=e.target.files?.[0];if(file)importSkybox(file);e.target.value="";};
-  document.querySelector("#import-floor-texture").onclick=()=>document.querySelector("#floor-texture-file").click();
-  document.querySelector("#floor-texture-file").onchange=e=>{const file=e.target.files?.[0];if(file)importFloorTexture(file);e.target.value="";};
-  document.querySelector("#floor-tiling").oninput=e=>{const n=Number(e.target.value);if(floorTexture)floorTexture.repeat.set(n,n);document.querySelector("#floor-tiling-value").textContent=n+"×";};
-  document.querySelector("#floor-surface").oninput=e=>applyFloorSurface(e.target.value);
-  document.querySelector("#import-background-plane").onclick=()=>document.querySelector("#background-plane-file").click();
-  document.querySelector("#background-plane-file").onchange=e=>{const file=e.target.files?.[0];if(file)importBackgroundPlane(file);e.target.value="";};
+  document.querySelector("#import-environment").onclick = () =>
+    document.querySelector("#environment-file").click();
+  document.querySelector("#environment-file").onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) void importEnvironment(file);
+    e.target.value = "";
+  };
+  document.querySelector("#environment-scale").oninput = (e) =>
+    applyEnvironmentScale(e.target.value);
+  document.querySelector("#import-skybox").onclick = () =>
+    document.querySelector("#skybox-file").click();
+  document.querySelector("#skybox-file").onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) importSkybox(file);
+    e.target.value = "";
+  };
+  document.querySelector("#import-floor-texture").onclick = () =>
+    document.querySelector("#floor-texture-file").click();
+  document.querySelector("#floor-texture-file").onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) importFloorTexture(file);
+    e.target.value = "";
+  };
+  document.querySelector("#floor-tiling").oninput = (e) => {
+    const n = Number(e.target.value);
+    if (floorTexture) floorTexture.repeat.set(n, n);
+    document.querySelector("#floor-tiling-value").textContent = n + "×";
+  };
+  document.querySelector("#floor-surface").oninput = (e) =>
+    applyFloorSurface(e.target.value);
+  document.querySelector("#import-background-plane").onclick = () =>
+    document.querySelector("#background-plane-file").click();
+  document.querySelector("#background-plane-file").onchange = (e) => {
+    const file = e.target.files?.[0];
+    if (file) importBackgroundPlane(file);
+    e.target.value = "";
+  };
   document.querySelectorAll("[data-ground]").forEach((b) => {
     b.onclick = () => setGround(b.dataset.ground);
   });
@@ -2354,7 +2550,10 @@ function clampActorToFloor(actor) {
   );
   groundRaycaster.set(groundRayOrigin, groundRayDown);
   groundRaycaster.far = Math.max(10, groundRayOrigin.y + 2);
-  groundRaycaster.far = Math.max(groundRaycaster.far, environmentRoot ? environmentMaxY + groundRayOrigin.y + 10 : 10);
+  groundRaycaster.far = Math.max(
+    groundRaycaster.far,
+    environmentRoot ? environmentMaxY + groundRayOrigin.y + 10 : 10,
+  );
   const hit = stageGroundHits(groundRaycaster)[0];
   const groundY = hit?.point.y ?? (environmentRoot ? bounds.min.y : 0);
   const localMinY = bounds.min.y - actor.model.position.y;
@@ -2829,12 +3028,24 @@ if (new URLSearchParams(location.search).has("test")) {
       const actor = actors.get(actorId);
       return applyFootIK(actor, actor?.groundY ?? 0);
     },
-    get environmentRoot(){return environmentRoot;},
-    get environmentMeshes(){return environmentMeshes;},
-    get skyboxTexture(){return skyboxTexture;},
-    get floorTexture(){return floorTexture;},
-    get floor(){return floor;},
-    get grid(){return grid;},
+    get environmentRoot() {
+      return environmentRoot;
+    },
+    get environmentMeshes() {
+      return environmentMeshes;
+    },
+    get skyboxTexture() {
+      return skyboxTexture;
+    },
+    get floorTexture() {
+      return floorTexture;
+    },
+    get floor() {
+      return floor;
+    },
+    get grid() {
+      return grid;
+    },
     stageGroundHits,
     applyEnvironmentScale,
     importEnvironment,
