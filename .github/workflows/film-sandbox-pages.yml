@@ -1,3 +1,4 @@
+# Publishes only film-sandbox/ from main; manual runs are available in Actions.
 name: Deploy Film Sandbox to GitHub Pages
 
 on:
