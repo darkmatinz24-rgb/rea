@@ -402,7 +402,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
     timeout: 15000,
   });
-  await expect(page.locator("#world-props .asset-item")).toHaveCount(1, {
+  // Both the committed native crate and imported GLB prop survive reload.
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(2, {
     timeout: 15000,
   });
   await page.locator('[data-tab="actors"]').click();
@@ -954,7 +955,7 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     }
     actor.model.position.set(0, actor.model.position.y, 0);
     d.refreshActorCollision(actor);
-    const startBox = d.ensureActorCollision(actor).clone();
+    const startBox = d.refreshActorCollision(actor).clone();
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 3, 8),
       new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
