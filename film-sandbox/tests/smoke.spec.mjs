@@ -278,6 +278,24 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#spawn-wall")).toBeVisible();
   await page.locator("#spawn-crate").click();
   await expect(page.locator("#world-props .asset-item")).toHaveCount(1);
+  // Commit the spawned crate before using it as a collision obstacle. A
+  // pending placement preview is intentionally excluded from actor collision.
+  await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    d.camera.position.set(0, 12, 10);
+    d.camera.lookAt(0, 0, 0);
+    d.camera.updateMatrixWorld(true);
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    });
+  });
+  await expect
+    .poll(() => page.evaluate(() => !window.__filmSandboxDebug.placementPending))
+    .toBe(true);
   const floorClamp = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
@@ -923,18 +941,9 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
     )
     .toBe(2);
 
-  const environmentWall = await page.evaluate(async () => {
+  const environmentWall = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const THREE = d.THREE;
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 3, 8),
-      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
-    );
-    // The environment root is scaled to 2 earlier in this test.
-    wall.position.set(1, 1.5, 0);
-    d.environmentRoot.add(wall);
-    d.environmentRoot.updateWorldMatrix(true, true);
-    d.environmentMeshes.push(wall);
     const actor = d.actors.get("hero1");
     for (const [id, other] of d.actors) {
       if (id === "hero1") continue;
@@ -942,16 +951,42 @@ test("Phase 8 imports environments, raycasts grounding, skyboxes, floor maps and
       other.model.updateWorldMatrix(true, true);
     }
     actor.model.position.set(0, actor.model.position.y, 0);
+    d.refreshActorCollision(actor);
+    const startBox = d.ensureActorCollision(actor).clone();
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 3, 8),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+    );
+    d.environmentRoot.add(wall);
+    d.environmentRoot.updateWorldMatrix(true, true);
+    const wallMinX = startBox.max.x + 0.35;
+    const wallWorldCenter = new THREE.Vector3(
+      wallMinX + 0.2,
+      (startBox.min.y + startBox.max.y) * 0.5,
+      actor.model.position.z,
+    );
+    wall.position.copy(d.environmentRoot.worldToLocal(wallWorldCenter));
+    d.environmentRoot.updateWorldMatrix(true, true);
+    d.environmentMeshes.push(wall);
+    const delta = new THREE.Vector3(wallMinX + 2 - actor.model.position.x, 0, 0);
     const blocked = d.actorBlockedByEnvironment(
       actor,
-      actor.model.position.clone().add(new THREE.Vector3(4, 0, 0)),
-      new THREE.Vector3(4, 0, 0),
+      actor.model.position.clone().add(delta),
+      delta,
     );
-    d.tryMoveActor("hero1", [4, 0, 0]);
-    return { blocked, stoppedAt: actor.model.position.x };
+    d.tryMoveActor("hero1", delta.toArray());
+    return {
+      blocked,
+      stoppedAt: actor.model.position.x,
+      wallMinX,
+      actorStartMaxX: startBox.max.x,
+    };
   });
-  expect(environmentWall.blocked).toBe(true);
-  expect(environmentWall.stoppedAt).toBeLessThan(1.8);
+  expect(environmentWall.blocked, JSON.stringify(environmentWall)).toBe(true);
+  expect(
+    environmentWall.stoppedAt,
+    JSON.stringify(environmentWall),
+  ).toBeLessThan(environmentWall.wallMinX);
 
   const placement = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
