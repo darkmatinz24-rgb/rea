@@ -48,7 +48,7 @@ jobs:
 
       - name: Upload formatter patch
         if: always()
-        uses: actions/upload-artifact@ea0a6c6f7d6b1b5b9f2f6e0b8b7f9b2f3b7f8a9c # v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: phase7-format-patch
           path: phase7-format.patch
