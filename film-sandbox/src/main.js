@@ -563,12 +563,17 @@ function applyFloorSurface(value) {
   const out = document.querySelector("#floor-surface-value");
   if (out) out.textContent = n + "%";
 }
-function snapObjectToSurface(model, y) {
-  if (!model) return false;
+function snapObjectToSurface(model, point, normal = null, alignToSurface = false) {
+  if (!model || !point?.isVector3) return false;
+  if (alignToSurface && normal?.isVector3 && normal.lengthSq() > 0.5) {
+    const up = new THREE.Vector3(0, 1, 0);
+    model.quaternion.setFromUnitVectors(up, normal.clone().normalize());
+  }
+  model.position.copy(point);
   model.updateWorldMatrix(true, true);
-  const b = new THREE.Box3().setFromObject(model);
-  if (b.isEmpty()) return false;
-  model.position.y += y - b.min.y;
+  const bounds = new THREE.Box3().setFromObject(model);
+  if (bounds.isEmpty()) return false;
+  model.position.add(new THREE.Vector3(0, point.y - bounds.min.y, 0));
   model.updateWorldMatrix(true, true);
   return true;
 }
@@ -794,6 +799,7 @@ function setSelectedSceneObject(object, kind = null) {
     selectionHelper = null;
   }
 
+  syncTransformInspector();
   if (selectedSceneObject) {
     selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd);
     selectionHelper.material.depthTest = false;
@@ -995,8 +1001,14 @@ function raycastStage(event) {
     const hit = stageGroundHits(sceneRaycaster)[0];
     if (hit) {
       const pending = placementPending;
-      pending.object.position.set(hit.point.x, hit.point.y, hit.point.z);
-      snapObjectToSurface(pending.object, hit.point.y);
+      const worldNormal = hit.face?.normal
+        ? hit.face.normal.clone().applyMatrix3(
+            new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld),
+          ).normalize()
+        : new THREE.Vector3(0, 1, 0);
+      const align = pending.kind === "Prop" &&
+        document.querySelector("#align-to-surface")?.checked;
+      snapObjectToSurface(pending.object, hit.point, worldNormal, align);
       pending.object.visible = true;
       pending.object.updateWorldMatrix(true, true);
       placementPending = null;
@@ -1014,7 +1026,7 @@ function raycastStage(event) {
         refreshActorList();
         drawAnimations();
       } else if (pending.prop) {
-        ensurePropCollision(pending.prop);
+        ensurePropCollision(pending.prop, true);
       }
 
       setSelectedSceneObject(pending.object, pending.kind);
@@ -1497,6 +1509,19 @@ function buildUI() {
     void deleteSelectedSceneObject();
   document.querySelector("#director-mode-toggle").onclick = () =>
     setDirectorMode(!directorMode);
+  document.querySelectorAll("#transform-inspector input").forEach((input) => {
+    input.addEventListener("change", () => {
+      if (!selectedSceneObject) return;
+      const axis = input.dataset.axis;
+      const value = Number(input.value);
+      if (!Number.isFinite(value)) return syncTransformInspector();
+      if (input.dataset.group === "position") selectedSceneObject.position[axis] = value;
+      else if (input.dataset.group === "rotation") selectedSceneObject.rotation[axis] = THREE.MathUtils.degToRad(value);
+      else selectedSceneObject.scale[axis] = Math.max(0.001, value);
+      selectedSceneObject.updateWorldMatrix(true, true);
+      persistSelectedTransform();
+    });
+  });
   document.querySelectorAll("[data-transform-mode]").forEach((button) => {
     button.onclick = () => {
       transformControls.setMode(button.dataset.transformMode);
@@ -2586,12 +2611,59 @@ function ensureActorCollision(actor) {
   }
   return actor.collisionWorldBox;
 }
-function ensurePropCollision(prop) {
-  if (!prop.collisionBox || prop.collisionBox.isEmpty()) {
+function ensurePropCollision(prop, force = false) {
+  if (force || !prop.collisionBox || prop.collisionBox.isEmpty()) {
     prop.model.updateWorldMatrix(true, true);
     prop.collisionBox = new THREE.Box3().setFromObject(prop.model);
   }
   return prop.collisionBox;
+}
+function refreshActorCollision(actor) {
+  if (!actor) return null;
+  actor.model.updateWorldMatrix(true, true);
+  actor.collisionLocalBox = new THREE.Box3().setFromObject(actor.model);
+  actor.collisionLocalBox.translate(actor.model.position.clone().negate());
+  actor.collisionWorldBox = actor.collisionLocalBox.clone().translate(actor.model.position);
+  actor.resolvedMovementDelta ||= new THREE.Vector3();
+  actor.collisionCandidate ||= new THREE.Vector3();
+  actor.collisionAxisX ||= new THREE.Vector3();
+  actor.collisionAxisZ ||= new THREE.Vector3();
+  return actor.collisionWorldBox;
+}
+const environmentMoveRaycaster = new THREE.Raycaster();
+const environmentMoveOrigin = new THREE.Vector3();
+const environmentMoveDirection = new THREE.Vector3();
+const environmentMoveNormal = new THREE.Matrix3();
+function actorBlockedByEnvironment(actor, position, delta) {
+  if (!environmentRoot || !environmentMeshes.length) return false;
+  const horizontal = new THREE.Vector3(delta.x, 0, delta.z);
+  const distance = horizontal.length();
+  if (distance < 1e-6) return false;
+  environmentMoveDirection.copy(horizontal).normalize();
+  ensureActorCollision(actor);
+  const box = actor.collisionLocalBox;
+  const centerY = (box.min.y + box.max.y) * 0.5;
+  const halfWidth = Math.max(0.18, Math.min(box.max.x - box.min.x, box.max.z - box.min.z) * 0.28);
+  const side = new THREE.Vector3(-environmentMoveDirection.z, 0, environmentMoveDirection.x);
+  for (const offset of [-halfWidth, 0, halfWidth]) {
+    environmentMoveOrigin.set(
+      actor.model.position.x + side.x * offset,
+      actor.model.position.y + centerY,
+      actor.model.position.z + side.z * offset,
+    );
+    environmentMoveRaycaster.set(environmentMoveOrigin, environmentMoveDirection);
+    environmentMoveRaycaster.near = 0;
+    environmentMoveRaycaster.far = distance + halfWidth + 0.08;
+    const hits = environmentMoveRaycaster.intersectObjects(environmentMeshes, true);
+    for (const hit of hits) {
+      const normal = hit.face?.normal;
+      if (!normal) continue;
+      environmentMoveNormal.getNormalMatrix(hit.object.matrixWorld);
+      const worldNormal = normal.clone().applyMatrix3(environmentMoveNormal).normalize();
+      if (Math.abs(worldNormal.y) < 0.55 && hit.distance < distance + halfWidth * 0.5) return true;
+    }
+  }
+  return false;
 }
 function actorCollidesAt(actor, position) {
   const nextBox = actor.collisionWorldBox
@@ -2622,7 +2694,7 @@ function tryMoveActor(actor, delta) {
       .copy(actor.model.position)
       .add(step);
     target.y = Math.max(-actor.collisionLocalBox.min.y, target.y);
-    if (!actorCollidesAt(actor, target)) {
+    if (!actorCollidesAt(actor, target) && !actorBlockedByEnvironment(actor, target, step)) {
       actor.model.position.copy(target);
       continue;
     }
@@ -2869,9 +2941,91 @@ transformControls.addEventListener("dragging-changed", (event) => {
   transformDragging = event.value;
   controls.enabled = directorMode && !event.value;
 });
-transformControls.addEventListener("objectChange", () =>
-  selectionHelper?.update(),
-);
+let transformStart = null;
+function syncTransformInspector() {
+  const object = selectedSceneObject;
+  const fields = {
+    "transform-x": object?.position.x,
+    "transform-y": object?.position.y,
+    "transform-z": object?.position.z,
+    "rotation-x": object ? THREE.MathUtils.radToDeg(object.rotation.x) : null,
+    "rotation-y": object ? THREE.MathUtils.radToDeg(object.rotation.y) : null,
+    "rotation-z": object ? THREE.MathUtils.radToDeg(object.rotation.z) : null,
+    "scale-x": object?.scale.x,
+    "scale-y": object?.scale.y,
+    "scale-z": object?.scale.z,
+  };
+  for (const [id, value] of Object.entries(fields)) {
+    const input = document.querySelector("#" + id);
+    if (!input) continue;
+    input.disabled = value == null;
+    if (value != null) input.value = Number(value).toFixed(3);
+  }
+}
+function persistSelectedTransform() {
+  const object = selectedSceneObject;
+  if (!object) return;
+  object.updateWorldMatrix(true, true);
+  if (selectedSceneKind === "Character") {
+    const actor = [...actors.values()].find((item) => item.model === object);
+    if (actor) {
+      const previous = transformStart?.position || object.position.clone();
+      const delta = object.position.clone().sub(previous);
+      actor.def.spawn.pos = actor.def.spawn.pos.map((value, i) => value + delta.getComponent(i));
+      actor.def.transform = (actor.def.transform || []).map((key) => ({
+        ...key,
+        pos: (key.pos || actor.def.spawn.pos).map((value, i) => value + delta.getComponent(i)),
+      }));
+      refreshActorCollision(actor);
+      if (actor.def.id.startsWith("custom-character-")) {
+        void getAssetRecords().then((records) => {
+          const record = records.find((item) => item.id === actor.def.id);
+          if (record) return putAssetRecord({ ...record, transform: {
+            position: object.position.toArray(),
+            rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+            scale: object.scale.toArray(),
+          }, updatedAt: Date.now() });
+        }).catch((error) => showToast("Character transform could not be saved: " + error.message));
+      }
+    }
+  } else if (selectedSceneKind === "Prop") {
+    const prop = importedProps.find((item) => item.model === object);
+    if (prop) {
+      ensurePropCollision(prop, true);
+      if (prop.kind === "imported") {
+        void getAssetRecords().then((records) => {
+          const record = records.find((item) => item.id === prop.id);
+          if (record) return putAssetRecord({ ...record, transform: {
+            position: object.position.toArray(),
+            rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+            scale: object.scale.toArray(),
+          }, updatedAt: Date.now() });
+        }).catch((error) => showToast("Prop transform could not be saved: " + error.message));
+      }
+    }
+  }
+  transformStart = null;
+  syncTransformInspector();
+  selectionHelper?.update();
+}
+transformControls.addEventListener("mouseDown", () => {
+  transformStart = { position: selectedSceneObject?.position.clone() || null };
+});
+transformControls.addEventListener("objectChange", () => {
+  selectionHelper?.update();
+  if (selectedSceneObject) {
+    selectedSceneObject.updateWorldMatrix(true, true);
+    if (selectedSceneKind === "Prop") {
+      const prop = importedProps.find((item) => item.model === selectedSceneObject);
+      if (prop) ensurePropCollision(prop, true);
+    } else if (selectedSceneKind === "Character") {
+      const actor = [...actors.values()].find((item) => item.model === selectedSceneObject);
+      if (actor) refreshActorCollision(actor);
+    }
+    syncTransformInspector();
+  }
+});
+transformControls.addEventListener("mouseUp", persistSelectedTransform);
 
 let stagePointerStart = null;
 canvas.addEventListener("pointerdown", (event) => {
@@ -3053,6 +3207,8 @@ if (new URLSearchParams(location.search).has("test")) {
     importFloorTexture,
     importBackgroundPlane,
     snapObjectToSurface,
+    refreshActorCollision,
+    actorBlockedByEnvironment,
     raycastStage,
     spawnNativeProp,
     snapObjectToGround,
