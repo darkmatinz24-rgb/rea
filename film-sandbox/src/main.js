@@ -304,6 +304,7 @@ function createVFXPool() {
 const vfxPool = createVFXPool();
 let vfxCursor = 0;
 function spawnVFX(type, actorId = selected) {
+  if (directorMode) return false;
   const style = VFX[type],
     actor = actors.get(actorId) || actors.get(selected);
   if (!style || !actor) return false;
@@ -1058,7 +1059,7 @@ function buildUI() {
     animationCategory = e.target.value;
     drawAnimations();
   };
-  document.querySelector("#play").onclick = play;
+  document.querySelector("#play").onclick = () => { if (directorMode) setDirectorMode(false); else play(); };
   document.querySelector("#pause").onclick = pause;
   document.querySelector("#restart").onclick = restart;
   document.querySelector("#timeline").oninput = (e) => {
