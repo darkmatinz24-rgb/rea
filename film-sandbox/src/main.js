@@ -3085,19 +3085,29 @@ function persistAnimationSetup(target) {
       return false;
     });
 }
-function restoreAnimationSetup(target, setup) {
-  if (!target || !setup || !target.clips?.has(setup.clip)) return false;
-  if (!playAnimationTarget(target, setup.clip, 0, !!setup.loop)) return false;
-  const action = target.active;
-  if (!action) return false;
+function applyAnimationSetupState(target, setup) {
+  const action = target?.active;
+  if (!action || !setup) return false;
   action.time = THREE.MathUtils.clamp(
     Number(setup.time) || 0,
     0,
-    Math.max(0, target.clips.get(setup.clip).duration || 0),
+    Math.max(0, target.clips.get(setup.clip)?.duration || 0),
   );
   action.timeScale = THREE.MathUtils.clamp(Number(setup.speed) || 1, 0.05, 4);
+  action.setLoop(
+    setup.loop ? THREE.LoopRepeat : THREE.LoopOnce,
+    setup.loop ? Infinity : 1,
+  );
+  action.clampWhenFinished = !setup.loop;
   action.paused = !!setup.paused;
+  return true;
+}
+function restoreAnimationSetup(target, setup) {
+  if (!target || !setup || !target.clips?.has(setup.clip)) return false;
+  if (!playAnimationTarget(target, setup.clip, 0, !!setup.loop)) return false;
   target.animationSetup = { ...setup, version: 1 };
+  target.pendingAnimationSetup = target.animationSetup;
+  applyAnimationSetupState(target, target.pendingAnimationSetup);
   return true;
 }
 function restoreAnimationSetups() {
@@ -4537,6 +4547,10 @@ function loop(now) {
   for (const a of actors.values()) {
     restoreActorRestPose(a);
     a.mixer.update(elapsed);
+    if (a.pendingAnimationSetup) {
+      applyAnimationSetupState(a, a.pendingAnimationSetup);
+      a.pendingAnimationSetup = null;
+    }
     applyActorPoseOffsets(a);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
     if (
@@ -4555,7 +4569,13 @@ function loop(now) {
     clampActorToFloor(a);
     applyManualIKTargets(a);
   }
-  for (const prop of importedProps) prop.mixer?.update(elapsed);
+  for (const prop of importedProps) {
+    prop.mixer?.update(elapsed);
+    if (prop.pendingAnimationSetup) {
+      applyAnimationSetupState(prop, prop.pendingAnimationSetup);
+      prop.pendingAnimationSetup = null;
+    }
+  }
   if (!directorMode) {
     updateRain(elapsed);
     updateVFX(elapsed);
