@@ -50,3 +50,11 @@ The Actors panel's **Character Pose** section detects bones in the selected char
 The **IK Targets** controls expose compatible left/right hand and foot end-effectors. Enable a target to capture the current limb position, then edit its world-space X/Y/Z coordinates to move the hand or foot while a two-bone solver adjusts the connected joints. Targets persist with the actor transform. Automatic foot-grounding IK remains active when no manual foot target is enabled. Characters without a usable skeleton remain placeable and can still be surface-aligned, but skeletal and IK controls are disabled.
 
 Custom-character poses and transforms are stored with the character's IndexedDB asset record. Default cast pose and transform overrides are stored in this browser's local storage. These saves are device-local and are not synced between browsers.
+
+## Imported animation
+
+The Actors panel's animation controls discover embedded GLB clips for imported characters and animated props. Unnamed and duplicate clip names are assigned stable display labels. Select an animation target and clip to play, pause/resume, stop, restart, change loop behaviour, or adjust playback speed; switching actions uses a short cross-fade. Animated props use their own AnimationMixer and embedded node tracks.
+
+For skinned characters without embedded clips, the loader can use the optional canonical retarget package and its built-in animation sources after supported rig-name normalization. Rig diagnostics report bone/skinned-mesh counts, normalization status, and retarget coverage failures.
+
+**Current limitations:** this does not yet provide an import-source-GLB-to-selected-target-humanoid retarget workflow for arbitrary user-supplied animation files. Imported prop clips are manually playable but are not yet authored as timeline tracks. Character shot clips and manual overrides use the existing scene timeline, but clip assignments and playback position are not yet saved as a reusable animation setup.
