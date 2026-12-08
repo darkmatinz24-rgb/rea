@@ -3617,9 +3617,12 @@ function persistSelectedTransform() {
                     object.rotation.y,
                     object.rotation.z,
                   ],
+                  quaternion: object.quaternion.toArray(),
                   scale: object.scale.toArray(),
                   spawn: actor.def.spawn,
                   animationTransform: actor.def.transform,
+                  pose: actor.poseOffsets || {},
+                  surfaceAlignment: actor.def.surfaceAlignment || null,
                 },
                 updatedAt: Date.now(),
               });
