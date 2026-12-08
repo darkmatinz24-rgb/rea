@@ -3259,6 +3259,14 @@ function pause() {
 transformControls.addEventListener("dragging-changed", (event) => {
   transformDragging = event.value;
   controls.enabled = directorMode && !event.value;
+  const prop = selectedPhysicsProp();
+  if (physicsEnabled && prop) {
+    if (event.value) physicsSystem?.setEnabled(false);
+    else {
+      physicsSystem?.updateProp(prop);
+      physicsSystem?.setEnabled(true);
+    }
+  }
 });
 let transformStart = null;
 function syncTransformInspector() {
@@ -3420,7 +3428,14 @@ function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
-  if (physicsEnabled) physicsSystem?.step(elapsed);
+  if (physicsEnabled) {
+    physicsSystem?.step(elapsed);
+    if (
+      selectedPhysicsProp() &&
+      !document.querySelector("#transform-inspector")?.contains(document.activeElement)
+    )
+      syncTransformInspector();
+  }
   const step = 1 / shot.fps;
   accum += elapsed;
   if (playing && accum >= step) {
