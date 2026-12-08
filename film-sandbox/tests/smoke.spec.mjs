@@ -1728,7 +1728,7 @@ test("unified animation timeline authors and seeks character and prop clips", as
         return (
           actor.activeName === "Manual Move" &&
           actor.active.time > 0.35 &&
-          !actor.active.isFading()
+          actor.active._weightInterpolant === null
         );
       }),
     )
