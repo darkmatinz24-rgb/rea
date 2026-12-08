@@ -1666,10 +1666,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
     saveState.savedScenes,
     "Scene save diagnostic: " + JSON.stringify(saveState),
   ).not.toBeNull();
-  await expect(
-    page.locator("#scene-library option"),
-    "Scene library did not refresh after save: " + JSON.stringify(saveState),
-  ).toHaveCount(2, { timeout: 5000 });
+  expect(saveState.optionCount).toBe(1);
+  expect(await page.locator("#scene-library").inputValue()).toBe(
+    JSON.parse(saveState.savedScenes)[0].id,
+  );
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const debug = window.__filmSandboxDebug;
@@ -1679,9 +1679,12 @@ test("unified animation timeline authors and seeks character and prop clips", as
     );
   });
   await page.locator('[data-tab="scenes"]').click();
-  await expect(page.locator("#scene-library option")).toHaveCount(2, {
+  await expect(page.locator("#scene-library option")).toHaveCount(1, {
     timeout: 10000,
   });
+  await expect(page.locator("#scene-library")).toHaveValue(
+    JSON.parse(await page.evaluate(() => localStorage.getItem("film-sandbox-scenes-v1")))[0].id,
+  );
   await page.locator("#scene-load").click();
   await page.locator("#scene-apply").click();
 
