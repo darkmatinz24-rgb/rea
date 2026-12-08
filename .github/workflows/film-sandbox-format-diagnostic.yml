@@ -6,7 +6,7 @@ on:
       - feature/film-sandbox-ik-pose-keyframes
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   format-diagnostic:
@@ -17,7 +17,15 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Format changed Film Sandbox files and print exact diff
+      - name: Format and verify the two failing files
         run: |
           npx oxfmt --write film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
-          git diff -- film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+          npx oxfmt --check film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+      - name: Commit formatter output and remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+          git rm .github/workflows/film-sandbox-format-diagnostic.yml
+          git commit -m "style(film-sandbox): apply formatter output"
+          git push origin "HEAD:feature/film-sandbox-ik-pose-keyframes"
