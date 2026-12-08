@@ -1638,6 +1638,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await page.locator("#scene-asset-clip").selectOption("Manual Move");
   await page.locator("#scene-event-time").fill("1");
   await page.locator("#scene-add-event").click();
+  // A second event for the same clip on the same target exercises the
+  // same-action transition path rather than a normal clip-to-clip cross-fade.
+  await page.locator("#scene-event-time").fill("1.1");
+  await page.locator("#scene-add-event").click();
 
   const propId = await page.evaluate(
     () => window.__filmSandboxDebug.importedProps[0].id,
@@ -1651,7 +1655,7 @@ test("unified animation timeline authors and seeks character and prop clips", as
   const events = await page.evaluate(
     () => window.__filmSandboxDebug.shot.events,
   );
-  expect(events).toHaveLength(2);
+  expect(events).toHaveLength(3);
   expect(events[0]).toMatchObject({
     time: 1,
     type: "assetAnimation",
@@ -1660,6 +1664,13 @@ test("unified animation timeline authors and seeks character and prop clips", as
     clip: "Manual Move",
   });
   expect(events[1]).toMatchObject({
+    time: 1.1,
+    type: "assetAnimation",
+    targetType: "actor",
+    targetId: "custom-character-1",
+    clip: "Manual Move",
+  });
+  expect(events[2]).toMatchObject({
     time: 2,
     type: "assetAnimation",
     targetType: "prop",
@@ -1676,10 +1687,12 @@ test("unified animation timeline authors and seeks character and prop clips", as
       page.evaluate(() => {
         const actor =
           window.__filmSandboxDebug.actors.get("custom-character-1");
-        return actor.activeName === "Manual Move" && actor.active.time;
+        return actor.activeName === "Manual Move" &&
+          actor.active.time > 0.35 &&
+          !actor.active.isFading();
       }),
     )
-    .toBeGreaterThan(0.35);
+    .toBe(true);
   await page.locator("#timeline").evaluate((input) => {
     input.value = "2.5";
     input.dispatchEvent(new Event("input", { bubbles: true }));
