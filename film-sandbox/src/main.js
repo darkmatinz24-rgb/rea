@@ -2266,60 +2266,63 @@ function applyImportedAnimationToTarget() {
   const sourceClip = animationSourceAsset.animations.get(clipName);
   if (!sourceClip) return showToast("Select a valid source animation clip.");
   const retargetToolsPromise = import("@three-ws/retarget");
-  void retargetToolsPromise.then((retargetTools) => {
-    const result = retargetSourceClip({
-      sourceRoot: animationSourceAsset.scene,
-      targetRoot: target.model,
-      clip: sourceClip,
-      canonicalizeBoneName: animationSourceAsset.canonicalizeBoneName ||
-        retargetTools.canonicalizeBoneName,
-      retargetClip: SkeletonUtils.retargetClip,
-      minCoverage: retargetTools.MIN_COVERAGE || 0.5,
+  void retargetToolsPromise
+    .then((retargetTools) => {
+      const result = retargetSourceClip({
+        sourceRoot: animationSourceAsset.scene,
+        targetRoot: target.model,
+        clip: sourceClip,
+        canonicalizeBoneName:
+          animationSourceAsset.canonicalizeBoneName ||
+          retargetTools.canonicalizeBoneName,
+        retargetClip: SkeletonUtils.retargetClip,
+        minCoverage: retargetTools.MIN_COVERAGE || 0.5,
+      });
+      if (!result.clip) {
+        const detail = result.diagnostics
+          ? " Matched " +
+            result.diagnostics.matched +
+            "/" +
+            result.diagnostics.total +
+            " target bones (" +
+            Math.round(result.diagnostics.coverage * 100) +
+            "%)."
+          : "";
+        diagnosticsNode.textContent = result.error + detail;
+        showToast("Retargeting failed: " + result.error);
+        return;
+      }
+      const baseName = animationSourceAsset.name.replace(/\.glb$/i, "");
+      const name = baseName + " · " + clipName;
+      let uniqueName = name;
+      let suffix = 2;
+      while (target.clips.has(uniqueName))
+        uniqueName = name + " (" + suffix++ + ")";
+      result.clip.name = uniqueName;
+      target.clips.set(uniqueName, result.clip);
+      target.rigInfo = target.rigInfo || inspectImportedRig(target.model);
+      target.rigInfo.lastUserRetarget = result.diagnostics;
+      document.querySelector("#animation-clip").value = uniqueName;
+      diagnosticsNode.textContent =
+        "Retargeted " +
+        clipName +
+        " → " +
+        target.displayName +
+        " · " +
+        result.diagnostics.matched +
+        "/" +
+        result.diagnostics.total +
+        " bones (" +
+        Math.round(result.diagnostics.coverage * 100) +
+        "% coverage).";
+      drawAnimations();
+      document.querySelector("#animation-clip").value = uniqueName;
+      status.textContent = "Retargeted animation · " + uniqueName;
+    })
+    .catch((error) => {
+      diagnosticsNode.textContent = error.message;
+      showToast("Retargeting failed: " + error.message);
     });
-    if (!result.clip) {
-      const detail = result.diagnostics
-        ? " Matched " +
-          result.diagnostics.matched +
-          "/" +
-          result.diagnostics.total +
-          " target bones (" +
-          Math.round(result.diagnostics.coverage * 100) +
-          "%)."
-        : "";
-      diagnosticsNode.textContent = result.error + detail;
-      showToast("Retargeting failed: " + result.error);
-      return;
-    }
-    const baseName = animationSourceAsset.name.replace(/\.glb$/i, "");
-    const name = baseName + " · " + clipName;
-    let uniqueName = name;
-    let suffix = 2;
-    while (target.clips.has(uniqueName))
-      uniqueName = name + " (" + suffix++ + ")";
-    result.clip.name = uniqueName;
-    target.clips.set(uniqueName, result.clip);
-    target.rigInfo = target.rigInfo || inspectImportedRig(target.model);
-    target.rigInfo.lastUserRetarget = result.diagnostics;
-    document.querySelector("#animation-clip").value = uniqueName;
-    diagnosticsNode.textContent =
-      "Retargeted " +
-      clipName +
-      " → " +
-      target.displayName +
-      " · " +
-      result.diagnostics.matched +
-      "/" +
-      result.diagnostics.total +
-      " bones (" +
-      Math.round(result.diagnostics.coverage * 100) +
-      "% coverage).";
-    drawAnimations();
-    document.querySelector("#animation-clip").value = uniqueName;
-    status.textContent = "Retargeted animation · " + uniqueName;
-  }).catch((error) => {
-    diagnosticsNode.textContent = error.message;
-    showToast("Retargeting failed: " + error.message);
-  });
 }
 
 function getAnimationTarget(key = animationTargetKey) {
@@ -4463,8 +4466,18 @@ function applyPropAnimationTracks(time) {
       continue;
     }
     const key = String(event.time) + ":" + event.clip;
-    if (prop.timelineAnimationEventKey !== key || prop.activeName !== event.clip) {
-      if (!playAnimationTarget(prop, event.clip, event.fadeIn ?? 0.2, !!event.loop)) {
+    if (
+      prop.timelineAnimationEventKey !== key ||
+      prop.activeName !== event.clip
+    ) {
+      if (
+        !playAnimationTarget(
+          prop,
+          event.clip,
+          event.fadeIn ?? 0.2,
+          !!event.loop,
+        )
+      ) {
         prop.timelineAnimationEventKey = key;
         continue;
       }
@@ -4475,9 +4488,10 @@ function applyPropAnimationTracks(time) {
     const speed = THREE.MathUtils.clamp(Number(event.speed) || 1, 0.05, 4);
     const elapsed = Math.max(0, time - Number(event.time)) * speed;
     const duration = Math.max(0, clip.duration || 0);
-    const localTime = event.loop && duration > 0
-      ? elapsed % duration
-      : Math.min(elapsed, duration);
+    const localTime =
+      event.loop && duration > 0
+        ? elapsed % duration
+        : Math.min(elapsed, duration);
     prop.active.time = localTime;
     prop.active.timeScale = speed;
     prop.active.paused = !event.loop && duration > 0 && elapsed >= duration;
