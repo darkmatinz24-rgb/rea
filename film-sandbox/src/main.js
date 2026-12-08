@@ -3738,20 +3738,22 @@ function clampActorToFloor(actor) {
   );
   const hit = stageGroundHits(groundRaycaster)[0];
   const groundY = hit?.point.y ?? (environmentRoot ? bounds.min.y : 0);
-  const localMinY = bounds.min.y - actor.model.position.y;
-  actor.model.position.y = groundY - localMinY;
+  // Correct floor penetration without cancelling upward root motion from
+  // an animation clip (for example, a jump or a translated GLB root node).
+  const penetration = groundY - bounds.min.y;
+  if (penetration > 1e-5) actor.model.position.y += penetration;
   actor.groundY = groundY;
   actor.model.updateWorldMatrix(true, true);
   applyFootIK(actor, groundY);
   actor.groundWorldBox.setFromObject(actor.model);
-  // IK may slightly alter the animated bounds; re-seat the complete actor.
+  // IK may move the feet below the surface; only correct penetration.
   const residual = actor.groundWorldBox.min.y - groundY;
-  if (Math.abs(residual) > 1e-5) {
+  if (residual < -1e-5) {
     actor.model.position.y -= residual;
     actor.model.updateWorldMatrix(true, true);
     actor.groundWorldBox.setFromObject(actor.model);
   }
-  return Math.abs(actor.groundWorldBox.min.y - groundY) < 0.001;
+  return actor.groundWorldBox.min.y >= groundY - 0.001;
 }
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
