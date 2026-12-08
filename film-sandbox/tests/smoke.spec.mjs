@@ -1269,3 +1269,49 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
   expect(settled.y).toBeLessThan(before - 2);
   expect(pageErrors).toEqual([]);
 });
+
+test("Character Pose & Surface Placement exposes rig controls and aligns character roots to surface normals", async ({ page }) => {
+  test.setTimeout(90000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="actors"]').click();
+  await expect(page.locator("#character-pose-controls")).toBeVisible();
+  const rig = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    return { bones: actor.bones.length, legChains: actor.legIK.length };
+  });
+  expect(rig.bones).toBeGreaterThan(0);
+  await page.locator("#pose-bone").selectOption({ index: 0 });
+  await page.locator("#pose-rotation-x").fill("18");
+  await page.locator("#pose-rotation-x").dispatchEvent("change");
+  const posed = await page.evaluate(() => {
+    const actor = window.__filmSandboxDebug.actors.get("hero1");
+    return Object.keys(actor.poseOffsets).length;
+  });
+  expect(posed).toBe(1);
+  await page.locator("#pose-reset-all").click();
+  expect(await page.evaluate(() => Object.keys(window.__filmSandboxDebug.actors.get("hero1").poseOffsets).length)).toBe(0);
+
+  const aligned = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const point = new d.THREE.Vector3(2, 3, -1);
+    const normal = new d.THREE.Vector3(0.35, 0.92, 0.18).normalize();
+    const ok = d.alignCharacterToSurface(actor, point, normal);
+    const up = new d.THREE.Vector3(0, 1, 0).applyQuaternion(actor.model.quaternion).normalize();
+    const bounds = new d.THREE.Box3().setFromObject(actor.model);
+    const center = bounds.getCenter(new d.THREE.Vector3());
+    const half = bounds.getSize(new d.THREE.Vector3()).multiplyScalar(0.5);
+    const support = half.x * Math.abs(normal.x) + half.y * Math.abs(normal.y) + half.z * Math.abs(normal.z);
+    const planeGap = center.dot(normal) - support - point.dot(normal);
+    return { ok, alignment: up.dot(normal), planeGap, saved: !!actor.def.surfaceAlignment };
+  });
+  expect(aligned.ok).toBe(true);
+  expect(aligned.alignment).toBeGreaterThan(0.999);
+  expect(Math.abs(aligned.planeGap)).toBeLessThan(0.02);
+  expect(aligned.saved).toBe(true);
+  expect(pageErrors).toEqual([]);
+});
