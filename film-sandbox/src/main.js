@@ -2924,9 +2924,16 @@ function setupActorRig(actor) {
   actor.armIK = [];
   actor.ikTargets = { ...(actor.def.ikTargets || {}) };
   for (const side of ["left", "right"]) {
-    const upper = findRigBone(actor.model, side + "upleg");
-    const lower = findRigBone(actor.model, side + "leg");
-    const foot = findRigBone(actor.model, side + "foot");
+    const sideCode = side === "left" ? "l" : "r";
+    const upper =
+      findRigBone(actor.model, side + "upleg") ||
+      findRigBone(actor.model, "upperleg" + sideCode);
+    const lower =
+      findRigBone(actor.model, side + "leg") ||
+      findRigBone(actor.model, "lowerleg" + sideCode);
+    const foot =
+      findRigBone(actor.model, side + "foot") ||
+      findRigBone(actor.model, "foot" + sideCode);
     if (!upper || !lower || !foot) continue;
     const hip = upper.getWorldPosition(new THREE.Vector3());
     const knee = lower.getWorldPosition(new THREE.Vector3());
@@ -2959,11 +2966,18 @@ function setupActorRig(actor) {
     });
   }
   for (const side of ["left", "right"]) {
-    const upper = findRigBone(actor.model, side + "arm");
+    const sideCode = side === "left" ? "l" : "r";
+    const upper =
+      findRigBone(actor.model, side + "arm") ||
+      findRigBone(actor.model, "upperarm" + sideCode);
     const lower =
       findRigBone(actor.model, side + "forearm") ||
-      findRigBone(actor.model, side + "lowerarm");
-    const hand = findRigBone(actor.model, side + "hand");
+      findRigBone(actor.model, side + "lowerarm") ||
+      findRigBone(actor.model, "lowerarm" + sideCode);
+    const hand =
+      findRigBone(actor.model, side + "hand") ||
+      findRigBone(actor.model, "palm2" + sideCode) ||
+      findRigBone(actor.model, "palm1" + sideCode);
     if (!upper || !lower || !hand) continue;
     const shoulder = upper.getWorldPosition(new THREE.Vector3());
     const elbow = lower.getWorldPosition(new THREE.Vector3());
