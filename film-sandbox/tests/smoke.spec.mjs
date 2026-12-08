@@ -1353,10 +1353,37 @@ test(
       const leg = actor.legIK?.[0];
       const poseBone = actor.bones.find((bone) => bone.userData.poseKey);
       if (!arm || !leg || !poseBone) {
+        const normalizedNames = actor.bones.map((bone) =>
+          String(bone.name || "").replace(/[^a-z0-9]/gi, "").toLowerCase(),
+        );
+        const candidate = (suffix) =>
+          actor.bones.find((bone) =>
+            String(bone.name || "")
+              .replace(/[^a-z0-9]/gi, "")
+              .toLowerCase()
+              .endsWith(suffix),
+          );
+        const upper = candidate("leftarm");
+        const lower = candidate("leftforearm") || candidate("leftlowerarm");
+        const hand = candidate("lefthand");
+        const distance = (a, b) =>
+          a && b
+            ? a.getWorldPosition(new d.THREE.Vector3()).distanceTo(
+                b.getWorldPosition(new d.THREE.Vector3()),
+              )
+            : null;
         return {
           arm: !!arm,
           leg: !!leg,
           poseBone: !!poseBone,
+          boneNames: normalizedNames,
+          armCandidates: {
+            upper: upper?.name || null,
+            lower: lower?.name || null,
+            hand: hand?.name || null,
+            upperLength: distance(upper, lower),
+            lowerLength: distance(lower, hand),
+          },
         };
       }
       arm.endBone.getWorldPosition(arm.ankle);
@@ -1378,8 +1405,8 @@ test(
       const value = actor.poseOffsets[poseKey][0];
       return { arm: !!arm, leg: !!leg, value, handMoved };
     });
-    expect(result.arm).toBe(true);
-    expect(result.leg).toBe(true);
+    expect(result.arm, JSON.stringify(result)).toBe(true);
+    expect(result.leg, JSON.stringify(result)).toBe(true);
     expect(result.value).toBeCloseTo(10, 3);
     expect(result.handMoved).toBeGreaterThan(0.001);
   },
