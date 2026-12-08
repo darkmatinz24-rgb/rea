@@ -1652,6 +1652,25 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await page.locator("#scene-add-event").click();
   await page.locator("#scene-apply").click();
 
+  // Persist the unified timeline with its imported targets and verify that
+  // both the scene events and the target assets survive a full page reload.
+  await page.locator("#scene-save").click();
+  await expect(page.locator("#scene-library option")).toHaveCount(2, {
+    timeout: 5000,
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const debug = window.__filmSandboxDebug;
+    return debug?.actors?.has("custom-character-1") &&
+      debug?.importedProps?.length === 1;
+  });
+  await page.locator('[data-tab="scenes"]').click();
+  await expect(page.locator("#scene-library option")).toHaveCount(2, {
+    timeout: 10000,
+  });
+  await page.locator("#scene-load").click();
+  await page.locator("#scene-apply").click();
+
   const events = await page.evaluate(
     () => window.__filmSandboxDebug.shot.events,
   );
