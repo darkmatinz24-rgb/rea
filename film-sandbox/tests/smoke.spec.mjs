@@ -310,11 +310,12 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.waitForTimeout(250);
   // Read world-space position because glTF node transforms may be nested.
   expect(
-    await page.evaluate(() =>
-      window.__filmSandboxDebug.actors
-        .get("custom-character-1")
-        .model.getObjectByName("PersistentTestMesh")
-        .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y,
+    await page.evaluate(
+      () =>
+        window.__filmSandboxDebug.actors
+          .get("custom-character-1")
+          .model.getObjectByName("PersistentTestMesh")
+          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y,
     ),
   ).toBeGreaterThan(0.05);
   await page.locator("#animation-pause").click();
@@ -479,10 +480,13 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       const prop = window.__filmSandboxDebug.importedProps.find((item) =>
         item.name.includes("persistent-prop"),
       );
-      return prop.activeName === "Manual Move" &&
+      return (
+        prop.activeName === "Manual Move" &&
         prop.model
           .getObjectByName("PersistentTestMesh")
-          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y > 0.05;
+          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y >
+          0.05
+      );
     }),
   ).toBe(true);
 

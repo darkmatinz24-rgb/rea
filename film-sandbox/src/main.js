@@ -2360,7 +2360,9 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     let retargetTools = null;
     let rigNormalization = {
       applied: false,
-      reason: hasSkinnedRig ? "Retarget package unavailable" : "No skinned rig in GLB",
+      reason: hasSkinnedRig
+        ? "Retarget package unavailable"
+        : "No skinned rig in GLB",
     };
     if (hasSkinnedRig) {
       try {
