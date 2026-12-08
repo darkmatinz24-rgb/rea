@@ -1666,9 +1666,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
     saveState.savedScenes,
     "Scene save diagnostic: " + JSON.stringify(saveState),
   ).not.toBeNull();
-  await expect(page.locator("#scene-library option")).toHaveCount(2, {
-    timeout: 5000,
-  });
+  await expect(
+    page.locator("#scene-library option"),
+    "Scene library did not refresh after save: " + JSON.stringify(saveState),
+  ).toHaveCount(2, { timeout: 5000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const debug = window.__filmSandboxDebug;
