@@ -1337,7 +1337,7 @@ test("Character Pose & Surface Placement exposes rig controls and aligns charact
 });
 
 test("Character IK targets solve limb chains and pose keyframes interpolate", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/?test");
   await page.waitForFunction(() => window.__filmSandboxDebug?.actors?.size >= 2);
   await page.locator('[data-tab="actors"]').click();
   const result = await page.evaluate(() => {
