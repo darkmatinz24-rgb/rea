@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1249,6 +1248,7 @@ function refreshActorList() {
       a.def.label || (id === "hero1" ? "Hero" : id === "enemy1" ? "Enemy" : id);
     b.onclick = () => {
       selected = id;
+      animationTargetKey = "actor:" + id;
       setSelectedSceneObject(a.model, "Character");
       actorBox
         .querySelectorAll(".actor-choice")
@@ -2016,7 +2016,10 @@ function drawAnimations() {
   for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = !names.length;
   const info = document.createElement("p");
   info.className = "asset-empty";
-  info.textContent = names.length ? names.length + " clip(s) · " + target.kind + " · " + (target.activeName ? "Active: " + target.activeName : "Ready") : "This asset has no embedded clips. Automatic retargeting is not available for this rig yet.";
+  const rig = target.kind === "actor" ? target.rigInfo : null;
+  info.textContent = names.length
+    ? names.length + " clip(s) · " + target.kind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
+    : "No playable clips detected. This asset has " + (rig?.bones ?? 0) + " bones and " + (rig?.skinnedMeshes ?? 0) + " skinned meshes; automatic retargeting may require a compatible source rig.";
   box.append(info);
   const a = actors.get(selected);
   if (!a) return;
@@ -2072,14 +2075,31 @@ function prepareImportedModel(model) {
     }
   });
 }
+function createClipRegistry(animations = []) {
+  const clips = new Map();
+  for (const [index, clip] of animations.entries()) {
+    const base = String(clip.name || "Animation " + (index + 1)).trim() || "Animation " + (index + 1);
+    let name = base;
+    let suffix = 2;
+    while (clips.has(name)) name = base + " (" + suffix++ + ")";
+    clips.set(name, clip);
+  }
+  return clips;
+}
 async function loadCharacterAsset(blob, name, id, persist = false) {
   const loader = new GLTFLoader();
   try {
     const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
     const model = gltf.scene;
     prepareImportedModel(model);
-    const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
+    const clips = createClipRegistry(gltf.animations);
     if (!clips.size) {
+      let retargetTools = null;
+      try {
+        retargetTools = await import("@three-ws/retarget");
+      } catch (error) {
+        console.warn("Optional animation retargeter unavailable:", error);
+      }
       const canonicalSources = [
         { name: "Idle", file: "idle.json" },
         { name: "Walking", file: "walk.json" },
@@ -2094,8 +2114,9 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
             );
             if (!response.ok)
               throw new Error("Animation source unavailable: " + source.file);
-            const clip = parseClipJSON(await response.json(), source.name);
-            const result = retargetClipToObject(clip, model);
+            if (!retargetTools) return null;
+            const clip = retargetTools.parseClipJSON(await response.json(), source.name);
+            const result = retargetTools.retargetClipToObject(clip, model);
             if (!result.clip) {
               console.warn(
                 "Retarget coverage too low for",
@@ -2141,6 +2162,14 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       mixer: Object.assign(new THREE.AnimationMixer(model), {
         timeScale: slowMotion ? 0.2 : 1.0,
       }),
+      rigInfo: (() => {
+        let bones = 0, skinnedMeshes = 0;
+        model.traverse((node) => {
+          if (node.isBone) bones++;
+          if (node.isSkinnedMesh) skinnedMeshes++;
+        });
+        return { bones, skinnedMeshes, clips: clips.size };
+      })(),
       clips,
       actions: new Map(),
       active: null,
@@ -2167,6 +2196,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       }
     }
     selected = actorId;
+    animationTargetKey = "actor:" + actorId;
     if (persist) {
       if (!directorMode) setDirectorMode(true);
       placementPending = { object: model, kind: "Character", actor };
@@ -2205,7 +2235,7 @@ async function addImportedProp(
     model.position.set(0, 0, 0);
     model.visible = !persist;
     scene.add(model);
-    const clips = new Map(gltf.animations.map((clip, index) => [clip.name || "Animation " + (index + 1), clip]));
+    const clips = createClipRegistry(gltf.animations);
     const prop = {
       id: id || "imported-prop-" + Date.now(),
       name,
