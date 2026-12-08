@@ -1760,6 +1760,46 @@ function buildUI() {
     animationCategory = e.target.value;
     drawAnimations();
   };
+  document.querySelector("#animation-target").onchange = (e) => {
+    animationTargetKey = e.target.value;
+    drawAnimations();
+  };
+  document.querySelector("#animation-play").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    const name = document.querySelector("#animation-clip").value;
+    if (!target || !name) return;
+    playAnimationTarget(target, name, 0.18, document.querySelector("#animation-loop").checked);
+    const action = target.actions.get(name);
+    if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
+    status.textContent = "Playing " + name + " · " + target.name;
+  };
+  document.querySelector("#animation-pause").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (!target?.active) return;
+    target.active.paused = !target.active.paused;
+    document.querySelector("#animation-pause").textContent = target.active.paused ? "Resume" : "Pause";
+  };
+  document.querySelector("#animation-stop").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (!target?.active) return;
+    target.active.stop();
+    target.active = null;
+    target.activeName = null;
+    status.textContent = "Animation stopped";
+  };
+  document.querySelector("#animation-restart").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    const name = document.querySelector("#animation-clip").value;
+    if (!target || !name) return;
+    playAnimationTarget(target, name, 0, document.querySelector("#animation-loop").checked);
+    const action = target.actions.get(name);
+    if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
+  };
+  document.querySelector("#animation-speed").oninput = (e) => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (target?.active) target.active.timeScale = Number(e.target.value) || 1;
+    document.querySelector("#animation-speed-value").textContent = Number(e.target.value).toFixed(2) + "×";
+  };
   document.querySelector("#play").onclick = () => {
     if (directorMode) setDirectorMode(false);
     else play();
@@ -1906,20 +1946,65 @@ function stopRecording() {
     pause();
   }
 }
+function getAnimationTarget(key = animationTargetKey) {
+  if (!key) return null;
+  if (key.startsWith("actor:")) {
+    const actor = actors.get(key.slice(6));
+    return actor ? { ...actor, kind: "actor", name: actor.def.label || actor.def.id } : null;
+  }
+  if (key.startsWith("prop:")) {
+    const prop = importedProps.find((item) => item.id === key.slice(5));
+    return prop?.mixer ? { ...prop, kind: "prop", name: prop.name } : null;
+  }
+  return null;
+}
+function animationTargetOptions() {
+  return [
+    ...[...actors.values()].map((actor) => ({ value: "actor:" + actor.def.id, label: (actor.def.label || actor.def.id) + " · Character" })),
+    ...importedProps.filter((prop) => prop.mixer && prop.clips.size).map((prop) => ({ value: "prop:" + prop.id, label: prop.name + " · Animated object" })),
+  ];
+}
 function drawAnimations() {
   const box = document.querySelector("#animation-actions");
   box.replaceChildren();
-  const a = actors.get(selected);
-  if (!a) {
+  const targetSelect = document.querySelector("#animation-target");
+  const clipSelect = document.querySelector("#animation-clip");
+  const options = animationTargetOptions();
+  const previousTarget = animationTargetKey;
+  targetSelect.replaceChildren();
+  for (const option of options) targetSelect.add(new Option(option.label, option.value));
+  if (options.some((option) => option.value === previousTarget)) targetSelect.value = previousTarget;
+  else {
+    targetSelect.value = actors.has(selected) ? "actor:" + selected : (options[0]?.value || "");
+    animationTargetKey = targetSelect.value;
+  }
+  const target = getAnimationTarget(animationTargetKey);
+  clipSelect.replaceChildren();
+  if (!target) {
+    clipSelect.add(new Option("No animated assets available", ""));
+    for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = true;
     const empty = document.createElement("p");
     empty.className = "asset-empty";
-    empty.textContent = "Import a character to add performance controls.";
+    empty.textContent = "Import a character or animated GLB object to inspect its animation clips.";
     box.append(empty);
     return;
   }
+  const names = [...target.clips.keys()];
+  if (!names.length) clipSelect.add(new Option("No embedded animation clips", ""));
+  else {
+    for (const name of names) clipSelect.add(new Option(name, name));
+    if (target.activeName && target.clips.has(target.activeName)) clipSelect.value = target.activeName;
+  }
+  for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = !names.length;
+  const info = document.createElement("p");
+  info.className = "asset-empty";
+  info.textContent = names.length ? names.length + " clip(s) · " + target.kind + " · " + (target.activeName ? "Active: " + target.activeName : "Ready") : "This asset has no embedded clips. Automatic retargeting is not available for this rig yet.";
+  box.append(info);
+  const a = actors.get(selected);
+  if (!a) return;
   const categories = {
     locomotion: [
-      { label: "Idle", match: (n) => /^idle/i.test(n), loop: true },
+      { label: "Idle", match: (n) => /idle/i.test(n), loop: true },
       { label: "Walk", match: (n) => /walk|walking/i.test(n), loop: true },
       { label: "Run", match: (n) => /run|running/i.test(n), loop: true },
     ],
@@ -1940,20 +2025,13 @@ function drawAnimations() {
     b.className = "action-button";
     b.textContent = item.label;
     b.disabled = !name;
-    b.title = name
-      ? "Play " + name
-      : "This character has no " + item.label + " clip";
+    b.title = name ? "Play " + name : "This character has no " + item.label + " clip";
     b.onclick = () => {
-      actorOverrides.set(selected, {
-        name,
-        until:
-          a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
-      });
+      actorOverrides.set(selected, { name, until: a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity });
       playActor(a, name, 0.18, item.loop === true);
       status.textContent = selected + " · " + item.label + " override";
-      box
-        .querySelectorAll("button")
-        .forEach((x) => x.classList.toggle("active", x === b));
+      box.querySelectorAll(".action-button").forEach((x) => x.classList.toggle("active", x === b));
+      clipSelect.value = name;
     };
     box.append(b);
   });
@@ -2109,12 +2187,18 @@ async function addImportedProp(
     model.position.set(0, 0, 0);
     model.visible = !persist;
     scene.add(model);
+    const clips = new Map(gltf.animations.map((clip, index) => [clip.name || "Animation " + (index + 1), clip]));
     const prop = {
       id: id || "imported-prop-" + Date.now(),
       name,
       model,
       kind: "imported",
       attachment,
+      clips,
+      mixer: clips.size ? new THREE.AnimationMixer(model) : null,
+      actions: new Map(),
+      active: null,
+      activeName: null,
       physics: { type: "dynamic", mass: 1, friction: 0.7, restitution: 0.05 },
       collisionBox: new THREE.Box3(),
     };
@@ -2143,7 +2227,8 @@ async function addImportedProp(
     }
     renderWorldProps();
     renderAttachmentControls();
-    status.textContent = "Imported prop · " + name;
+    drawAnimations();
+    status.textContent = "Imported prop · " + name + (clips.size ? " · " + clips.size + " animation clip(s)" : "");
     return prop;
   } catch (error) {
     console.error(error);
@@ -2515,22 +2600,28 @@ function updateLocatorPing(now) {
       (node === locatorPing.group.children[0] ? 0.95 : 0.32) * (1 - t);
   });
 }
-function playActor(a, name, fade = 0.2, loop = false) {
-  const clip = a.clips.get(name);
-  if (!clip) {
+function playAnimationTarget(target, name, fade = 0.2, loop = false) {
+  const clip = target?.clips?.get(name);
+  if (!target?.mixer || !clip) {
     status.textContent = "Animation not found: " + name;
-    return;
+    return false;
   }
-  const next = a.mixer.clipAction(clip);
+  const next = target.actions.get(name) || target.mixer.clipAction(clip);
+  target.actions.set(name, next);
   next.reset();
   next.enabled = true;
+  next.paused = false;
   next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
   next.clampWhenFinished = !loop;
-  next.fadeIn(fade);
-  a.active?.fadeOut(fade);
+  next.fadeIn(Math.max(0, fade));
+  target.active?.fadeOut(Math.max(0, fade));
   next.play();
-  a.active = next;
-  a.activeName = name;
+  target.active = next;
+  target.activeName = name;
+  return true;
+}
+function playActor(a, name, fade = 0.2, loop = false) {
+  return playAnimationTarget(a, name, fade, loop);
 }
 function ease(t, type) {
   return type === "inOut"
@@ -3208,6 +3299,7 @@ function getSpeedRampScale(time = playhead) {
 function updateMixerTimeScales() {
   const scale = (slowMotion ? 0.2 : 1) * getSpeedRampScale();
   for (const actor of actors.values()) actor.mixer.timeScale = scale;
+  for (const prop of importedProps) if (prop.mixer) prop.mixer.timeScale = scale;
   return scale;
 }
 function applyTime(t, force = false) {
@@ -3503,6 +3595,7 @@ function loop(now) {
     }
     clampActorToFloor(a);
   }
+  for (const prop of importedProps) prop.mixer?.update(elapsed);
   if (!directorMode) {
     updateRain(elapsed);
     updateVFX(elapsed);
