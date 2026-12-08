@@ -3219,7 +3219,10 @@ function applyManualIKTargets(actor) {
     solveTwoBoneIK(chain, new THREE.Vector3(...position));
     changed = true;
   }
-  if (changed) actor.model.updateWorldMatrix(true, true);
+  if (changed) {
+    actor.model.updateWorldMatrix(true, true);
+    refreshActorCollision(actor);
+  }
   return changed;
 }
 function syncIKInspector() {
@@ -3299,7 +3302,10 @@ function applyActorPoseKeyframes(actor, time) {
     if (item.time <= time) before = item;
     if (item.time >= time) { after = item; break; }
   }
-  if (!before) return false;
+  if (!before) {
+    actor.poseOffsets = clonePose(actor.def.pose || {});
+    return true;
+  }
   if (!after) after = before;
   const base = actor.def.pose || {};
   const union = new Set([...Object.keys(base), ...Object.keys(before.pose), ...Object.keys(after.pose)]);
