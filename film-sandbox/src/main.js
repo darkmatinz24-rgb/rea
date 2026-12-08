@@ -1769,7 +1769,7 @@ function buildUI() {
     const target = getAnimationTarget(animationTargetKey);
     const name = document.querySelector("#animation-clip").value;
     if (!target || !name) return;
-    if (target.kind === "actor") {
+    if (target.animationTargetKind === "actor") {
       actorOverrides.set(target.def.id, {
         name,
         until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
@@ -1778,7 +1778,7 @@ function buildUI() {
     playAnimationTarget(target, name, 0.18, document.querySelector("#animation-loop").checked);
     const action = target.actions.get(name);
     if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
-    status.textContent = "Playing " + name + " · " + target.name;
+    status.textContent = "Playing " + name + " · " + target.displayName;
   };
   document.querySelector("#animation-pause").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
@@ -1798,7 +1798,7 @@ function buildUI() {
     const target = getAnimationTarget(animationTargetKey);
     const name = document.querySelector("#animation-clip").value;
     if (!target || !name) return;
-    if (target.kind === "actor") {
+    if (target.animationTargetKind === "actor") {
       actorOverrides.set(target.def.id, {
         name,
         until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
@@ -1964,14 +1964,15 @@ function getAnimationTarget(key = animationTargetKey) {
   if (key.startsWith("actor:")) {
     const actor = actors.get(key.slice(6));
     if (!actor) return null;
-    actor.kind = "actor";
-    actor.name = actor.def.label || actor.def.id;
+    actor.animationTargetKind = "actor";
+    actor.displayName = actor.def.label || actor.def.id;
     return actor;
   }
   if (key.startsWith("prop:")) {
     const prop = importedProps.find((item) => item.id === key.slice(5));
     if (!prop?.mixer) return null;
-    prop.kind = "prop";
+    prop.animationTargetKind = "prop";
+    prop.displayName = prop.name;
     return prop;
   }
   return null;
@@ -2016,9 +2017,9 @@ function drawAnimations() {
   for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = !names.length;
   const info = document.createElement("p");
   info.className = "asset-empty";
-  const rig = target.kind === "actor" ? target.rigInfo : null;
+  const rig = target.animationTargetKind === "actor" ? target.rigInfo : null;
   info.textContent = names.length
-    ? names.length + " clip(s) · " + target.kind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
+    ? names.length + " clip(s) · " + target.animationTargetKind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
     : "No playable clips detected. This asset has " + (rig?.bones ?? 0) + " bones and " + (rig?.skinnedMeshes ?? 0) + " skinned meshes; automatic retargeting may require a compatible source rig.";
   box.append(info);
   const a = actors.get(selected);
