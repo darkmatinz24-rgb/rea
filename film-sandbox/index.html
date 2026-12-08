@@ -726,7 +726,8 @@
           </div>
           <div class="control-section">
             <div class="section-title">
-              <strong>IK TARGETS</strong><span>HAND / FOOT CONTROL</span>
+              <strong>IK TARGETS</strong>
+              <span>HAND / FOOT CONTROL</span>
             </div>
             <label class="field-label" for="ik-target-limb">SELECT LIMB</label>
             <select id="ik-target-limb" class="studio-select">
@@ -736,12 +737,30 @@
               <option value="rightFoot">Right Foot</option>
             </select>
             <div class="transform-fields">
-              <label>X<input id="ik-target-x" type="number" step="0.05" disabled /></label>
-              <label>Y<input id="ik-target-y" type="number" step="0.05" disabled /></label>
-              <label>Z<input id="ik-target-z" type="number" step="0.05" disabled /></label>
+              <label>
+                X
+                <input id="ik-target-x" type="number" step="0.05" disabled />
+              </label>
+              <label>
+                Y
+                <input id="ik-target-y" type="number" step="0.05" disabled />
+              </label>
+              <label>
+                Z
+                <input id="ik-target-z" type="number" step="0.05" disabled />
+              </label>
             </div>
-            <button id="ik-enable-target" class="secondary-button" type="button" disabled>Enable IK Target</button>
-            <small id="ik-target-status" class="hint-text">Select a character with compatible limb bones.</small>
+            <button
+              id="ik-enable-target"
+              class="secondary-button"
+              type="button"
+              disabled
+            >
+              Enable IK Target
+            </button>
+            <small id="ik-target-status" class="hint-text">
+              Select a character with compatible limb bones.
+            </small>
           </div>
           <div class="control-section">
             <div class="section-title">
