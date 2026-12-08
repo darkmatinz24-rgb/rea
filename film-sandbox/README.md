@@ -40,3 +40,12 @@ Imported character and prop GLB files are stored in browser IndexedDB and restor
 The stage floor spans 10,000 world units; free-look OrbitControls clamp the polar angle and limit zoom distance to 50 units. Ground materials can be switched between Studio Grid, Concrete, and Grass. Background plates are local image files applied to the scene background.
 
 The World panel can spawn primitive crates, barrels, and walls. Imported GLB props can be parented to any discovered character bone, including hand bones where present. Bone names depend on the imported rig.
+
+
+## Character pose and surface placement
+
+In Director Mode, enable **Align characters to surface** in the World panel before placing a character to orient its root to the clicked floor, slope, wall, or ceiling. To reorient an existing actor, select it in the Actors panel, return to World, choose **Pick Surface for Selected Character**, then click the target surface. The character keeps its projected facing direction and is seated against the selected surface.
+
+The Actors panel's **Character Pose** section detects bones in the selected character's GLB skeleton. Choose a joint and edit its local X/Y/Z rotation offsets in degrees. Reset a single joint or the complete pose, then use **Save Character Pose** to persist it. Pose offsets are layered after the animation mixer update; the existing automatic foot-grounding IK remains active during floor contact. Characters without a usable skeleton remain placeable and can still be surface-aligned, but skeletal controls are disabled.
+
+Custom-character poses and transforms are stored with the character's IndexedDB asset record. Default cast pose and transform overrides are stored in this browser's local storage. These saves are device-local and are not synced between browsers.
