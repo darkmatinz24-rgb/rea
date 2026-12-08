@@ -312,7 +312,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     await page.evaluate(() =>
       window.__filmSandboxDebug.actors
         .get("custom-character-1")
-        .model.getObjectByName("PersistentTestMesh").position.y,
+        .model.getObjectByName("PersistentTestMesh")
+        .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y,
     ),
   ).toBeGreaterThan(0.05);
   await page.locator("#animation-pause").click();
@@ -478,7 +479,9 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
         item.name.includes("persistent-prop"),
       );
       return prop.activeName === "Manual Move" &&
-        prop.model.getObjectByName("PersistentTestMesh").position.y > 0.05;
+        prop.model
+          .getObjectByName("PersistentTestMesh")
+          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y > 0.05;
     }),
   ).toBe(true);
 
