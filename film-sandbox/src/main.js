@@ -2068,12 +2068,40 @@ function drawAnimations() {
   info.className = "asset-empty";
   const rig = target.animationTargetKind === "actor" ? target.rigInfo : null;
   const retargetIssue = rig?.retargetDiagnostics?.[0];
-  const normalizationLabel = rig?.normalization?.applied ? " · Rig names normalized" : "";
+  const normalizationLabel = rig?.normalization?.applied
+    ? " · Rig names normalized"
+    : "";
   info.textContent = names.length
-    ? names.length + " clip(s) · " + target.animationTargetKind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" + normalizationLabel : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
-    : "No playable clips detected. " + (retargetIssue?.coverage != null
-      ? "Retarget coverage: " + Math.round(retargetIssue.coverage * 100) + "% (" + (retargetIssue.matched ?? 0) + "/" + (retargetIssue.total ?? 0) + " bones). "
-      : retargetIssue?.reason ? retargetIssue.reason + ". " : "") + "Detected " + (rig?.bones ?? 0) + " bones and " + (rig?.skinnedMeshes ?? 0) + " skinned meshes.";
+    ? names.length +
+      " clip(s) · " +
+      target.animationTargetKind +
+      (rig
+        ? " · " +
+          rig.bones +
+          " bones / " +
+          rig.skinnedMeshes +
+          " skinned meshes" +
+          normalizationLabel
+        : "") +
+      " · " +
+      (target.activeName ? "Active: " + target.activeName : "Ready")
+    : "No playable clips detected. " +
+      (retargetIssue?.coverage != null
+        ? "Retarget coverage: " +
+          Math.round(retargetIssue.coverage * 100) +
+          "% (" +
+          (retargetIssue.matched ?? 0) +
+          "/" +
+          (retargetIssue.total ?? 0) +
+          " bones). "
+        : retargetIssue?.reason
+          ? retargetIssue.reason + ". "
+          : "") +
+      "Detected " +
+      (rig?.bones ?? 0) +
+      " bones and " +
+      (rig?.skinnedMeshes ?? 0) +
+      " skinned meshes.";
   box.append(info);
   const a = actors.get(selected);
   if (!a) return;
@@ -2154,7 +2182,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
   const loader = new GLTFLoader();
   try {
     let retargetTools = null;
-    let rigNormalization = { applied: false, reason: "Retarget package unavailable" };
+    let rigNormalization = {
+      applied: false,
+      reason: "Retarget package unavailable",
+    };
     try {
       retargetTools = await import("@three-ws/retarget");
     } catch (error) {
@@ -2169,7 +2200,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
           parseBuffer = normalized.buffer;
           rigNormalization = { applied: true };
         } else {
-          rigNormalization = { applied: false, reason: "Canonicalizer returned no normalized buffer" };
+          rigNormalization = {
+            applied: false,
+            reason: "Canonicalizer returned no normalized buffer",
+          };
         }
       } catch (error) {
         rigNormalization = { applied: false, reason: error.message };
@@ -2192,7 +2226,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
         canonicalSources.map(async (source) => {
           try {
             if (!retargetTools) {
-              retargetDiagnostics.push({ name: source.name, reason: "Retarget package unavailable" });
+              retargetDiagnostics.push({
+                name: source.name,
+                reason: "Retarget package unavailable",
+              });
               return null;
             }
             const response = await fetch(
@@ -2214,12 +2251,19 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
                 dropped: result.dropped,
                 reason: "Rig coverage below the retarget threshold",
               });
-              console.warn("Retarget coverage too low for", source.name, result.coverage);
+              console.warn(
+                "Retarget coverage too low for",
+                source.name,
+                result.coverage,
+              );
               return null;
             }
             return [source.name, result.clip];
           } catch (error) {
-            retargetDiagnostics.push({ name: source.name, reason: error.message });
+            retargetDiagnostics.push({
+              name: source.name,
+              reason: error.message,
+            });
             console.warn("Animation retarget skipped:", source.name, error);
             return null;
           }
