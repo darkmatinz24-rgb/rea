@@ -4572,7 +4572,8 @@ function applyPropAnimationTracks(time) {
         : Math.min(elapsed, duration);
     prop.active.time = localTime;
     prop.active.timeScale = speed;
-    prop.active.paused = !event.loop && duration > 0 && elapsed >= duration;
+    prop.active.paused =
+      !playing || (!event.loop && duration > 0 && elapsed >= duration);
   }
 }
 function applyAssetAnimationTracks(time) {
@@ -4647,7 +4648,8 @@ function applyAssetAnimationTracks(time) {
         : Math.min(elapsed, duration);
     target.active.time = localTime;
     target.active.timeScale = speed;
-    target.active.paused = !event.loop && duration > 0 && elapsed >= duration;
+    target.active.paused =
+      !playing || (!event.loop && duration > 0 && elapsed >= duration);
   }
 }
 function restart() {
@@ -4929,6 +4931,8 @@ function loop(now) {
       status.textContent = "Shot complete";
     }
   }
+  applyPropAnimationTracks(playhead);
+  applyAssetAnimationTracks(playhead);
   const effectiveAnimationScale = updateMixerTimeScales();
   const animationDelta = elapsed * effectiveAnimationScale;
   for (const a of actors.values()) {
