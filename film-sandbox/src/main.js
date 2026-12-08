@@ -986,6 +986,8 @@ async function load() {
           actor.def.transform = savedTransform.animationTransform;
         if (savedTransform.pose)
           actor.poseOffsets = actor.def.pose = savedTransform.pose;
+        if (Array.isArray(savedTransform.poseKeyframes)) actor.def.poseKeyframes = savedTransform.poseKeyframes;
+        if (savedTransform.ikTargets) actor.ikTargets = savedTransform.ikTargets;
       }
     } catch (error) {
       console.warn("Saved actor transform could not be restored:", error);
@@ -1853,6 +1855,13 @@ function buildUI() {
   };
   document.querySelector("#pose-save").onclick = () =>
     void persistActorPose(actorForPoseEditor());
+  document.querySelector("#pose-add-keyframe").onclick = () => addPoseKeyframe();
+  document.querySelector("#pose-clear-keyframes").onclick = () => clearPoseKeyframes();
+  document.querySelector("#ik-target-limb").onchange = syncIKInspector;
+  document.querySelector("#ik-enable-target").onclick = toggleSelectedIKTarget;
+  ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector) => {
+    document.querySelector(selector).addEventListener("change", updateSelectedIKTarget);
+  });
   document.querySelector("#align-character-to-surface-now").onclick = () => {
     const actor = actorForPoseEditor();
     if (!actor) return showToast("Select a character first.");
@@ -2324,6 +2333,8 @@ async function restoreAssets(records) {
           actor.poseOffsets =
             record.pose || record.transform.pose || actor.poseOffsets || {};
           actor.def.pose = actor.poseOffsets;
+          actor.def.poseKeyframes = record.poseKeyframes || record.transform.poseKeyframes || [];
+          actor.ikTargets = record.transform.ikTargets || actor.ikTargets || {};
           actor.def.surfaceAlignment =
             record.transform.surfaceAlignment || null;
           restoreActorRestPose(actor);
@@ -2891,6 +2902,8 @@ function setupActorRig(actor) {
     }
   }
   actor.legIK = [];
+  actor.armIK = [];
+  actor.ikTargets = { ...(actor.def.ikTargets || {}) };
   for (const side of ["left", "right"]) {
     const upper = findRigBone(actor.model, side + "upleg");
     const lower = findRigBone(actor.model, side + "leg");
@@ -2903,9 +2916,11 @@ function setupActorRig(actor) {
     const lowerLength = knee.distanceTo(ankle);
     if (upperLength < 0.01 || lowerLength < 0.01) continue;
     actor.legIK.push({
+      side,
       upper,
       lower,
       foot,
+      endBone: foot,
       upperLength,
       lowerLength,
       hip: new THREE.Vector3(),
@@ -2924,7 +2939,31 @@ function setupActorRig(actor) {
       localDelta: new THREE.Quaternion(),
     });
   }
-  return actor.legIK.length;
+  for (const side of ["left", "right"]) {
+    const upper = findRigBone(actor.model, side + "arm");
+    const lower =
+      findRigBone(actor.model, side + "forearm") ||
+      findRigBone(actor.model, side + "lowerarm");
+    const hand = findRigBone(actor.model, side + "hand");
+    if (!upper || !lower || !hand) continue;
+    const shoulder = upper.getWorldPosition(new THREE.Vector3());
+    const elbow = lower.getWorldPosition(new THREE.Vector3());
+    const wrist = hand.getWorldPosition(new THREE.Vector3());
+    const upperLength = shoulder.distanceTo(elbow);
+    const lowerLength = elbow.distanceTo(wrist);
+    if (upperLength < 0.01 || lowerLength < 0.01) continue;
+    actor.armIK.push({
+      side, upper, lower, endBone: hand, upperLength, lowerLength,
+      hip: new THREE.Vector3(), knee: new THREE.Vector3(), ankle: new THREE.Vector3(),
+      targetAnkle: new THREE.Vector3(), targetKnee: new THREE.Vector3(),
+      direction: new THREE.Vector3(), bend: new THREE.Vector3(),
+      current: new THREE.Vector3(), start: new THREE.Vector3(), end: new THREE.Vector3(),
+      targetDirection: new THREE.Vector3(), worldDelta: new THREE.Quaternion(),
+      parentWorld: new THREE.Quaternion(), localDelta: new THREE.Quaternion(),
+    });
+  }
+  actor.def.poseKeyframes = Array.isArray(actor.def.poseKeyframes) ? actor.def.poseKeyframes : [];
+  return actor.legIK.length + actor.armIK.length;
 }
 function actorForPoseEditor() {
   return actors.get(selected) || null;
@@ -3028,7 +3067,8 @@ function updateSelectedBonePose() {
 }
 async function persistActorPose(actor) {
   if (!actor) return;
-  actor.def.pose = { ...actor.poseOffsets };
+  actor.def.pose = clonePose(actor.poseOffsets);
+  actor.def.poseKeyframes ||= [];
   try {
     if (actor.def.id.startsWith("custom-character-")) {
       const records = await getAssetRecords();
@@ -3037,12 +3077,13 @@ async function persistActorPose(actor) {
         await putAssetRecord({
           ...record,
           pose: actor.def.pose,
+          poseKeyframes: actor.def.poseKeyframes,
           updatedAt: Date.now(),
         });
     } else {
       localStorage.setItem(
         "film-sandbox-pose:" + actor.def.id,
-        JSON.stringify(actor.def.pose),
+        JSON.stringify({ pose: actor.def.pose, poseKeyframes: actor.def.poseKeyframes }),
       );
     }
     const status = document.querySelector("#pose-status");
@@ -3130,6 +3171,138 @@ function applyFootIK(actor, groundY = 0) {
     rotateBoneToward(leg.lower, leg.foot, leg.targetDirection, leg);
   }
   actor.model.updateWorldMatrix(true, true);
+  return true;
+}
+function solveTwoBoneIK(chain, target) {
+  chain.upper.getWorldPosition(chain.hip);
+  chain.lower.getWorldPosition(chain.knee);
+  chain.endBone.getWorldPosition(chain.ankle);
+  chain.direction.copy(target).sub(chain.hip);
+  const distance = THREE.MathUtils.clamp(chain.direction.length(),
+    Math.abs(chain.upperLength - chain.lowerLength) + 0.001,
+    chain.upperLength + chain.lowerLength - 0.001);
+  chain.direction.normalize();
+  chain.bend.copy(chain.knee).sub(chain.hip);
+  chain.bend.addScaledVector(chain.direction, -chain.bend.dot(chain.direction));
+  if (chain.bend.lengthSq() < 1e-6) chain.bend.set(0, 0, 1).cross(chain.direction);
+  chain.bend.normalize();
+  const along = (chain.upperLength ** 2 - chain.lowerLength ** 2 + distance ** 2) / (2 * distance);
+  const height = Math.sqrt(Math.max(0, chain.upperLength ** 2 - along ** 2));
+  chain.targetKnee.copy(chain.hip).addScaledVector(chain.direction, along).addScaledVector(chain.bend, height);
+  chain.targetDirection.copy(chain.targetKnee).sub(chain.hip);
+  rotateBoneToward(chain.upper, chain.lower, chain.targetDirection, chain);
+  chain.targetDirection.copy(target).sub(chain.targetKnee);
+  rotateBoneToward(chain.lower, chain.endBone, chain.targetDirection, chain);
+}
+function ikChainFor(actor, key) {
+  const match = /^(left|right)(Hand|Foot)$/.exec(key || "");
+  if (!match) return null;
+  return match[2] === "Hand"
+    ? actor?.armIK?.find((item) => item.side === match[1]) || null
+    : actor?.legIK?.find((item) => item.side === match[1]) || null;
+}
+function applyManualIKTargets(actor) {
+  if (!actor?.ikTargets) return false;
+  let changed = false;
+  for (const [key, position] of Object.entries(actor.ikTargets)) {
+    const chain = ikChainFor(actor, key);
+    if (!chain || !Array.isArray(position) || position.length !== 3) continue;
+    solveTwoBoneIK(chain, new THREE.Vector3(...position));
+    changed = true;
+  }
+  if (changed) actor.model.updateWorldMatrix(true, true);
+  return changed;
+}
+function syncIKInspector() {
+  const actor = actorForPoseEditor();
+  const select = document.querySelector("#ik-target-limb");
+  if (!select) return;
+  const key = select.value;
+  const chain = ikChainFor(actor, key);
+  const target = actor?.ikTargets?.[key];
+  const enabled = !!(chain && target);
+  const toggle = document.querySelector("#ik-enable-target");
+  toggle.disabled = !chain;
+  toggle.textContent = enabled ? "Disable IK Target" : "Enable IK Target";
+  const fields = ["#ik-target-x", "#ik-target-y", "#ik-target-z"];
+  const fallback = chain?.endBone.getWorldPosition(new THREE.Vector3()).toArray() || [0,0,0];
+  fields.forEach((selector, index) => {
+    const input = document.querySelector(selector);
+    input.disabled = !chain;
+    input.value = Number((target || fallback)[index]).toFixed(3);
+  });
+  document.querySelector("#ik-target-status").textContent = !chain
+    ? "This character does not expose this limb's required bones."
+    : enabled ? "Target active · edit world-space coordinates" : "Target inactive · enable to control this limb";
+}
+function updateSelectedIKTarget() {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#ik-target-limb")?.value;
+  if (!actor || !ikChainFor(actor, key) || !actor.ikTargets?.[key]) return;
+  actor.ikTargets[key] = ["#ik-target-x", "#ik-target-y", "#ik-target-z"]
+    .map((selector) => Number(document.querySelector(selector).value) || 0);
+  persistActorTransform(actor);
+}
+function toggleSelectedIKTarget() {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#ik-target-limb")?.value;
+  const chain = ikChainFor(actor, key);
+  if (!actor || !chain) return;
+  actor.ikTargets ||= {};
+  if (actor.ikTargets[key]) delete actor.ikTargets[key];
+  else {
+    chain.endBone.getWorldPosition(chain.ankle);
+    actor.ikTargets[key] = chain.ankle.toArray();
+  }
+  syncIKInspector();
+  applyManualIKTargets(actor);
+  persistActorTransform(actor);
+}
+function clonePose(pose) {
+  return Object.fromEntries(Object.entries(pose || {}).map(([key, value]) => [key, [...value]]));
+}
+function addPoseKeyframe(actor = actorForPoseEditor()) {
+  if (!actor) return showToast("Select a character first.");
+  actor.def.poseKeyframes ||= [];
+  const item = { time: Number(playhead.toFixed(3)), pose: clonePose(actor.poseOffsets) };
+  const index = actor.def.poseKeyframes.findIndex((key) => Math.abs(key.time - item.time) < 0.025);
+  if (index >= 0) actor.def.poseKeyframes[index] = item;
+  else actor.def.poseKeyframes.push(item);
+  actor.def.poseKeyframes.sort((a, b) => a.time - b.time);
+  document.querySelector("#pose-keyframe-status").textContent =
+    actor.def.poseKeyframes.length + " pose keyframes · current " + item.time.toFixed(2) + "s";
+  void persistActorPose(actor);
+  showToast("Pose keyframe added at " + item.time.toFixed(2) + "s.");
+}
+function clearPoseKeyframes(actor = actorForPoseEditor()) {
+  if (!actor) return;
+  actor.def.poseKeyframes = [];
+  document.querySelector("#pose-keyframe-status").textContent = "No pose keyframes";
+  void persistActorPose(actor);
+}
+function applyActorPoseKeyframes(actor, time) {
+  const keys = (actor?.def?.poseKeyframes || []).filter((item) =>
+    Number.isFinite(item.time) && item.pose && typeof item.pose === "object");
+  if (!keys.length) return false;
+  keys.sort((a, b) => a.time - b.time);
+  let before = null, after = null;
+  for (const item of keys) {
+    if (item.time <= time) before = item;
+    if (item.time >= time) { after = item; break; }
+  }
+  if (!before) return false;
+  if (!after) after = before;
+  const base = actor.def.pose || {};
+  const union = new Set([...Object.keys(base), ...Object.keys(before.pose), ...Object.keys(after.pose)]);
+  const span = Math.max(1e-6, after.time - before.time);
+  const amount = before === after ? 0 : THREE.MathUtils.clamp((time - before.time) / span, 0, 1);
+  const pose = {};
+  for (const key of union) {
+    const a = before.pose[key] || base[key] || [0,0,0];
+    const b = after.pose[key] || base[key] || [0,0,0];
+    pose[key] = [0,1,2].map((axis) => THREE.MathUtils.lerp(Number(a[axis]) || 0, Number(b[axis]) || 0, amount));
+  }
+  actor.poseOffsets = pose;
   return true;
 }
 function clampActorToFloor(actor) {
@@ -3534,6 +3707,7 @@ function applyTime(t, force = false) {
     const clip =
       def.clips.find((c) => t >= c.start && t < c.end) ||
       def.clips.filter((c) => c.end <= t).at(-1);
+    applyActorPoseKeyframes(a, t);
     if (clip) {
       let overrideEnded = false;
       if (actorOverrides.has(id)) {
@@ -3640,6 +3814,8 @@ function persistActorTransform(actor) {
     spawn: actor.def.spawn,
     animationTransform: actor.def.transform,
     pose: actor.poseOffsets || {},
+    poseKeyframes: actor.def.poseKeyframes || [],
+    ikTargets: actor.ikTargets || {},
     surfaceAlignment: actor.def.surfaceAlignment || null,
   };
   if (actor.def.id.startsWith("custom-character-")) {
@@ -3852,6 +4028,7 @@ function loop(now) {
       if (tryMoveActor(a, delta)) a.movementOffset.add(a.resolvedMovementDelta);
     }
     clampActorToFloor(a);
+    applyManualIKTargets(a);
   }
   if (!directorMode) {
     updateRain(elapsed);
@@ -3978,8 +4155,12 @@ if (new URLSearchParams(location.search).has("test")) {
     snapObjectToSurface,
     alignCharacterToSurface,
     syncPoseInspector,
+    syncIKInspector,
     updateSelectedBonePose,
     applyActorPoseOffsets,
+    applyManualIKTargets,
+    addPoseKeyframe,
+    applyActorPoseKeyframes,
     beginTransformEdit,
     persistSelectedTransform,
     refreshActorCollision,
