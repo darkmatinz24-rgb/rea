@@ -63,7 +63,6 @@ The Animation Retarget section accepts a separate animated source GLB. Select an
 
 Animation setup persistence stores each character/prop's active clip, playback position, pause state, loop mode, and speed. Imported character and prop settings are stored with their IndexedDB asset records; built-in actor settings use browser local storage. This is device-local persistence, not cloud sync.
 
-
 The unified animation timeline supports multiple character and prop tracks, including overlapping events on different targets. For a given target, the most recent track event at or before the playhead controls its active clip. Existing actor shot clips and legacy propAction events remain compatible.
 
 **Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Legacy propAction events remain supported for existing scenes; new assetAnimation events author both character and prop clips on the unified scene timeline. Animation/locomotion/rigid-body synchronization and the draggable viewport IK gizmo remain separate follow-up work.
