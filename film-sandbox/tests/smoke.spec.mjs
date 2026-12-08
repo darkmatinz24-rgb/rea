@@ -1199,3 +1199,37 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
   expect(restored.visible).toBe(true);
   expect(restored.primitive).toBe("crate");
 });
+
+
+test("Phase 10A rigid-body physics drops and settles props", async ({ page }) => {
+  test.setTimeout(120000);
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+  await page.locator('[data-tab="world"]').click();
+  await page.locator("#spawn-crate").click();
+  await page.locator("#stage").click({ position: { x: 400, y: 280 } });
+  await expect.poll(() => page.evaluate(() => !window.__filmSandboxDebug.placementPending)).toBe(true);
+  const before = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const prop = d.importedProps.at(-1);
+    prop.model.position.y += 4;
+    prop.model.updateWorldMatrix(true, true);
+    return prop.model.position.y;
+  });
+  await page.locator("#physics-enabled").check();
+  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.physicsSystem?.getState()?.bodyCount || 0)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.importedProps.at(-1).model.position.y), { timeout: 15000 }).toBeLessThan(before - 1);
+  await page.waitForTimeout(2500);
+  const settled = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    return { y: d.importedProps.at(-1).model.position.y, bodyCount: d.physicsSystem.getState().bodyCount, gravity: d.physicsSystem.getState().gravity };
+  });
+  expect(settled.bodyCount).toBe(1);
+  expect(settled.gravity).toBeCloseTo(9.81, 1);
+  expect(settled.y).toBeLessThan(before - 2);
+  expect(pageErrors).toEqual([]);
+});

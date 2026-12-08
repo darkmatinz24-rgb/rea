@@ -1,0 +1,239 @@
+import * as THREE from "three";
+import RAPIER from "rapier";
+
+const FIXED_STEP = 1 / 60;
+const MAX_SUBSTEPS = 5;
+const DEFAULT_SETTINGS = { type: "dynamic", mass: 1, friction: 0.7, restitution: 0.05 };
+const clamp = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
+
+export async function createPhysicsSystem() {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = FIXED_STEP;
+  const bodies = new Map();
+  let staticBodies = [];
+  let accumulator = 0;
+  let enabled = false;
+
+  function destroyStaticBodies() {
+    for (const body of staticBodies) world.removeRigidBody(body);
+    staticBodies = [];
+  }
+
+  function setEnvironment(meshes = [], imported = false) {
+    destroyStaticBodies();
+    if (!imported || !meshes.length) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(5000, 0.1, 5000).setTranslation(0, -0.1, 0).setFriction(0.9),
+        body,
+      );
+      staticBodies.push(body);
+      return;
+    }
+    for (const mesh of meshes) {
+      const geometry = mesh?.geometry;
+      const position = geometry?.attributes?.position;
+      if (!position || position.count < 3) continue;
+      mesh.updateWorldMatrix(true, false);
+      const vertices = new Float32Array(position.count * 3);
+      const point = new THREE.Vector3();
+      for (let i = 0; i < position.count; i++) {
+        point.set(position.getX(i), position.getY(i), position.getZ(i)).applyMatrix4(mesh.matrixWorld);
+        vertices[i * 3] = point.x;
+        vertices[i * 3 + 1] = point.y;
+        vertices[i * 3 + 2] = point.z;
+      }
+      let indices;
+      if (geometry.index) indices = Uint32Array.from(geometry.index.array);
+      else {
+        if (position.count % 3 !== 0) continue;
+        indices = new Uint32Array(position.count);
+        for (let i = 0; i < position.count; i++) indices[i] = i;
+      }
+      if (indices.length < 3 || indices.length % 3 !== 0) continue;
+      try {
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+        world.createCollider(
+          RAPIER.ColliderDesc.trimesh(vertices, indices).setFriction(0.9).setRestitution(0),
+          body,
+        );
+        staticBodies.push(body);
+      } catch (error) {
+        console.warn("Skipping unsupported environment collision mesh:", mesh.name, error);
+      }
+    }
+    if (!staticBodies.length) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      const bounds = new THREE.Box3();
+      for (const mesh of meshes) bounds.union(new THREE.Box3().setFromObject(mesh));
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      world.createCollider(
+        RAPIER.ColliderDesc.cuboid(Math.max(1, size.x / 2), 0.1, Math.max(1, size.z / 2))
+          .setTranslation(center.x, bounds.min.y - 0.1, center.z),
+        body,
+      );
+      staticBodies.push(body);
+    }
+  }
+
+  function getLocalBounds(model) {
+    model.updateWorldMatrix(true, true);
+    const inverseRoot = model.matrixWorld.clone().invert();
+    const bounds = new THREE.Box3();
+    const relative = new THREE.Matrix4();
+    const point = new THREE.Vector3();
+    let found = false;
+    model.traverse((node) => {
+      if (!node.isMesh || !node.geometry?.attributes?.position) return;
+      const geometry = node.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      if (!geometry.boundingBox || geometry.boundingBox.isEmpty()) return;
+      relative.multiplyMatrices(inverseRoot, node.matrixWorld);
+      const box = geometry.boundingBox;
+      for (let mask = 0; mask < 8; mask++) {
+        point.set(mask & 1 ? box.max.x : box.min.x, mask & 2 ? box.max.y : box.min.y, mask & 4 ? box.max.z : box.min.z)
+          .applyMatrix4(relative);
+        bounds.expandByPoint(point);
+      }
+      found = true;
+    });
+    return found ? bounds : null;
+  }
+
+  function bodyCenter(model, localCenter) {
+    return localCenter.clone().multiply(model.scale).applyQuaternion(model.quaternion).add(model.position);
+  }
+
+  function addProp(prop, settings = {}) {
+    if (!prop?.model || prop.attachment || prop.model.userData.isBackgroundPlane) return null;
+    removeProp(prop.id);
+    const localBounds = getLocalBounds(prop.model);
+    if (!localBounds || localBounds.isEmpty()) return null;
+    const config = { ...DEFAULT_SETTINGS, ...(prop.physics || {}), ...settings };
+    const scale = prop.model.scale;
+    const half = localBounds.getSize(new THREE.Vector3())
+      .multiply(new THREE.Vector3(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z)))
+      .multiplyScalar(0.5);
+    half.set(Math.max(0.05, half.x), Math.max(0.05, half.y), Math.max(0.05, half.z));
+    const centerLocal = localBounds.getCenter(new THREE.Vector3());
+    const center = bodyCenter(prop.model, centerLocal);
+    const rotation = prop.model.quaternion;
+    const desc = config.type === "fixed"
+      ? RAPIER.RigidBodyDesc.fixed()
+      : RAPIER.RigidBodyDesc.dynamic().setCanSleep(true).setCcdEnabled(true).setLinearDamping(0.04).setAngularDamping(0.08);
+    desc.setTranslation(center.x, center.y, center.z);
+    desc.setRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
+    const body = world.createRigidBody(desc);
+    const colliderDesc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+      .setFriction(clamp(config.friction, 0, 2))
+      .setRestitution(clamp(config.restitution, 0, 1));
+    if (config.type !== "fixed") colliderDesc.setMass(clamp(config.mass, 0.1, 10000));
+    const collider = world.createCollider(colliderDesc, body);
+    bodies.set(prop.id, {
+      prop, body, collider, centerLocal,
+      initialTranslation: { x: center.x, y: center.y, z: center.z },
+      initialRotation: { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w },
+      settings: config, savedSleeping: false,
+    });
+    prop.physics = { ...config };
+    return bodies.get(prop.id);
+  }
+
+  function removeProp(id) {
+    const record = bodies.get(id);
+    if (!record) return false;
+    world.removeRigidBody(record.body);
+    bodies.delete(id);
+    return true;
+  }
+
+  function updateProp(prop) {
+    const record = bodies.get(prop?.id);
+    if (!record) return false;
+    const settings = { ...record.settings };
+    removeProp(prop.id);
+    return !!addProp(prop, settings);
+  }
+
+  function updateSettings(id, settings) {
+    const record = bodies.get(id);
+    if (!record) return false;
+    record.settings = { ...record.settings, ...settings };
+    record.prop.physics = { ...record.settings };
+    record.collider.setFriction(clamp(record.settings.friction, 0, 2));
+    record.collider.setRestitution(clamp(record.settings.restitution, 0, 1));
+    if (record.settings.type === "fixed") record.body.setBodyType(RAPIER.RigidBodyType.Fixed, true);
+    else {
+      record.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      record.collider.setMass(clamp(record.settings.mass, 0.1, 10000));
+    }
+    record.savedSleeping = false;
+    return true;
+  }
+
+  function resetProp(id) {
+    const record = bodies.get(id);
+    if (!record) return false;
+    record.body.setTranslation(record.initialTranslation, true);
+    record.body.setRotation(record.initialRotation, true);
+    record.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    record.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    record.body.wakeUp();
+    record.savedSleeping = false;
+    return true;
+  }
+
+  function syncVisual(record) {
+    const t = record.body.translation();
+    const q = record.body.rotation();
+    const model = record.prop.model;
+    model.quaternion.set(q.x, q.y, q.z, q.w);
+    const offset = record.centerLocal.clone().multiply(model.scale).applyQuaternion(model.quaternion);
+    model.position.set(t.x - offset.x, t.y - offset.y, t.z - offset.z);
+    model.updateWorldMatrix(true, true);
+    record.prop.collisionBox?.setFromObject(model);
+  }
+
+  function step(delta) {
+    if (!enabled) return;
+    accumulator = Math.min(accumulator + Math.min(delta, 0.1), FIXED_STEP * MAX_SUBSTEPS);
+    let count = 0;
+    while (accumulator >= FIXED_STEP && count < MAX_SUBSTEPS) {
+      world.timestep = FIXED_STEP;
+      world.step();
+      accumulator -= FIXED_STEP;
+      count++;
+    }
+    for (const record of bodies.values()) {
+      syncVisual(record);
+      if (record.body.isSleeping()) {
+        if (!record.savedSleeping) {
+          record.savedSleeping = true;
+          record.prop.onPhysicsSleep?.();
+        }
+      } else record.savedSleeping = false;
+    }
+  }
+
+  function setGravity(value) {
+    const gravity = clamp(value, 0, 30);
+    world.gravity = { x: 0, y: -gravity, z: 0 };
+    return gravity;
+  }
+
+  function setEnabled(value) {
+    enabled = !!value;
+    accumulator = 0;
+  }
+
+  function getState() {
+    return { enabled, gravity: Math.abs(world.gravity.y), bodyCount: bodies.size, staticColliderCount: staticBodies.length };
+  }
+
+  return {
+    addProp, removeProp, updateProp, updateSettings, resetProp, setEnvironment, setGravity, setEnabled, step, getState,
+    get bodies() { return bodies; },
+  };
+}
