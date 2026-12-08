@@ -3356,7 +3356,8 @@ function addPoseKeyframe(actor = actorForPoseEditor()) {
 function clearPoseKeyframes(actor = actorForPoseEditor()) {
   if (!actor) return;
   actor.def.poseKeyframes = [];
-  document.querySelector("#pose-keyframe-status").textContent = "No pose keyframes";
+  document.querySelector("#pose-keyframe-status").textContent =
+    "No pose keyframes";
   void persistActorPose(actor);
 }
 function applyActorPoseKeyframes(actor, time) {
