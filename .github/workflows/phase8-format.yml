@@ -5,9 +5,12 @@ on:
     branches:
       - "feature/film-sandbox-phase-8-cinematic-staging"
       - "feature/film-sandbox-phase-9-placement-physics"
+      - "feature/film-sandbox-phase-10-physics-foundation"
     paths:
       - "film-sandbox/index.html"
       - "film-sandbox/src/main.js"
+      - "film-sandbox/src/physics-engine.js"
+      - "film-sandbox/src/physics-engine.js"
       - "film-sandbox/tests/smoke.spec.mjs"
       - "film-sandbox/style.css"
       - ".github/workflows/phase8-format.yml"
