@@ -8,6 +8,7 @@ on:
       - "feature/film-sandbox-phase-10-physics-foundation"
       - "feature/film-sandbox-character-pose-surface-placement"
       - "feature/film-sandbox-phase-10a5-animation-final"
+      - "feature/film-sandbox-phase-10a6-animation-authoring"
     paths:
       - "film-sandbox/index.html"
       - "film-sandbox/src/main.js"
@@ -29,7 +30,7 @@ concurrency:
 
 jobs:
   format:
-    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation' || github.ref_name == 'feature/film-sandbox-character-pose-surface-placement' || github.ref_name == 'feature/film-sandbox-phase-10a5-animation-final') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation' || github.event.pull_request.head.ref == 'feature/film-sandbox-character-pose-surface-placement' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a5-animation-final')
+    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation' || github.ref_name == 'feature/film-sandbox-character-pose-surface-placement' || github.ref_name == 'feature/film-sandbox-phase-10a5-animation-final' || github.ref_name == 'feature/film-sandbox-phase-10a6-animation-authoring') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation' || github.event.pull_request.head.ref == 'feature/film-sandbox-character-pose-surface-placement' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a5-animation-final')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
