@@ -323,6 +323,30 @@ input[type="range"] {
 .actor-choice {
   text-align: left;
 }
+.animation-transport {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.animation-transport .action-button {
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: 10px;
+}
+.animation-loop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 1px;
+  color: #a9bacb;
+  font-size: 11px;
+}
+.animation-loop input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #42bfa1;
+}
 .animation-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
