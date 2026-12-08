@@ -1346,15 +1346,22 @@ test("Character IK targets solve limb chains and pose keyframes interpolate", as
     const arm = actor.armIK?.[0];
     const leg = actor.legIK?.[0];
     if (!arm || !leg) return { arm: !!arm, leg: !!leg };
+    arm.endBone.getWorldPosition(arm.ankle);
+    const handBefore = arm.ankle.clone();
+    actor.ikTargets.leftHand = handBefore.clone().add(new d.THREE.Vector3(0.08, 0.06, 0.04)).toArray();
+    d.applyManualIKTargets(actor);
+    arm.endBone.getWorldPosition(arm.ankle);
+    const handMoved = arm.ankle.distanceTo(handBefore);
     actor.def.poseKeyframes = [
       { time: 0, pose: { [actor.bones[0].userData.poseKey]: [0, 0, 0] } },
       { time: 2, pose: { [actor.bones[0].userData.poseKey]: [20, 0, 0] } },
     ];
     d.applyActorPoseKeyframes(actor, 1);
     const value = actor.poseOffsets[actor.bones[0].userData.poseKey][0];
-    return { arm: !!arm, leg: !!leg, value };
+    return { arm: !!arm, leg: !!leg, value, handMoved };
   });
   expect(result.arm).toBe(true);
   expect(result.leg).toBe(true);
   expect(result.value).toBeCloseTo(10, 3);
+  expect(result.handMoved).toBeGreaterThan(0.001);
 });
