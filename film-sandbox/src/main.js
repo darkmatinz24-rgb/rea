@@ -2165,6 +2165,25 @@ function prepareImportedModel(model) {
     }
   });
 }
+function hasGlbSkin(buffer) {
+  if (buffer.byteLength < 20) return false;
+  const view = new DataView(buffer);
+  if (
+    view.getUint32(0, true) !== 0x46546c67 ||
+    view.getUint32(16, true) !== 0x4e4f534a
+  )
+    return false;
+  const jsonLength = view.getUint32(12, true);
+  if (20 + jsonLength > buffer.byteLength) return false;
+  try {
+    const jsonText = new TextDecoder().decode(
+      new Uint8Array(buffer, 20, jsonLength),
+    );
+    return (JSON.parse(jsonText).skins || []).length > 0;
+  } catch {
+    return false;
+  }
+}
 function inspectImportedRig(model) {
   let bones = 0;
   let skinnedMeshes = 0;
@@ -2190,17 +2209,20 @@ function createClipRegistry(animations = []) {
 async function loadCharacterAsset(blob, name, id, persist = false) {
   const loader = new GLTFLoader();
   try {
+    const sourceBuffer = await blob.arrayBuffer();
+    const hasSkinnedRig = hasGlbSkin(sourceBuffer);
     let retargetTools = null;
     let rigNormalization = {
       applied: false,
-      reason: "Retarget package unavailable",
+      reason: hasSkinnedRig ? "Retarget package unavailable" : "No skinned rig in GLB",
     };
-    try {
-      retargetTools = await import("@three-ws/retarget");
-    } catch (error) {
-      console.warn("Optional animation retargeter unavailable:", error);
+    if (hasSkinnedRig) {
+      try {
+        retargetTools = await import("@three-ws/retarget");
+      } catch (error) {
+        console.warn("Optional animation retargeter unavailable:", error);
+      }
     }
-    const sourceBuffer = await blob.arrayBuffer();
     let parseBuffer = sourceBuffer;
     if (retargetTools?.canonicalizeGLBBones) {
       try {
