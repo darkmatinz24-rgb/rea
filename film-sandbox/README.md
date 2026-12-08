@@ -64,3 +64,10 @@ The Animation Retarget section accepts a separate animated source GLB. Select an
 Animation setup persistence stores each character/prop's active clip, playback position, pause state, loop mode, and speed. Imported character and prop settings are stored with their IndexedDB asset records; built-in actor settings use browser local storage. This is device-local persistence, not cloud sync.
 
 **Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Prop timeline events currently target imported animated props; character shot clips continue to use the existing scene timeline. Animation/locomotion/rigid-body synchronization and the draggable viewport IK gizmo remain separate follow-up work.
+
+
+## Animation, locomotion, and physics synchronization
+
+The simulation uses one shared time scale for character locomotion and Rapier rigid-body stepping. Slow-motion and authored speed ramps therefore affect dynamic props and character movement consistently instead of allowing rigid bodies to continue at real-time speed while character animation slows down. The physics inspector exposes the active simulation time scale and fixed-step accumulator for diagnostics.
+
+Animated skinned-character collision bounds are refreshed from the evaluated pose while an animation is running or manual IK targets are active. This keeps the existing swept-AABB movement resolver aligned with the current character pose rather than only the bind-pose bounds.
