@@ -1789,7 +1789,7 @@ function buildUI() {
   document.querySelector("#animation-stop").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
     if (!target?.active) return;
-    target.active.stop();
+    target.mixer.stopAllAction();
     target.active = null;
     target.activeName = null;
     status.textContent = "Animation stopped";
@@ -2109,12 +2109,12 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       const retargeted = await Promise.all(
         canonicalSources.map(async (source) => {
           try {
+            if (!retargetTools) return null;
             const response = await fetch(
               "https://three.ws/animations/clips/" + source.file,
             );
             if (!response.ok)
               throw new Error("Animation source unavailable: " + source.file);
-            if (!retargetTools) return null;
             const clip = retargetTools.parseClipJSON(await response.json(), source.name);
             const result = retargetTools.retargetClipToObject(clip, model);
             if (!result.clip) {
@@ -2275,6 +2275,7 @@ async function addImportedProp(
     }
     renderWorldProps();
     renderAttachmentControls();
+    if (clips.size) animationTargetKey = "prop:" + prop.id;
     drawAnimations();
     status.textContent = "Imported prop · " + name + (clips.size ? " · " + clips.size + " animation clip(s)" : "");
     return prop;
