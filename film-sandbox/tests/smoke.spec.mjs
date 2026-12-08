@@ -1535,7 +1535,9 @@ test("Imported animation clip, playback position, loop and pause state persist a
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
-  await page.waitForFunction(() => window.__filmSandboxDebug?.actors?.size >= 2);
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
   await page.route("https://three.ws/animations/clips/**", (route) =>
     route.fulfill({ status: 404, body: "Retarget fixture disabled" }),
   );

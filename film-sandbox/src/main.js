@@ -1997,7 +1997,10 @@ function buildUI() {
     const target = getAnimationTarget(animationTargetKey);
     if (!target?.active) return;
     const loop = document.querySelector("#animation-loop").checked;
-    target.active.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    target.active.setLoop(
+      loop ? THREE.LoopRepeat : THREE.LoopOnce,
+      loop ? Infinity : 1,
+    );
     target.active.clampWhenFinished = !loop;
     void persistAnimationSetup(target);
   };
@@ -3113,7 +3116,9 @@ function restoreAnimationSetup(target, setup) {
 function restoreAnimationSetups() {
   const readSaved = (id) => {
     try {
-      return JSON.parse(localStorage.getItem("film-sandbox-animation:" + id) || "null");
+      return JSON.parse(
+        localStorage.getItem("film-sandbox-animation:" + id) || "null",
+      );
     } catch {
       return null;
     }
@@ -4346,7 +4351,8 @@ function persistActorTransform(actor) {
     pose: actor.poseOffsets || {},
     poseKeyframes: actor.def.poseKeyframes || [],
     ikTargets: actor.ikTargets || {},
-    animationSetup: actor.animationSetup || captureAnimationSetup(actor) || null,
+    animationSetup:
+      actor.animationSetup || captureAnimationSetup(actor) || null,
     surfaceAlignment: actor.def.surfaceAlignment || null,
   };
   if (actor.def.id.startsWith("custom-character-")) {
