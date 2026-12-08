@@ -1,0 +1,82 @@
+name: Phase 10A formatting repair
+
+on:
+  push:
+    branches:
+      - feature/film-sandbox-phase-10-physics-foundation
+    paths:
+      - ".github/workflows/phase-10a-format-repair.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phase-10a-format-repair
+  cancel-in-progress: false
+
+jobs:
+  format-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ github.token }}
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Install pinned formatter
+        run: npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false oxfmt@0.80.0
+      - name: Fix the intercepted checkbox interaction
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          path = Path("film-sandbox/tests/smoke.spec.mjs")
+          content = path.read_text()
+          old = 'await page.locator("#physics-enabled").check();'
+          new = 'await page.locator("label.switch-row").filter({ has: page.locator("#physics-enabled") }).click();'
+          if old not in content:
+              raise SystemExit("Expected Phase 10A checkbox assertion was not found; refusing a blind edit.")
+          path.write_text(content.replace(old, new, 1))
+          PY
+      - name: Format the five CI-reported files
+        run: |
+          ./film-sandbox/node_modules/.bin/oxfmt --write \
+            film-sandbox/index.html \
+            film-sandbox/src/main.js \
+            film-sandbox/src/physics-engine.js \
+            film-sandbox/style.css \
+            film-sandbox/tests/smoke.spec.mjs
+      - name: Verify formatting and patch
+        run: |
+          ./film-sandbox/node_modules/.bin/oxfmt --check \
+            film-sandbox/index.html \
+            film-sandbox/src/main.js \
+            film-sandbox/src/physics-engine.js \
+            film-sandbox/style.css \
+            film-sandbox/tests/smoke.spec.mjs
+          git diff --check
+          git diff --binary > /tmp/phase-10a-format-repair.patch
+      - name: Preserve formatting patch
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase-10a-format-repair-patch
+          path: /tmp/phase-10a-format-repair.patch
+          if-no-files-found: error
+      - name: Commit fixes and remove temporary workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/physics-engine.js film-sandbox/style.css film-sandbox/tests/smoke.spec.mjs
+          git rm .github/workflows/phase-10a-format-repair.yml
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 1
+          fi
+          git commit -m "style(film-sandbox): repair Phase 10A formatting and smoke test"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
