@@ -41,7 +41,6 @@ The stage floor spans 10,000 world units; free-look OrbitControls clamp the pola
 
 The World panel can spawn primitive crates, barrels, and walls. Imported GLB props can be parented to any discovered character bone, including hand bones where present. Bone names depend on the imported rig.
 
-
 ## Character pose and surface placement
 
 In Director Mode, enable **Align characters to surface** in the World panel before placing a character to orient its root to the clicked floor, slope, wall, or ceiling. To reorient an existing actor, select it in the Actors panel, return to World, choose **Pick Surface for Selected Character**, then click the target surface. The character keeps its projected facing direction and is seated against the selected surface.
