@@ -1002,11 +1002,12 @@ async function load() {
   }
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
   await restoreAssets(savedAssets);
-  restoreAnimationSetups();
   loading.hidden = true;
   buildUI();
   applyLighting("day");
   applyTime(0, true);
+  restoreAnimationSetups();
+  drawAnimations();
   const initialShotCamera = scriptedCamera(0);
   applyCamera(
     initialShotCamera.preset,
@@ -3057,29 +3058,32 @@ function persistAnimationSetup(target) {
   if (!target) return Promise.resolve(false);
   const setup = captureAnimationSetup(target);
   target.animationSetup = setup;
-  const id = target.animationTargetKind === "actor" ? target.def.id : target.id;
-  const customActor =
-    target.animationTargetKind === "actor" && id.startsWith("custom-character-");
-  const importedProp = target.animationTargetKind === "prop";
-  if (!customActor && !importedProp) {
-    try {
-      const key = "film-sandbox-animation:" + id;
-      if (setup) localStorage.setItem(key, JSON.stringify(setup));
-      else localStorage.removeItem(key);
-      return Promise.resolve(true);
-    } catch (error) {
-      showToast("Animation setup could not be saved: " + error.message);
-      return Promise.resolve(false);
-    }
-  }
-  return getAssetRecords().then((records) => {
-    const record = records.find((item) => item.id === id);
-    if (!record) return false;
-    return putAssetRecord({ ...record, animationSetup: setup, updatedAt: Date.now() }).then(() => true);
-  }).catch((error) => {
+  const isActor = !!target.def;
+  const id = isActor ? target.def.id : target.id;
+  const key = "film-sandbox-animation:" + id;
+  try {
+    if (setup) localStorage.setItem(key, JSON.stringify(setup));
+    else localStorage.removeItem(key);
+  } catch (error) {
     showToast("Animation setup could not be saved: " + error.message);
-    return false;
-  });
+  }
+  const persistentAsset =
+    (isActor && id.startsWith("custom-character-")) || !isActor;
+  if (!persistentAsset) return Promise.resolve(true);
+  return getAssetRecords()
+    .then((records) => {
+      const record = records.find((item) => item.id === id);
+      if (!record) return false;
+      return putAssetRecord({
+        ...record,
+        animationSetup: setup,
+        updatedAt: Date.now(),
+      }).then(() => true);
+    })
+    .catch((error) => {
+      showToast("Animation setup could not be saved: " + error.message);
+      return false;
+    });
 }
 function restoreAnimationSetup(target, setup) {
   if (!target || !setup || !target.clips?.has(setup.clip)) return false;
@@ -3097,17 +3101,20 @@ function restoreAnimationSetup(target, setup) {
   return true;
 }
 function restoreAnimationSetups() {
-  for (const actor of actors.values()) {
-    let setup = actor.animationSetup;
-    if (!setup) {
-      try {
-        setup = JSON.parse(localStorage.getItem("film-sandbox-animation:" + actor.def.id) || "null");
-      } catch { setup = null; }
+  const readSaved = (id) => {
+    try {
+      return JSON.parse(localStorage.getItem("film-sandbox-animation:" + id) || "null");
+    } catch {
+      return null;
     }
+  };
+  for (const actor of actors.values()) {
+    const setup = actor.animationSetup || readSaved(actor.def.id);
     if (setup) restoreAnimationSetup(actor, setup);
   }
   for (const prop of importedProps) {
-    if (prop.animationSetup) restoreAnimationSetup(prop, prop.animationSetup);
+    const setup = prop.animationSetup || readSaved(prop.id);
+    if (setup) restoreAnimationSetup(prop, setup);
   }
 }
 function ease(t, type) {
