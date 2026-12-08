@@ -6,7 +6,6 @@ on:
       - "feature/film-sandbox-phase-8-cinematic-staging"
       - "feature/film-sandbox-phase-9-placement-physics"
       - "feature/film-sandbox-phase-10-physics-foundation"
-      - "feature/film-sandbox-phase-10a5-animation-core"
     paths:
       - "film-sandbox/index.html"
       - "film-sandbox/src/main.js"
@@ -28,7 +27,7 @@ concurrency:
 
 jobs:
   format:
-    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation' || github.ref_name == 'feature/film-sandbox-phase-10a5-animation-core') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a5-animation-core')
+    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,7 +41,7 @@ jobs:
           package-manager-cache: false
       - name: Install pinned formatter
         run: npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false oxfmt@0.80.0
-      - name: Format Film Sandbox files
+      - name: Format Phase 8 files
         run: npx --prefix film-sandbox oxfmt --write film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/style.css
       - name: Verify formatting
         run: npx --prefix film-sandbox oxfmt --check film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/style.css
@@ -57,5 +56,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/style.css
-          git commit -m "style(film-sandbox): format animation foundation"
+          git commit -m "style(film-sandbox): format Phase 10A physics foundation"
           git push origin "HEAD:$BRANCH_NAME"
