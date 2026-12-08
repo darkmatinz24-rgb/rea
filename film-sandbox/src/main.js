@@ -418,6 +418,9 @@ grid.material.opacity = 0.24;
 scene.add(grid);
 let environmentRoot = null,
   environmentMeshes = [],
+  physicsSystem = null,
+  physicsEnabled = false,
+  physicsInitPromise = null,
   environmentBaseCenter = new THREE.Vector3(),
   environmentBaseMinY = 0,
   environmentMaxY = 0;
@@ -428,6 +431,137 @@ function stageGroundHits(raycaster) {
     ? raycaster.intersectObjects(environmentMeshes, true)
     : raycaster.intersectObject(floor, false);
 }
+
+async function ensurePhysicsSystem() {
+  if (!physicsInitPromise) {
+    physicsInitPromise = import("./physics-engine.js").then(
+      ({ createPhysicsSystem }) => createPhysicsSystem(),
+    );
+  }
+  try {
+    physicsSystem = await physicsInitPromise;
+    physicsSystem.setEnabled(physicsEnabled);
+    return physicsSystem;
+  } catch (error) {
+    physicsInitPromise = null;
+    throw error;
+  }
+}
+function selectedPhysicsProp() {
+  return selectedSceneKind === "Prop"
+    ? importedProps.find((prop) => prop.model === selectedSceneObject) || null
+    : null;
+}
+function registerPhysicsProp(prop) {
+  if (!prop || !physicsSystem || !physicsEnabled) return null;
+  prop.onPhysicsSleep = () => void persistPhysicsSettings(prop);
+  return physicsSystem.addProp(prop, prop.physics || {});
+}
+function syncPhysicsInspector() {
+  const prop = selectedPhysicsProp();
+  const fields = {
+    "physics-body-type": prop?.physics?.type || "dynamic",
+    "physics-mass": prop?.physics?.mass ?? 1,
+    "physics-friction": prop?.physics?.friction ?? 0.7,
+    "physics-restitution": prop?.physics?.restitution ?? 0.05,
+  };
+  for (const [id, value] of Object.entries(fields)) {
+    const input = document.querySelector("#" + id);
+    if (!input) continue;
+    input.value = String(value);
+    input.disabled = !prop || !physicsEnabled;
+  }
+  const reset = document.querySelector("#physics-reset-selected");
+  if (reset) reset.disabled = !prop || !physicsEnabled;
+  const statusLabel = document.querySelector("#physics-status");
+  if (statusLabel) {
+    statusLabel.textContent = !physicsEnabled
+      ? "Physics is off. Enable it to simulate props."
+      : prop
+        ? "Editing physics for " +
+          prop.name +
+          ". Attached props and background planes are excluded."
+        : "Physics is on. Select a prop to edit its physical properties.";
+  }
+}
+async function setPhysicsEnabled(enabled) {
+  const toggle = document.querySelector("#physics-enabled");
+  if (toggle) toggle.disabled = true;
+  try {
+    if (enabled) {
+      const system = await ensurePhysicsSystem();
+      system.setGravity(
+        Number(document.querySelector("#physics-gravity")?.value) || 9.81,
+      );
+      system.setEnvironment(environmentMeshes, !!environmentRoot);
+      physicsEnabled = true;
+      for (const prop of importedProps) registerPhysicsProp(prop);
+      system.setEnabled(true);
+      status.textContent = "Physics simulation enabled";
+    } else {
+      physicsEnabled = false;
+      physicsSystem?.setEnabled(false);
+      for (const prop of importedProps) void persistPhysicsSettings(prop);
+      status.textContent = "Physics simulation paused";
+    }
+  } catch (error) {
+    physicsEnabled = false;
+    if (toggle) toggle.checked = false;
+    showToast("Physics could not initialize: " + error.message);
+    console.error(error);
+  } finally {
+    if (toggle) toggle.disabled = false;
+    syncPhysicsInspector();
+  }
+}
+function updateSelectedPhysicsSettings() {
+  const prop = selectedPhysicsProp();
+  if (!prop || !physicsSystem || !physicsEnabled) return;
+  prop.physics = {
+    type: document.querySelector("#physics-body-type").value,
+    mass: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-mass").value) || 1,
+      0.1,
+      10000,
+    ),
+    friction: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-friction").value) || 0,
+      0,
+      2,
+    ),
+    restitution: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-restitution").value) || 0,
+      0,
+      1,
+    ),
+  };
+  physicsSystem.updateSettings(prop.id, prop.physics);
+  void persistPhysicsSettings(prop);
+}
+async function persistPhysicsSettings(prop) {
+  try {
+    const records = await getAssetRecords();
+    const record = records.find((item) => item.id === prop.id);
+    if (!record) return;
+    await putAssetRecord({
+      ...record,
+      physics: prop.physics,
+      transform: {
+        position: prop.model.position.toArray(),
+        rotation: [
+          prop.model.rotation.x,
+          prop.model.rotation.y,
+          prop.model.rotation.z,
+        ],
+        scale: prop.model.scale.toArray(),
+      },
+      updatedAt: Date.now(),
+    });
+  } catch (error) {
+    showToast("Physics settings could not be saved: " + error.message);
+  }
+}
+
 function applyEnvironmentScale(value) {
   if (!environmentRoot) return;
   const scale = THREE.MathUtils.clamp(Number(value) || 1, 0.05, 5);
@@ -487,6 +621,8 @@ async function importEnvironment(file) {
     applyEnvironmentScale(
       document.querySelector("#environment-scale")?.value || 1,
     );
+    if (physicsSystem && physicsEnabled)
+      physicsSystem.setEnvironment(environmentMeshes, true);
     document.querySelector("#floor-texture-controls").hidden = true;
     status.textContent = "3D environment loaded · " + file.name;
   } catch (error) {
@@ -819,6 +955,7 @@ function setSelectedSceneObject(object, kind = null) {
   }
 
   syncTransformInspector();
+  syncPhysicsInspector();
   if (selectedSceneObject) {
     selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd);
     selectionHelper.material.depthTest = false;
@@ -949,6 +1086,7 @@ async function deleteSelectedSceneObject() {
     const index = importedProps.findIndex((prop) => prop.model === object);
     if (index >= 0) {
       const [prop] = importedProps.splice(index, 1);
+      physicsSystem?.removeProp(prop.id);
       prop.model.parent?.remove(prop.model);
       disposeObjectResources(prop.model);
       if (prop.kind === "imported" || prop.primitive) {
@@ -1050,6 +1188,7 @@ function raycastStage(event) {
         drawAnimations();
       } else if (pending.prop) {
         ensurePropCollision(pending.prop, true);
+        registerPhysicsProp(pending.prop);
         if (pending.prop.primitive) {
           void putAssetRecord({
             id: pending.prop.id,
@@ -1548,6 +1687,31 @@ function buildUI() {
   document.querySelector("#spawn-barrel").onclick = () =>
     spawnNativeProp("barrel");
   document.querySelector("#spawn-wall").onclick = () => spawnNativeProp("wall");
+  document.querySelector("#physics-enabled").onchange = (event) =>
+    void setPhysicsEnabled(event.target.checked);
+  document.querySelector("#physics-gravity").onchange = (event) => {
+    const gravity = THREE.MathUtils.clamp(
+      Number(event.target.value) || 9.81,
+      0,
+      30,
+    );
+    event.target.value = gravity.toFixed(2);
+    physicsSystem?.setGravity(gravity);
+  };
+  for (const id of [
+    "physics-body-type",
+    "physics-mass",
+    "physics-friction",
+    "physics-restitution",
+  ]) {
+    document
+      .querySelector("#" + id)
+      .addEventListener("change", updateSelectedPhysicsSettings);
+  }
+  document.querySelector("#physics-reset-selected").onclick = () => {
+    const prop = selectedPhysicsProp();
+    if (prop) physicsSystem?.resetProp(prop.id);
+  };
   document.querySelector("#delete-selected").onclick = () =>
     void deleteSelectedSceneObject();
   document.querySelector("#director-mode-toggle").onclick = () =>
@@ -1951,6 +2115,7 @@ async function addImportedProp(
       model,
       kind: "imported",
       attachment,
+      physics: { type: "dynamic", mass: 1, friction: 0.7, restitution: 0.05 },
       collisionBox: new THREE.Box3(),
     };
     if (!attachment && !persist) snapObjectToGround(model);
@@ -2035,6 +2200,7 @@ async function restoreAssets(records) {
           false,
           record.attachment || null,
         );
+        prop.physics = record.physics || prop.physics;
         if (record.transform) {
           prop.model.position.fromArray(
             record.transform.position || prop.model.position.toArray(),
@@ -2263,6 +2429,12 @@ function spawnNativeProp(type, restoreRecord = null) {
     kind: "native",
     primitive: type,
     attachment: null,
+    physics: restoreRecord?.physics || {
+      type: type === "wall" ? "fixed" : "dynamic",
+      mass: type === "barrel" ? 4 : 1,
+      friction: 0.7,
+      restitution: 0.05,
+    },
     collisionBox: new THREE.Box3(),
   };
   if (restoreRecord?.transform) {
@@ -3118,6 +3290,14 @@ function pause() {
 transformControls.addEventListener("dragging-changed", (event) => {
   transformDragging = event.value;
   controls.enabled = directorMode && !event.value;
+  const prop = selectedPhysicsProp();
+  if (physicsEnabled && prop) {
+    if (event.value) physicsSystem?.setEnabled(false);
+    else {
+      physicsSystem?.updateProp(prop);
+      physicsSystem?.setEnabled(true);
+    }
+  }
 });
 let transformStart = null;
 function syncTransformInspector() {
@@ -3197,6 +3377,7 @@ function persistSelectedTransform() {
         rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
         scale: object.scale.toArray(),
       };
+      physicsSystem?.updateProp(prop);
       if (prop.kind === "imported") {
         void getAssetRecords()
           .then((records) => {
@@ -3218,6 +3399,7 @@ function persistSelectedTransform() {
           name: prop.name,
           primitive: prop.primitive,
           transform,
+          physics: prop.physics || null,
           updatedAt: Date.now(),
         }).catch((error) =>
           showToast("Prop transform could not be saved: " + error.message),
@@ -3277,6 +3459,16 @@ function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
+  if (physicsEnabled) {
+    physicsSystem?.step(elapsed);
+    if (
+      selectedPhysicsProp() &&
+      !document
+        .querySelector("#transform-inspector")
+        ?.contains(document.activeElement)
+    )
+      syncTransformInspector();
+  }
   const step = 1 / shot.fps;
   accum += elapsed;
   if (playing && accum >= step) {
@@ -3447,6 +3639,13 @@ if (new URLSearchParams(location.search).has("test")) {
     get placementPending() {
       return placementPending;
     },
+    get physicsSystem() {
+      return physicsSystem;
+    },
+    get physicsEnabled() {
+      return physicsEnabled;
+    },
+    setPhysicsEnabled,
     get directorMode() {
       return directorMode;
     },
