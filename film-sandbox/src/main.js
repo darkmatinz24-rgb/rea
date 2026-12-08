@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { parseClipJSON, retargetClipToObject } from "@three-ws/retarget";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -870,6 +869,7 @@ let shot,
   lensFov = 43,
   cinematicBlur = false,
   animationCategory = "locomotion",
+  animationTargetKey = "",
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
@@ -1351,6 +1351,7 @@ function refreshActorList() {
       a.def.label || (id === "hero1" ? "Hero" : id === "enemy1" ? "Enemy" : id);
     b.onclick = () => {
       selected = id;
+      animationTargetKey = "actor:" + id;
       setSelectedSceneObject(a.model, "Character");
       actorBox
         .querySelectorAll(".actor-choice")
@@ -1906,6 +1907,80 @@ function buildUI() {
     animationCategory = e.target.value;
     drawAnimations();
   };
+  document.querySelector("#animation-target").onchange = (e) => {
+    animationTargetKey = e.target.value;
+    drawAnimations();
+  };
+  document.querySelector("#animation-play").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    const name = document.querySelector("#animation-clip").value;
+    if (!target || !name) return;
+    if (target.animationTargetKind === "actor") {
+      actorOverrides.set(target.def.id, {
+        name,
+        until:
+          target.def.clips.find((clip) => clip.start > playhead + 1e-4)
+            ?.start ?? Infinity,
+      });
+    }
+    playAnimationTarget(
+      target,
+      name,
+      0.18,
+      document.querySelector("#animation-loop").checked,
+    );
+    const action = target.actions.get(name);
+    if (action)
+      action.timeScale =
+        Number(document.querySelector("#animation-speed").value) || 1;
+    status.textContent = "Playing " + name + " · " + target.displayName;
+  };
+  document.querySelector("#animation-pause").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (!target?.active) return;
+    target.active.paused = !target.active.paused;
+    document.querySelector("#animation-pause").textContent = target.active
+      .paused
+      ? "Resume"
+      : "Pause";
+  };
+  document.querySelector("#animation-stop").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (!target?.active) return;
+    target.mixer.stopAllAction();
+    target.active = null;
+    target.activeName = null;
+    status.textContent = "Animation stopped";
+  };
+  document.querySelector("#animation-restart").onclick = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    const name = document.querySelector("#animation-clip").value;
+    if (!target || !name) return;
+    if (target.animationTargetKind === "actor") {
+      actorOverrides.set(target.def.id, {
+        name,
+        until:
+          target.def.clips.find((clip) => clip.start > playhead + 1e-4)
+            ?.start ?? Infinity,
+      });
+    }
+    playAnimationTarget(
+      target,
+      name,
+      0,
+      document.querySelector("#animation-loop").checked,
+    );
+    const action = target.actions.get(name);
+    if (action)
+      action.timeScale =
+        Number(document.querySelector("#animation-speed").value) || 1;
+  };
+  document.querySelector("#animation-speed").oninput = (e) => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (target?.active) target.active.timeScale = Number(e.target.value) || 1;
+    document.querySelector("#animation-speed-value").textContent =
+      Number(e.target.value).toFixed(2) + "×";
+  };
   document.querySelector("#play").onclick = () => {
     if (directorMode) setDirectorMode(false);
     else play();
@@ -2052,20 +2127,133 @@ function stopRecording() {
     pause();
   }
 }
+function getAnimationTarget(key = animationTargetKey) {
+  if (!key) return null;
+  if (key.startsWith("actor:")) {
+    const actor = actors.get(key.slice(6));
+    if (!actor) return null;
+    actor.animationTargetKind = "actor";
+    actor.displayName = actor.def.label || actor.def.id;
+    return actor;
+  }
+  if (key.startsWith("prop:")) {
+    const prop = importedProps.find((item) => item.id === key.slice(5));
+    if (!prop?.mixer) return null;
+    prop.animationTargetKind = "prop";
+    prop.displayName = prop.name;
+    return prop;
+  }
+  return null;
+}
+function animationTargetOptions() {
+  return [
+    ...[...actors.values()].map((actor) => ({
+      value: "actor:" + actor.def.id,
+      label: (actor.def.label || actor.def.id) + " · Character",
+    })),
+    ...importedProps
+      .filter((prop) => prop.mixer && prop.clips.size)
+      .map((prop) => ({
+        value: "prop:" + prop.id,
+        label: prop.name + " · Animated object",
+      })),
+  ];
+}
 function drawAnimations() {
   const box = document.querySelector("#animation-actions");
   box.replaceChildren();
-  const a = actors.get(selected);
-  if (!a) {
+  const targetSelect = document.querySelector("#animation-target");
+  const clipSelect = document.querySelector("#animation-clip");
+  const options = animationTargetOptions();
+  const previousTarget = animationTargetKey;
+  targetSelect.replaceChildren();
+  for (const option of options)
+    targetSelect.add(new Option(option.label, option.value));
+  if (options.some((option) => option.value === previousTarget))
+    targetSelect.value = previousTarget;
+  else {
+    targetSelect.value = actors.has(selected)
+      ? "actor:" + selected
+      : options[0]?.value || "";
+    animationTargetKey = targetSelect.value;
+  }
+  const target = getAnimationTarget(animationTargetKey);
+  clipSelect.replaceChildren();
+  if (!target) {
+    clipSelect.add(new Option("No animated assets available", ""));
+    for (const id of [
+      "animation-play",
+      "animation-pause",
+      "animation-stop",
+      "animation-restart",
+    ])
+      document.querySelector("#" + id).disabled = true;
     const empty = document.createElement("p");
     empty.className = "asset-empty";
-    empty.textContent = "Import a character to add performance controls.";
+    empty.textContent =
+      "Import a character or animated GLB object to inspect its animation clips.";
     box.append(empty);
     return;
   }
+  const names = [...target.clips.keys()];
+  if (!names.length)
+    clipSelect.add(new Option("No embedded animation clips", ""));
+  else {
+    for (const name of names) clipSelect.add(new Option(name, name));
+    if (target.activeName && target.clips.has(target.activeName))
+      clipSelect.value = target.activeName;
+  }
+  for (const id of [
+    "animation-play",
+    "animation-pause",
+    "animation-stop",
+    "animation-restart",
+  ])
+    document.querySelector("#" + id).disabled = !names.length;
+  const info = document.createElement("p");
+  info.className = "asset-empty";
+  const rig = target.animationTargetKind === "actor" ? target.rigInfo : null;
+  const retargetIssue = rig?.retargetDiagnostics?.[0];
+  const normalizationLabel = rig?.normalization?.applied
+    ? " · Rig names normalized"
+    : "";
+  info.textContent = names.length
+    ? names.length +
+      " clip(s) · " +
+      target.animationTargetKind +
+      (rig
+        ? " · " +
+          rig.bones +
+          " bones / " +
+          rig.skinnedMeshes +
+          " skinned meshes" +
+          normalizationLabel
+        : "") +
+      " · " +
+      (target.activeName ? "Active: " + target.activeName : "Ready")
+    : "No playable clips detected. " +
+      (retargetIssue?.coverage != null
+        ? "Retarget coverage: " +
+          Math.round(retargetIssue.coverage * 100) +
+          "% (" +
+          (retargetIssue.matched ?? 0) +
+          "/" +
+          (retargetIssue.total ?? 0) +
+          " bones). "
+        : retargetIssue?.reason
+          ? retargetIssue.reason + ". "
+          : "") +
+      "Detected " +
+      (rig?.bones ?? 0) +
+      " bones and " +
+      (rig?.skinnedMeshes ?? 0) +
+      " skinned meshes.";
+  box.append(info);
+  const a = actors.get(selected);
+  if (!a) return;
   const categories = {
     locomotion: [
-      { label: "Idle", match: (n) => /^idle/i.test(n), loop: true },
+      { label: "Idle", match: (n) => /idle/i.test(n), loop: true },
       { label: "Walk", match: (n) => /walk|walking/i.test(n), loop: true },
       { label: "Run", match: (n) => /run|running/i.test(n), loop: true },
     ],
@@ -2098,8 +2286,9 @@ function drawAnimations() {
       playActor(a, name, 0.18, item.loop === true);
       status.textContent = selected + " · " + item.label + " override";
       box
-        .querySelectorAll("button")
+        .querySelectorAll(".action-button")
         .forEach((x) => x.classList.toggle("active", x === b));
+      clipSelect.value = name;
     };
     box.append(b);
   });
@@ -2122,14 +2311,91 @@ function prepareImportedModel(model) {
     }
   });
 }
+function hasGlbSkin(buffer) {
+  if (buffer.byteLength < 20) return false;
+  const view = new DataView(buffer);
+  if (
+    view.getUint32(0, true) !== 0x46546c67 ||
+    view.getUint32(16, true) !== 0x4e4f534a
+  )
+    return false;
+  const jsonLength = view.getUint32(12, true);
+  if (20 + jsonLength > buffer.byteLength) return false;
+  try {
+    const jsonText = new TextDecoder().decode(
+      new Uint8Array(buffer, 20, jsonLength),
+    );
+    return (JSON.parse(jsonText).skins || []).length > 0;
+  } catch {
+    return false;
+  }
+}
+function inspectImportedRig(model) {
+  let bones = 0;
+  let skinnedMeshes = 0;
+  model.traverse((node) => {
+    if (node.isBone) bones++;
+    if (node.isSkinnedMesh) skinnedMeshes++;
+  });
+  return { bones, skinnedMeshes };
+}
+function createClipRegistry(animations = []) {
+  const clips = new Map();
+  for (const [index, clip] of animations.entries()) {
+    const base =
+      String(clip.name || "Animation " + (index + 1)).trim() ||
+      "Animation " + (index + 1);
+    let name = base;
+    let suffix = 2;
+    while (clips.has(name)) name = base + " (" + suffix++ + ")";
+    clips.set(name, clip);
+  }
+  return clips;
+}
 async function loadCharacterAsset(blob, name, id, persist = false) {
   const loader = new GLTFLoader();
   try {
-    const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
+    const sourceBuffer = await blob.arrayBuffer();
+    const hasSkinnedRig = hasGlbSkin(sourceBuffer);
+    let retargetTools = null;
+    let rigNormalization = {
+      applied: false,
+      reason: hasSkinnedRig
+        ? "Retarget package unavailable"
+        : "No skinned rig in GLB",
+    };
+    if (hasSkinnedRig) {
+      try {
+        retargetTools = await import("@three-ws/retarget");
+      } catch (error) {
+        console.warn("Optional animation retargeter unavailable:", error);
+      }
+    }
+    let parseBuffer = sourceBuffer;
+    if (retargetTools?.canonicalizeGLBBones) {
+      try {
+        const normalized = retargetTools.canonicalizeGLBBones(sourceBuffer);
+        if (normalized?.buffer) {
+          parseBuffer = normalized.buffer;
+          rigNormalization = { applied: true };
+        } else {
+          rigNormalization = {
+            applied: false,
+            reason: "Canonicalizer returned no normalized buffer",
+          };
+        }
+      } catch (error) {
+        rigNormalization = { applied: false, reason: error.message };
+        console.warn("Rig normalization skipped:", error);
+      }
+    }
+    const gltf = await loader.parseAsync(parseBuffer, "");
     const model = gltf.scene;
     prepareImportedModel(model);
-    const clips = new Map(gltf.animations.map((clip) => [clip.name, clip]));
-    if (!clips.size) {
+    const rigStats = inspectImportedRig(model);
+    const clips = createClipRegistry(gltf.animations);
+    const retargetDiagnostics = [];
+    if (!clips.size && rigStats.skinnedMeshes > 0) {
       const canonicalSources = [
         { name: "Idle", file: "idle.json" },
         { name: "Walking", file: "walk.json" },
@@ -2139,14 +2405,32 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       const retargeted = await Promise.all(
         canonicalSources.map(async (source) => {
           try {
+            if (!retargetTools) {
+              retargetDiagnostics.push({
+                name: source.name,
+                reason: "Retarget package unavailable",
+              });
+              return null;
+            }
             const response = await fetch(
               "https://three.ws/animations/clips/" + source.file,
             );
             if (!response.ok)
               throw new Error("Animation source unavailable: " + source.file);
-            const clip = parseClipJSON(await response.json(), source.name);
-            const result = retargetClipToObject(clip, model);
+            const clip = retargetTools.parseClipJSON(
+              await response.json(),
+              source.name,
+            );
+            const result = retargetTools.retargetClipToObject(clip, model);
             if (!result.clip) {
+              retargetDiagnostics.push({
+                name: source.name,
+                coverage: result.coverage,
+                matched: result.matched,
+                total: result.total,
+                dropped: result.dropped,
+                reason: "Rig coverage below the retarget threshold",
+              });
               console.warn(
                 "Retarget coverage too low for",
                 source.name,
@@ -2156,12 +2440,21 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
             }
             return [source.name, result.clip];
           } catch (error) {
+            retargetDiagnostics.push({
+              name: source.name,
+              reason: error.message,
+            });
             console.warn("Animation retarget skipped:", source.name, error);
             return null;
           }
         }),
       );
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
+    } else if (!clips.size) {
+      retargetDiagnostics.push({
+        reason:
+          "No skinned humanoid mesh found; this asset cannot use humanoid retargeting",
+      });
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
     const importedIndex = /^custom-character-(\d+)$/.exec(actorId);
@@ -2191,6 +2484,12 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       mixer: Object.assign(new THREE.AnimationMixer(model), {
         timeScale: slowMotion ? 0.2 : 1.0,
       }),
+      rigInfo: {
+        ...rigStats,
+        clips: clips.size,
+        normalization: rigNormalization,
+        retargetDiagnostics,
+      },
       clips,
       actions: new Map(),
       active: null,
@@ -2217,6 +2516,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       }
     }
     selected = actorId;
+    animationTargetKey = "actor:" + actorId;
     if (persist) {
       if (!directorMode) setDirectorMode(true);
       placementPending = { object: model, kind: "Character", actor };
@@ -2255,12 +2555,18 @@ async function addImportedProp(
     model.position.set(0, 0, 0);
     model.visible = !persist;
     scene.add(model);
+    const clips = createClipRegistry(gltf.animations);
     const prop = {
       id: id || "imported-prop-" + Date.now(),
       name,
       model,
       kind: "imported",
       attachment,
+      clips,
+      mixer: clips.size ? new THREE.AnimationMixer(model) : null,
+      actions: new Map(),
+      active: null,
+      activeName: null,
       physics: { type: "dynamic", mass: 1, friction: 0.7, restitution: 0.05 },
       collisionBox: new THREE.Box3(),
     };
@@ -2289,7 +2595,12 @@ async function addImportedProp(
     }
     renderWorldProps();
     renderAttachmentControls();
-    status.textContent = "Imported prop · " + name;
+    if (clips.size) animationTargetKey = "prop:" + prop.id;
+    drawAnimations();
+    status.textContent =
+      "Imported prop · " +
+      name +
+      (clips.size ? " · " + clips.size + " animation clip(s)" : "");
     return prop;
   } catch (error) {
     console.error(error);
@@ -2679,22 +2990,28 @@ function updateLocatorPing(now) {
       (node === locatorPing.group.children[0] ? 0.95 : 0.32) * (1 - t);
   });
 }
-function playActor(a, name, fade = 0.2, loop = false) {
-  const clip = a.clips.get(name);
-  if (!clip) {
+function playAnimationTarget(target, name, fade = 0.2, loop = false) {
+  const clip = target?.clips?.get(name);
+  if (!target?.mixer || !clip) {
     status.textContent = "Animation not found: " + name;
-    return;
+    return false;
   }
-  const next = a.mixer.clipAction(clip);
+  const next = target.actions.get(name) || target.mixer.clipAction(clip);
+  target.actions.set(name, next);
   next.reset();
   next.enabled = true;
+  next.paused = false;
   next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
   next.clampWhenFinished = !loop;
-  next.fadeIn(fade);
-  a.active?.fadeOut(fade);
+  next.fadeIn(Math.max(0, fade));
+  target.active?.fadeOut(Math.max(0, fade));
   next.play();
-  a.active = next;
-  a.activeName = name;
+  target.active = next;
+  target.activeName = name;
+  return true;
+}
+function playActor(a, name, fade = 0.2, loop = false) {
+  return playAnimationTarget(a, name, fade, loop);
 }
 function ease(t, type) {
   return type === "inOut"
@@ -3421,20 +3738,22 @@ function clampActorToFloor(actor) {
   );
   const hit = stageGroundHits(groundRaycaster)[0];
   const groundY = hit?.point.y ?? (environmentRoot ? bounds.min.y : 0);
-  const localMinY = bounds.min.y - actor.model.position.y;
-  actor.model.position.y = groundY - localMinY;
+  // Correct floor penetration without cancelling upward root motion from
+  // an animation clip (for example, a jump or a translated GLB root node).
+  const penetration = groundY - bounds.min.y;
+  if (penetration > 1e-5) actor.model.position.y += penetration;
   actor.groundY = groundY;
   actor.model.updateWorldMatrix(true, true);
   applyFootIK(actor, groundY);
   actor.groundWorldBox.setFromObject(actor.model);
-  // IK may slightly alter the animated bounds; re-seat the complete actor.
+  // IK may move the feet below the surface; only correct penetration.
   const residual = actor.groundWorldBox.min.y - groundY;
-  if (Math.abs(residual) > 1e-5) {
+  if (residual < -1e-5) {
     actor.model.position.y -= residual;
     actor.model.updateWorldMatrix(true, true);
     actor.groundWorldBox.setFromObject(actor.model);
   }
-  return Math.abs(actor.groundWorldBox.min.y - groundY) < 0.001;
+  return actor.groundWorldBox.min.y >= groundY - 0.001;
 }
 function ensureActorCollision(actor) {
   if (!actor.collisionLocalBox) {
@@ -3785,6 +4104,8 @@ function getSpeedRampScale(time = playhead) {
 function updateMixerTimeScales() {
   const scale = (slowMotion ? 0.2 : 1) * getSpeedRampScale();
   for (const actor of actors.values()) actor.mixer.timeScale = scale;
+  for (const prop of importedProps)
+    if (prop.mixer) prop.mixer.timeScale = scale;
   return scale;
 }
 function applyTime(t, force = false) {
@@ -4125,6 +4446,7 @@ function loop(now) {
     clampActorToFloor(a);
     applyManualIKTargets(a);
   }
+  for (const prop of importedProps) prop.mixer?.update(elapsed);
   if (!directorMode) {
     updateRain(elapsed);
     updateVFX(elapsed);
@@ -4171,6 +4493,9 @@ if (new URLSearchParams(location.search).has("test")) {
     THREE,
     scene,
     actors,
+    get importedProps() {
+      return importedProps;
+    },
     camera,
     renderer,
     controls,
