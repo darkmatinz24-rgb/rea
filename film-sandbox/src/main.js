@@ -3280,13 +3280,20 @@ function playAnimationTarget(target, name, fade = 0.2, loop = false) {
   }
   const next = target.actions.get(name) || target.mixer.clipAction(clip);
   target.actions.set(name, next);
+  const sameAction = target.active === next;
   next.reset();
   next.enabled = true;
   next.paused = false;
   next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
   next.clampWhenFinished = !loop;
-  next.fadeIn(Math.max(0, fade));
-  target.active?.fadeOut(Math.max(0, fade));
+  // Never fade an action out while fading that exact same action in.
+  // Re-triggering the active clip restarts it without a self-cross-fade.
+  if (!sameAction) {
+    next.fadeIn(Math.max(0, fade));
+    target.active?.fadeOut(Math.max(0, fade));
+  } else {
+    next.stopFading();
+  }
   next.play();
   target.active = next;
   target.activeName = name;
