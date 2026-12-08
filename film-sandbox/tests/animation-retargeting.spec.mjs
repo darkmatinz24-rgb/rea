@@ -22,7 +22,10 @@ const canonicalize = (name) =>
 test("retargets an arbitrary source clip using canonical bone-name matches", () => {
   const source = rig(["source_Hips", "source_LeftArm", "source_RightArm"]);
   const target = rig(["target_Hips", "target_LeftArm", "target_RightArm"]);
-  const inputClip = { name: "Imported Walk", tracks: [{ name: "source_Hips.position" }] };
+  const inputClip = {
+    name: "Imported Walk",
+    tracks: [{ name: "source_Hips.position" }],
+  };
   let call;
 
   const result = retargetSourceClip({
@@ -32,7 +35,10 @@ test("retargets an arbitrary source clip using canonical bone-name matches", () 
     canonicalizeBoneName: canonicalize,
     retargetClip: (...args) => {
       call = args;
-      return { name: "Retargeted Walk", tracks: [{ name: "target_Hips.position" }] };
+      return {
+        name: "Retargeted Walk",
+        tracks: [{ name: "target_Hips.position" }],
+      };
     },
   });
 
@@ -41,13 +47,37 @@ test("retargets an arbitrary source clip using canonical bone-name matches", () 
   expect(result.diagnostics.matched).toBe(3);
   expect(result.diagnostics.coverage).toBe(1);
   expect(call[0]).toBe(target.mesh);
-  expect(call[1]).toBe(source.mesh.skeleton);
+  // Three.js SkeletonUtils requires the source SkinnedMesh/Object3D, not its Skeleton.
+  expect(call[1]).toBe(source.mesh);
   expect(call[2]).toBe(inputClip);
   expect(call[3].names).toEqual({
     target_Hips: "source_Hips",
     target_LeftArm: "source_LeftArm",
     target_RightArm: "source_RightArm",
   });
+});
+
+test("rejects ambiguous source bone names instead of selecting one arbitrarily", () => {
+  const source = rig(["source_Hips", "source_LeftArm", "source_LeftArm"]);
+  const target = rig(["target_Hips", "target_LeftArm"]);
+  const result = retargetSourceClip({
+    sourceRoot: source.root,
+    targetRoot: target.root,
+    clip: { name: "Ambiguous", tracks: [{ name: "source_Hips.quaternion" }] },
+    canonicalizeBoneName: canonicalize,
+    retargetClip: () => ({
+      name: "Retargeted",
+      tracks: [{ name: "target_Hips.quaternion" }],
+    }),
+  });
+
+  expect(result.clip).toBeNull();
+  expect(result.diagnostics.matched).toBe(1);
+  expect(result.diagnostics.ambiguousTargetBones).toEqual(["target_LeftArm"]);
+  expect(result.diagnostics.duplicateSourceBones).toEqual([
+    "source_LeftArm",
+    "source_LeftArm",
+  ]);
 });
 
 test("rejects a source rig below the humanoid bone-coverage threshold", () => {
