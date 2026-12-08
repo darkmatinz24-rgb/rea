@@ -1665,7 +1665,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
     clip: "Manual Move",
   });
 
-  await page.locator("#timeline").fill("1.5");
+  await page.locator("#timeline").evaluate((input) => {
+    input.value = "1.5";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -1674,7 +1677,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
       }),
     )
     .toBeGreaterThan(0.35);
-  await page.locator("#timeline").fill("2.5");
+  await page.locator("#timeline").evaluate((input) => {
+    input.value = "2.5";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   await expect
     .poll(() =>
       page.evaluate(() => {
