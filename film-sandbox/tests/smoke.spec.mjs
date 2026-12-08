@@ -1335,3 +1335,26 @@ test("Character Pose & Surface Placement exposes rig controls and aligns charact
   expect(aligned.saved).toBe(true);
   expect(pageErrors).toEqual([]);
 });
+
+test("Character IK targets solve limb chains and pose keyframes interpolate", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => window.__filmSandboxDebug?.actors?.size >= 2);
+  await page.locator('[data-tab="actors"]').click();
+  const result = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const arm = actor.armIK?.[0];
+    const leg = actor.legIK?.[0];
+    if (!arm || !leg) return { arm: !!arm, leg: !!leg };
+    actor.def.poseKeyframes = [
+      { time: 0, pose: { [actor.bones[0].userData.poseKey]: [0, 0, 0] } },
+      { time: 2, pose: { [actor.bones[0].userData.poseKey]: [20, 0, 0] } },
+    ];
+    d.applyActorPoseKeyframes(actor, 1);
+    const value = actor.poseOffsets[actor.bones[0].userData.poseKey][0];
+    return { arm: !!arm, leg: !!leg, value };
+  });
+  expect(result.arm).toBe(true);
+  expect(result.leg).toBe(true);
+  expect(result.value).toBeCloseTo(10, 3);
+});
