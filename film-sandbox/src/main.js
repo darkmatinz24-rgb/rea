@@ -494,8 +494,8 @@ async function setPhysicsEnabled(enabled) {
         Number(document.querySelector("#physics-gravity")?.value) || 9.81,
       );
       system.setEnvironment(environmentMeshes, !!environmentRoot);
-      for (const prop of importedProps) registerPhysicsProp(prop);
       physicsEnabled = true;
+      for (const prop of importedProps) registerPhysicsProp(prop);
       system.setEnabled(true);
       status.textContent = "Physics simulation enabled";
     } else {
