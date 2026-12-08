@@ -1605,7 +1605,9 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
-  await page.waitForFunction(() => window.__filmSandboxDebug?.actors?.size >= 2);
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
   await page.locator('[data-tab="actors"]').click();
   await page.locator("#character-file").setInputFiles({
     name: "timeline-character.glb",
@@ -1630,9 +1632,9 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await page.locator("#scene-new").click();
   await page.locator("#scene-event-type").selectOption("assetAnimation");
   await expect(page.locator("#scene-asset-animation-fields")).toBeVisible();
-  await page.locator("#scene-asset-target").selectOption(
-    "actor:custom-character-1",
-  );
+  await page
+    .locator("#scene-asset-target")
+    .selectOption("actor:custom-character-1");
   await page.locator("#scene-asset-clip").selectOption("Manual Move");
   await page.locator("#scene-event-time").fill("1");
   await page.locator("#scene-add-event").click();
@@ -1672,7 +1674,8 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await expect
     .poll(() =>
       page.evaluate(() => {
-        const actor = window.__filmSandboxDebug.actors.get("custom-character-1");
+        const actor =
+          window.__filmSandboxDebug.actors.get("custom-character-1");
         return actor.activeName === "Manual Move" && actor.active.time;
       }),
     )

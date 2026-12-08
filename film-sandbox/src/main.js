@@ -4610,8 +4610,7 @@ function applyAssetAnimationTracks(time) {
           const clip =
             target.def.clips.find(
               (item) => time >= item.start && time < item.end,
-            ) ||
-            target.def.clips.filter((item) => item.end <= time).at(-1);
+            ) || target.def.clips.filter((item) => item.end <= time).at(-1);
           if (clip) playActor(target, clip.anim, 0, !!clip.loop);
         }
       }
