@@ -1655,6 +1655,17 @@ test("unified animation timeline authors and seeks character and prop clips", as
   // Persist the unified timeline with its imported targets and verify that
   // both the scene events and the target assets survive a full page reload.
   await page.locator("#scene-save").click();
+  const saveState = await page.evaluate(() => ({
+    toast: document.querySelector("#toast")?.textContent || "",
+    toastHidden: document.querySelector("#toast")?.hidden ?? true,
+    status: document.querySelector("#scene-status")?.textContent || "",
+    savedScenes: localStorage.getItem("film-sandbox-scenes-v1"),
+    optionCount: document.querySelectorAll("#scene-library option").length,
+  }));
+  expect(
+    saveState.savedScenes,
+    "Scene save diagnostic: " + JSON.stringify(saveState),
+  ).not.toBeNull();
   await expect(page.locator("#scene-library option")).toHaveCount(2, {
     timeout: 5000,
   });
