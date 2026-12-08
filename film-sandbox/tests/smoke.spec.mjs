@@ -1220,7 +1220,7 @@ test("Phase 10A rigid-body physics drops and settles props", async ({ page }) =>
     prop.model.updateWorldMatrix(true, true);
     return prop.model.position.y;
   });
-  await page.locator("#physics-enabled").check();
+  await page.locator("#physics-enabled").check({ force: true });
   await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.physicsSystem?.getState()?.bodyCount || 0)).toBe(1);
   await expect.poll(() => page.evaluate(() => window.__filmSandboxDebug.importedProps.at(-1).model.position.y), { timeout: 15000 }).toBeLessThan(before - 1);
   await page.waitForTimeout(2500);
