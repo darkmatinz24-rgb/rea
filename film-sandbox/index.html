@@ -92,6 +92,7 @@
             <label class="field-label" for="scene-event-type">EVENT TYPE</label>
             <select id="scene-event-type" class="studio-select">
               <option value="actorAction">Character Action</option>
+              <option value="propAction">Prop Animation</option>
               <option value="speedRamp">Slow Motion Ramp</option>
               <option value="cameraShake">Camera Shake</option>
               <option value="cameraFOV">Camera FOV</option>
@@ -100,6 +101,40 @@
               <option value="lightFlash">Light Flash</option>
               <option value="sfx">Impact Sound</option>
             </select>
+            <div id="scene-prop-action-fields" hidden>
+              <label class="field-label" for="scene-prop-target"
+                >ANIMATED PROP</label
+              >
+              <select id="scene-prop-target" class="studio-select"></select>
+              <label class="field-label" for="scene-prop-clip">PROP CLIP</label>
+              <select id="scene-prop-clip" class="studio-select"></select>
+              <div class="transform-fields">
+                <label
+                  >FADE IN · SEC<input
+                    id="scene-prop-fade"
+                    class="studio-input"
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.05"
+                    value="0.2"
+                /></label>
+                <label
+                  >SPEED · ×<input
+                    id="scene-prop-speed"
+                    class="studio-input"
+                    type="number"
+                    min="0.05"
+                    max="4"
+                    step="0.05"
+                    value="1"
+                /></label>
+              </div>
+              <label class="animation-loop"
+                ><input id="scene-prop-loop" type="checkbox" checked /> Loop
+                selected prop clip</label
+              >
+            </div>
             <div id="scene-camera-mode-field" hidden>
               <label class="field-label" for="scene-camera-mode"
                 >CAMERA MODE</label
@@ -685,6 +720,43 @@
               selected clip</label
             >
             <div id="animation-actions" class="animation-grid"></div>
+          </div>
+          <div class="control-section" id="animation-retarget-controls">
+            <div class="section-title">
+              <strong>ANIMATION RETARGET</strong
+              ><span>SOURCE GLB → CHARACTER</span>
+            </div>
+            <button
+              id="retarget-source-import"
+              class="import-button"
+              type="button"
+            >
+              ＋ Import Animation Source (.glb)
+            </button>
+            <input
+              id="retarget-source-file"
+              type="file"
+              accept=".glb,model/gltf-binary"
+              hidden
+            />
+            <label class="field-label" for="retarget-source-clip"
+              >SOURCE CLIP</label
+            >
+            <select id="retarget-source-clip" class="studio-select">
+              <option value="">Import a source GLB first</option>
+            </select>
+            <button
+              id="retarget-source-apply"
+              class="primary-button"
+              type="button"
+              disabled
+            >
+              Retarget to Selected Character
+            </button>
+            <p id="retarget-diagnostics" class="asset-empty">
+              Import a rigged GLB with embedded animation, then choose a target
+              character above.
+            </p>
           </div>
           <div class="control-section" id="character-pose-controls">
             <div class="section-title">

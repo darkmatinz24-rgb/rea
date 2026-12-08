@@ -38,5 +38,5 @@ jobs:
           done
           cat /tmp/film-sandbox-server.log
           exit 1
-      - name: Run browser smoke test
-        run: npx --prefix film-sandbox playwright test film-sandbox/tests/smoke.spec.mjs --reporter=line
+      - name: Run browser smoke and retarget regression tests
+        run: npx --prefix film-sandbox playwright test film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs --reporter=line

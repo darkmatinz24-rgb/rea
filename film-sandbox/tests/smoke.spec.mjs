@@ -1528,3 +1528,73 @@ test("Character IK targets solve limb chains and pose keyframes interpolate", as
   expect(result.value).toBeCloseTo(10, 3);
   expect(result.handMoved).toBeGreaterThan(0.001);
 });
+
+test("Imported animation clip, playback position, loop and pause state persist across reload", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
+  await page.route("https://three.ws/animations/clips/**", (route) =>
+    route.fulfill({ status: 404, body: "Retarget fixture disabled" }),
+  );
+  await page.locator('[data-tab="actors"]').click();
+  await page.locator("#character-file").setInputFiles({
+    name: "animation-persistence.glb",
+    mimeType: "model/gltf-binary",
+    buffer: minimalGlb(),
+  });
+  await expect(page.locator("#animation-target")).toHaveValue(
+    "actor:custom-character-1",
+    { timeout: 15000 },
+  );
+  await page.locator("#animation-clip").selectOption("Manual Move");
+  await page.locator("#animation-loop").uncheck();
+  await page.locator("#animation-play").click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.__filmSandboxDebug.actors.get("custom-character-1").active
+            .time,
+      ),
+    )
+    .toBeGreaterThan(0.05);
+  await page.locator("#animation-pause").click();
+  const saved = await page.evaluate(() => {
+    const actor = window.__filmSandboxDebug.actors.get("custom-character-1");
+    return {
+      activeName: actor.activeName,
+      time: actor.active.time,
+      paused: actor.active.paused,
+      loop: actor.active.loop === window.__filmSandboxDebug.THREE.LoopRepeat,
+      stored: JSON.parse(
+        localStorage.getItem("film-sandbox-animation:custom-character-1"),
+      ),
+    };
+  });
+  expect(saved.activeName).toBe("Manual Move");
+  expect(saved.paused).toBe(true);
+  expect(saved.loop).toBe(false);
+  expect(saved.stored.clip).toBe("Manual Move");
+  expect(saved.stored.paused).toBe(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const actor = window.__filmSandboxDebug?.actors?.get("custom-character-1");
+    return actor?.activeName === "Manual Move" && actor.active?.paused === true;
+  });
+  const restored = await page.evaluate(() => {
+    const actor = window.__filmSandboxDebug.actors.get("custom-character-1");
+    return {
+      time: actor.active.time,
+      paused: actor.active.paused,
+      loop: actor.active.loop === window.__filmSandboxDebug.THREE.LoopRepeat,
+    };
+  });
+  expect(restored.paused).toBe(true);
+  expect(restored.loop).toBe(false);
+  expect(restored.time).toBeCloseTo(saved.time, 2);
+});
