@@ -1661,8 +1661,10 @@ test("unified animation timeline authors and seeks character and prop clips", as
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const debug = window.__filmSandboxDebug;
-    return debug?.actors?.has("custom-character-1") &&
-      debug?.importedProps?.length === 1;
+    return (
+      debug?.actors?.has("custom-character-1") &&
+      debug?.importedProps?.length === 1
+    );
   });
   await page.locator('[data-tab="scenes"]').click();
   await expect(page.locator("#scene-library option")).toHaveCount(2, {
@@ -1706,9 +1708,11 @@ test("unified animation timeline authors and seeks character and prop clips", as
       page.evaluate(() => {
         const actor =
           window.__filmSandboxDebug.actors.get("custom-character-1");
-        return actor.activeName === "Manual Move" &&
+        return (
+          actor.activeName === "Manual Move" &&
           actor.active.time > 0.35 &&
-          !actor.active.isFading();
+          !actor.active.isFading()
+        );
       }),
     )
     .toBe(true);
