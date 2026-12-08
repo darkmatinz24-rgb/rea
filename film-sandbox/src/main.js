@@ -3691,6 +3691,9 @@ if (new URLSearchParams(location.search).has("test")) {
     THREE,
     scene,
     actors,
+    get importedProps() {
+      return importedProps;
+    },
     camera,
     renderer,
     controls,
