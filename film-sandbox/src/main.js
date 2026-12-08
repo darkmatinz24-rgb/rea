@@ -4754,8 +4754,11 @@ function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
+  const effectiveAnimationScale = updateMixerTimeScales();
+  const animationDelta = elapsed * effectiveAnimationScale;
   if (physicsEnabled) {
-    physicsSystem?.step(elapsed);
+    // Rigid bodies and character locomotion share the same simulation clock.
+    physicsSystem?.step(elapsed, effectiveAnimationScale);
     if (
       selectedPhysicsProp() &&
       !document
@@ -4778,8 +4781,6 @@ function loop(now) {
       status.textContent = "Shot complete";
     }
   }
-  const effectiveAnimationScale = updateMixerTimeScales();
-  const animationDelta = elapsed * effectiveAnimationScale;
   for (const a of actors.values()) {
     restoreActorRestPose(a);
     a.mixer.update(elapsed);
@@ -4804,6 +4805,10 @@ function loop(now) {
     }
     clampActorToFloor(a);
     applyManualIKTargets(a);
+    // Skinned mesh bounds must follow the evaluated pose so collision tests
+    // do not keep using the character's bind-pose AABB.
+    if (a.active?.isRunning?.() || Object.keys(a.ikTargets || {}).length)
+      refreshActorCollision(a, true);
   }
   for (const prop of importedProps) {
     prop.mixer?.update(elapsed);
