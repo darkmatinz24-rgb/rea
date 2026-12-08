@@ -92,7 +92,10 @@
             <label class="field-label" for="scene-event-type">EVENT TYPE</label>
             <select id="scene-event-type" class="studio-select">
               <option value="actorAction">Character Action</option>
-              <option value="propAction">Prop Animation</option>
+              <option value="propAction">Prop Animation (legacy)</option>
+              <option value="assetAnimation">
+                Unified Character / Prop Animation
+              </option>
               <option value="speedRamp">Slow Motion Ramp</option>
               <option value="cameraShake">Camera Shake</option>
               <option value="cameraFOV">Camera FOV</option>
@@ -133,6 +136,42 @@
               <label class="animation-loop"
                 ><input id="scene-prop-loop" type="checkbox" checked /> Loop
                 selected prop clip</label
+              >
+            </div>
+            <div id="scene-asset-animation-fields" hidden>
+              <label class="field-label" for="scene-asset-target"
+                >ANIMATED ASSET · CHARACTER OR PROP</label
+              >
+              <select id="scene-asset-target" class="studio-select"></select>
+              <label class="field-label" for="scene-asset-clip"
+                >ANIMATION CLIP</label
+              >
+              <select id="scene-asset-clip" class="studio-select"></select>
+              <div class="transform-fields">
+                <label
+                  >FADE IN · SEC<input
+                    id="scene-asset-fade"
+                    class="studio-input"
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.05"
+                    value="0.2"
+                /></label>
+                <label
+                  >SPEED · ×<input
+                    id="scene-asset-speed"
+                    class="studio-input"
+                    type="number"
+                    min="0.05"
+                    max="4"
+                    step="0.05"
+                    value="1"
+                /></label>
+              </div>
+              <label class="animation-loop"
+                ><input id="scene-asset-loop" type="checkbox" checked /> Loop
+                selected animation</label
               >
             </div>
             <div id="scene-camera-mode-field" hidden>

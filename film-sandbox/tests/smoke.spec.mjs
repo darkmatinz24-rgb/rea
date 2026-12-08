@@ -1598,3 +1598,151 @@ test("Imported animation clip, playback position, loop and pause state persist a
   expect(restored.loop).toBe(false);
   expect(restored.time).toBeCloseTo(saved.time, 2);
 });
+
+test("unified animation timeline authors and seeks character and prop clips", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
+  await page.locator('[data-tab="actors"]').click();
+  await page.locator("#character-file").setInputFiles({
+    name: "timeline-character.glb",
+    mimeType: "model/gltf-binary",
+    buffer: minimalGlb(),
+  });
+  await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
+    timeout: 15000,
+  });
+  await page.locator('[data-tab="world"]').click();
+  await page.locator("#import-prop").click();
+  await page.locator("#prop-file").setInputFiles({
+    name: "timeline-prop.glb",
+    mimeType: "model/gltf-binary",
+    buffer: minimalGlb(),
+  });
+  await expect(page.locator("#world-props .asset-item")).toHaveCount(1, {
+    timeout: 15000,
+  });
+
+  await page.locator('[data-tab="scenes"]').click();
+  await page.locator("#scene-new").click();
+  await page.locator("#scene-event-type").selectOption("assetAnimation");
+  await expect(page.locator("#scene-asset-animation-fields")).toBeVisible();
+  await page
+    .locator("#scene-asset-target")
+    .selectOption("actor:custom-character-1");
+  await page.locator("#scene-asset-clip").selectOption("Manual Move");
+  await page.locator("#scene-event-time").fill("1");
+  await page.locator("#scene-add-event").click();
+  // A second event for the same clip on the same target exercises the
+  // same-action transition path rather than a normal clip-to-clip cross-fade.
+  await page.locator("#scene-event-time").fill("1.1");
+  await page.locator("#scene-add-event").click();
+
+  const propId = await page.evaluate(
+    () => window.__filmSandboxDebug.importedProps[0].id,
+  );
+  await page.locator("#scene-asset-target").selectOption("prop:" + propId);
+  await page.locator("#scene-asset-clip").selectOption("Manual Move");
+  await page.locator("#scene-event-time").fill("2");
+  await page.locator("#scene-add-event").click();
+  await page.locator("#scene-apply").click();
+
+  // Persist the unified timeline with its imported targets and verify that
+  // both the scene events and the target assets survive a full page reload.
+  await page.locator("#scene-save").click();
+  const saveState = await page.evaluate(() => ({
+    toast: document.querySelector("#toast")?.textContent || "",
+    toastHidden: document.querySelector("#toast")?.hidden ?? true,
+    status: document.querySelector("#scene-status")?.textContent || "",
+    savedScenes: localStorage.getItem("film-sandbox-scenes-v1"),
+    optionCount: document.querySelectorAll("#scene-library option").length,
+  }));
+  expect(
+    saveState.savedScenes,
+    "Scene save diagnostic: " + JSON.stringify(saveState),
+  ).not.toBeNull();
+  expect(saveState.optionCount).toBe(1);
+  expect(await page.locator("#scene-library").inputValue()).toBe(
+    JSON.parse(saveState.savedScenes)[0].id,
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const debug = window.__filmSandboxDebug;
+    return (
+      debug?.actors?.has("custom-character-1") &&
+      debug?.importedProps?.length === 1
+    );
+  });
+  await page.locator('[data-tab="scenes"]').click();
+  await expect(page.locator("#scene-library option")).toHaveCount(1, {
+    timeout: 10000,
+  });
+  await expect(page.locator("#scene-library")).toHaveValue(
+    JSON.parse(
+      await page.evaluate(() => localStorage.getItem("film-sandbox-scenes-v1")),
+    )[0].id,
+  );
+  await page.locator("#scene-load").click();
+  await page.locator("#scene-apply").click();
+
+  const events = await page.evaluate(
+    () => window.__filmSandboxDebug.shot.events,
+  );
+  expect(events).toHaveLength(3);
+  expect(events[0]).toMatchObject({
+    time: 1,
+    type: "assetAnimation",
+    targetType: "actor",
+    targetId: "custom-character-1",
+    clip: "Manual Move",
+  });
+  expect(events[1]).toMatchObject({
+    time: 1.1,
+    type: "assetAnimation",
+    targetType: "actor",
+    targetId: "custom-character-1",
+    clip: "Manual Move",
+  });
+  expect(events[2]).toMatchObject({
+    time: 2,
+    type: "assetAnimation",
+    targetType: "prop",
+    targetId: propId,
+    clip: "Manual Move",
+  });
+
+  await page.locator("#timeline").evaluate((input) => {
+    input.value = "1.5";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const actor =
+          window.__filmSandboxDebug.actors.get("custom-character-1");
+        return (
+          actor.activeName === "Manual Move" &&
+          actor.active.time > 0.35 &&
+          actor.active._weightInterpolant === null
+        );
+      }),
+    )
+    .toBe(true);
+  await page.locator("#timeline").evaluate((input) => {
+    input.value = "2.5";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const prop = window.__filmSandboxDebug.importedProps[0];
+        return prop.activeName === "Manual Move" && prop.active.time;
+      }),
+    )
+    .toBeGreaterThan(0.35);
+});

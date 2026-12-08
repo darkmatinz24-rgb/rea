@@ -1433,6 +1433,17 @@ function validateSceneDraft(candidate) {
         !event.clip)
     )
       throw new Error("Prop Animation events need a propId and clip name.");
+    if (
+      event.type === "assetAnimation" &&
+      (!["actor", "prop"].includes(event.targetType) ||
+        typeof event.targetId !== "string" ||
+        !event.targetId ||
+        typeof event.clip !== "string" ||
+        !event.clip)
+    )
+      throw new Error(
+        "Unified Animation events need an actor/prop target, targetId, and clip name.",
+      );
   }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
@@ -1481,25 +1492,68 @@ function syncSceneEventControls() {
   if (cameraField) cameraField.hidden = eventType !== "cameraMode";
   const propField = document.querySelector("#scene-prop-action-fields");
   if (propField) propField.hidden = eventType !== "propAction";
-  if (eventType !== "propAction") return;
+  const assetField = document.querySelector("#scene-asset-animation-fields");
+  if (assetField) assetField.hidden = eventType !== "assetAnimation";
+  if (eventType === "propAction") {
+    const targetSelect = document.querySelector("#scene-prop-target");
+    const previousTarget = targetSelect.value;
+    targetSelect.replaceChildren();
+    const props = importedProps.filter(
+      (prop) => prop.mixer && prop.clips?.size,
+    );
+    for (const prop of props)
+      targetSelect.add(new Option(prop.name || prop.id, prop.id));
+    if (props.some((prop) => prop.id === previousTarget))
+      targetSelect.value = previousTarget;
+    else targetSelect.value = props[0]?.id || "";
+    const syncClips = () => {
+      const prop = importedProps.find((item) => item.id === targetSelect.value);
+      const clipSelect = document.querySelector("#scene-prop-clip");
+      const previousClip = clipSelect.value;
+      clipSelect.replaceChildren();
+      for (const name of prop?.clips?.keys?.() || [])
+        clipSelect.add(new Option(name, name));
+      if (prop?.clips?.has(previousClip)) clipSelect.value = previousClip;
+    };
+    targetSelect.onchange = syncClips;
+    syncClips();
+  }
+  if (eventType !== "assetAnimation") return;
 
-  const targetSelect = document.querySelector("#scene-prop-target");
+  const targetSelect = document.querySelector("#scene-asset-target");
   const previousTarget = targetSelect.value;
   targetSelect.replaceChildren();
-  const props = importedProps.filter((prop) => prop.mixer && prop.clips?.size);
-  for (const prop of props)
-    targetSelect.add(new Option(prop.name || prop.id, prop.id));
-  if (props.some((prop) => prop.id === previousTarget))
+  const targets = [
+    ...[...actors.values()]
+      .filter((actor) => actor.clips?.size)
+      .map((actor) => ({
+        value: "actor:" + actor.def.id,
+        label: (actor.def.label || actor.def.id) + " · Character",
+      })),
+    ...importedProps
+      .filter((prop) => prop.mixer && prop.clips?.size)
+      .map((prop) => ({
+        value: "prop:" + prop.id,
+        label: prop.name + " · Prop",
+      })),
+  ];
+  for (const target of targets)
+    targetSelect.add(new Option(target.label, target.value));
+  if (targets.some((target) => target.value === previousTarget))
     targetSelect.value = previousTarget;
-  else targetSelect.value = props[0]?.id || "";
+  else targetSelect.value = targets[0]?.value || "";
   const syncClips = () => {
-    const prop = importedProps.find((item) => item.id === targetSelect.value);
-    const clipSelect = document.querySelector("#scene-prop-clip");
+    const [kind, id] = targetSelect.value.split(":", 2);
+    const target =
+      kind === "actor"
+        ? actors.get(id)
+        : importedProps.find((prop) => prop.id === id);
+    const clipSelect = document.querySelector("#scene-asset-clip");
     const previousClip = clipSelect.value;
     clipSelect.replaceChildren();
-    for (const name of prop?.clips?.keys?.() || [])
+    for (const name of target?.clips?.keys?.() || [])
       clipSelect.add(new Option(name, name));
-    if (prop?.clips?.has(previousClip)) clipSelect.value = previousClip;
+    if (target?.clips?.has(previousClip)) clipSelect.value = previousClip;
   };
   targetSelect.onchange = syncClips;
   syncClips();
@@ -1598,6 +1652,27 @@ function initSceneEditor() {
           ),
           loop: document.querySelector("#scene-prop-loop").checked,
         },
+        assetAnimation: (() => {
+          const [targetType, targetId] = document
+            .querySelector("#scene-asset-target")
+            .value.split(":", 2);
+          return {
+            targetType,
+            targetId,
+            clip: document.querySelector("#scene-asset-clip").value,
+            fadeIn: THREE.MathUtils.clamp(
+              Number(document.querySelector("#scene-asset-fade").value) || 0.2,
+              0,
+              5,
+            ),
+            speed: THREE.MathUtils.clamp(
+              Number(document.querySelector("#scene-asset-speed").value) || 1,
+              0.05,
+              4,
+            ),
+            loop: document.querySelector("#scene-asset-loop").checked,
+          };
+        })(),
         speedRamp: { speed: 0.25, duration: 2, rampIn: 0.2, rampOut: 0.2 },
         cameraShake: { intensity: 3, duration: 0.4 },
         cameraFOV: { value: 35 },
@@ -3205,13 +3280,20 @@ function playAnimationTarget(target, name, fade = 0.2, loop = false) {
   }
   const next = target.actions.get(name) || target.mixer.clipAction(clip);
   target.actions.set(name, next);
+  const sameAction = target.active === next;
   next.reset();
   next.enabled = true;
   next.paused = false;
   next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
   next.clampWhenFinished = !loop;
-  next.fadeIn(Math.max(0, fade));
-  target.active?.fadeOut(Math.max(0, fade));
+  // Never fade an action out while fading that exact same action in.
+  // Re-triggering the active clip restarts it without a self-cross-fade.
+  if (!sameAction) {
+    next.fadeIn(Math.max(0, fade));
+    target.active?.fadeOut(Math.max(0, fade));
+  } else {
+    next.stopFading();
+  }
   next.play();
   target.active = next;
   target.activeName = name;
@@ -3360,6 +3442,7 @@ function applyCamera(preset, targetId) {
 function updateCamera(t) {
   const s = scriptedCamera(t);
   applyPropAnimationTracks(t);
+  applyAssetAnimationTracks(t);
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
@@ -4496,7 +4579,84 @@ function applyPropAnimationTracks(time) {
         : Math.min(elapsed, duration);
     prop.active.time = localTime;
     prop.active.timeScale = speed;
-    prop.active.paused = !event.loop && duration > 0 && elapsed >= duration;
+    prop.active.paused =
+      !playing || (!event.loop && duration > 0 && elapsed >= duration);
+  }
+}
+function applyAssetAnimationTracks(time) {
+  const targets = [
+    ...[...actors.values()].map((actor) => ({
+      kind: "actor",
+      id: actor.def.id,
+      target: actor,
+    })),
+    ...importedProps.map((prop) => ({
+      kind: "prop",
+      id: prop.id,
+      target: prop,
+    })),
+  ];
+  for (const { kind, id, target } of targets) {
+    const event = (shot?.events || [])
+      .filter(
+        (item) =>
+          item.type === "assetAnimation" &&
+          item.targetType === kind &&
+          item.targetId === id &&
+          Number(item.time) <= time,
+      )
+      .sort((a, b) => Number(a.time) - Number(b.time))
+      .at(-1);
+    if (!event) {
+      if (target.timelineAnimationEventKey) {
+        target.active?.stop();
+        target.active = null;
+        target.activeName = null;
+        target.timelineAnimationEventKey = null;
+        if (kind === "actor") {
+          actorOverrides.delete(id);
+          const clip =
+            target.def.clips.find(
+              (item) => time >= item.start && time < item.end,
+            ) || target.def.clips.filter((item) => item.end <= time).at(-1);
+          if (clip) playActor(target, clip.anim, 0, !!clip.loop);
+        }
+      }
+      continue;
+    }
+    const key = String(event.time) + ":" + event.clip;
+    if (
+      target.timelineAnimationEventKey !== key ||
+      target.activeName !== event.clip
+    ) {
+      if (
+        !playAnimationTarget(
+          target,
+          event.clip,
+          event.fadeIn ?? 0.2,
+          !!event.loop,
+        )
+      ) {
+        target.timelineAnimationEventKey = key;
+        continue;
+      }
+      target.timelineAnimationEventKey = key;
+      if (kind === "actor")
+        actorOverrides.set(id, { name: event.clip, until: Infinity });
+    }
+    const clip = target.clips.get(event.clip);
+    if (!clip || !target.active) continue;
+    const speed = THREE.MathUtils.clamp(Number(event.speed) || 1, 0.05, 4);
+    const elapsed = Math.max(0, time - Number(event.time)) * speed;
+    const duration = Math.max(0, clip.duration || 0);
+    const localTime =
+      event.loop && duration > 0
+        ? elapsed % duration
+        : Math.min(elapsed, duration);
+    target.active.time = localTime;
+    target.active.timeScale = speed;
+    target.active.paused =
+      !playing || (!event.loop && duration > 0 && elapsed >= duration);
   }
 }
 function restart() {
@@ -4778,6 +4938,8 @@ function loop(now) {
       status.textContent = "Shot complete";
     }
   }
+  applyPropAnimationTracks(playhead);
+  applyAssetAnimationTracks(playhead);
   const effectiveAnimationScale = updateMixerTimeScales();
   const animationDelta = elapsed * effectiveAnimationScale;
   for (const a of actors.values()) {
