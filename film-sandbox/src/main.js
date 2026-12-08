@@ -3009,9 +3009,8 @@ function updateSelectedBonePose() {
   const actor = actorForPoseEditor();
   const key = document.querySelector("#pose-bone")?.value;
   if (!actor || !key || !findActorBone(actor, key)) return;
-  actor.active?.stop();
-  actor.active = null;
-  actor.activeName = null;
+  // Keep the active AnimationMixer action running. Authored joint offsets
+  // are layered over each animation frame in the render loop.
   actor.poseOffsets[key] = [
     "#pose-rotation-x",
     "#pose-rotation-y",
