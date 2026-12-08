@@ -3299,11 +3299,13 @@ function restoreAnimationSetups() {
     }
   };
   for (const actor of actors.values()) {
-    const setup = actor.animationSetup || readSaved(actor.def.id);
+    // localStorage is updated synchronously; the IndexedDB write may still be pending
+    // when the page reloads, so prefer the latest local transport state when present.
+    const setup = readSaved(actor.def.id) || actor.animationSetup;
     if (setup) restoreAnimationSetup(actor, setup);
   }
   for (const prop of importedProps) {
-    const setup = prop.animationSetup || readSaved(prop.id);
+    const setup = readSaved(prop.id) || prop.animationSetup;
     if (setup) restoreAnimationSetup(prop, setup);
   }
 }
