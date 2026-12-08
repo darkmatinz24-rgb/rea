@@ -990,6 +990,8 @@ async function load() {
           actor.def.poseKeyframes = savedTransform.poseKeyframes;
         if (savedTransform.ikTargets)
           actor.ikTargets = savedTransform.ikTargets;
+        if (savedTransform.animationSetup)
+          actor.animationSetup = savedTransform.animationSetup;
       }
     } catch (error) {
       console.warn("Saved actor transform could not be restored:", error);
@@ -1000,6 +1002,7 @@ async function load() {
   }
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
   await restoreAssets(savedAssets);
+  restoreAnimationSetups();
   loading.hidden = true;
   buildUI();
   applyLighting("day");
@@ -1933,6 +1936,7 @@ function buildUI() {
     if (action)
       action.timeScale =
         Number(document.querySelector("#animation-speed").value) || 1;
+    void persistAnimationSetup(target);
     status.textContent = "Playing " + name + " · " + target.displayName;
   };
   document.querySelector("#animation-pause").onclick = () => {
@@ -1943,6 +1947,7 @@ function buildUI() {
       .paused
       ? "Resume"
       : "Pause";
+    void persistAnimationSetup(target);
   };
   document.querySelector("#animation-stop").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
@@ -1950,6 +1955,8 @@ function buildUI() {
     target.mixer.stopAllAction();
     target.active = null;
     target.activeName = null;
+    target.animationSetup = null;
+    void persistAnimationSetup(target);
     status.textContent = "Animation stopped";
   };
   document.querySelector("#animation-restart").onclick = () => {
@@ -1974,12 +1981,24 @@ function buildUI() {
     if (action)
       action.timeScale =
         Number(document.querySelector("#animation-speed").value) || 1;
+    void persistAnimationSetup(target);
   };
   document.querySelector("#animation-speed").oninput = (e) => {
     const target = getAnimationTarget(animationTargetKey);
-    if (target?.active) target.active.timeScale = Number(e.target.value) || 1;
+    if (target?.active) {
+      target.active.timeScale = Number(e.target.value) || 1;
+      void persistAnimationSetup(target);
+    }
     document.querySelector("#animation-speed-value").textContent =
       Number(e.target.value).toFixed(2) + "×";
+  };
+  document.querySelector("#animation-loop").onchange = () => {
+    const target = getAnimationTarget(animationTargetKey);
+    if (!target?.active) return;
+    const loop = document.querySelector("#animation-loop").checked;
+    target.active.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    target.active.clampWhenFinished = !loop;
+    void persistAnimationSetup(target);
   };
   document.querySelector("#play").onclick = () => {
     if (directorMode) setDirectorMode(false);
@@ -2196,6 +2215,11 @@ function drawAnimations() {
     return;
   }
   const names = [...target.clips.keys()];
+  const setup = target.animationSetup;
+  document.querySelector("#animation-loop").checked = setup?.loop ?? true;
+  document.querySelector("#animation-speed").value = String(setup?.speed ?? 1);
+  document.querySelector("#animation-speed-value").textContent =
+    (setup?.speed ?? 1).toFixed(2) + "×";
   if (!names.length)
     clipSelect.add(new Option("No embedded animation clips", ""));
   else {
@@ -2507,6 +2531,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
           type: "character",
           name,
           blob,
+          animationSetup: actor.animationSetup || null,
           updatedAt: Date.now(),
         });
       } catch (error) {
@@ -2585,6 +2610,7 @@ async function addImportedProp(
           name,
           blob,
           attachment,
+          animationSetup: prop.animationSetup || null,
           updatedAt: Date.now(),
         });
       } catch (error) {
@@ -2640,6 +2666,7 @@ async function restoreAssets(records) {
         }
         actor.def.poseKeyframes =
           record.poseKeyframes || actor.def.poseKeyframes || [];
+        actor.animationSetup = record.animationSetup || null;
         if (record.transform) {
           actor.model.position.fromArray(
             record.transform.position || actor.model.position.toArray(),
@@ -2676,6 +2703,7 @@ async function restoreAssets(records) {
           record.attachment || null,
         );
         prop.physics = record.physics || prop.physics;
+        prop.animationSetup = record.animationSetup || null;
         if (record.transform) {
           prop.model.position.fromArray(
             record.transform.position || prop.model.position.toArray(),
@@ -3012,6 +3040,75 @@ function playAnimationTarget(target, name, fade = 0.2, loop = false) {
 }
 function playActor(a, name, fade = 0.2, loop = false) {
   return playAnimationTarget(a, name, fade, loop);
+}
+function captureAnimationSetup(target) {
+  if (!target?.active || !target.activeName) return null;
+  const action = target.active;
+  return {
+    version: 1,
+    clip: target.activeName,
+    time: Math.max(0, Number(action.time) || 0),
+    paused: !!action.paused,
+    loop: action.loop === THREE.LoopRepeat,
+    speed: THREE.MathUtils.clamp(Number(action.timeScale) || 1, 0.05, 4),
+  };
+}
+function persistAnimationSetup(target) {
+  if (!target) return Promise.resolve(false);
+  const setup = captureAnimationSetup(target);
+  target.animationSetup = setup;
+  const id = target.animationTargetKind === "actor" ? target.def.id : target.id;
+  const customActor =
+    target.animationTargetKind === "actor" && id.startsWith("custom-character-");
+  const importedProp = target.animationTargetKind === "prop";
+  if (!customActor && !importedProp) {
+    try {
+      const key = "film-sandbox-animation:" + id;
+      if (setup) localStorage.setItem(key, JSON.stringify(setup));
+      else localStorage.removeItem(key);
+      return Promise.resolve(true);
+    } catch (error) {
+      showToast("Animation setup could not be saved: " + error.message);
+      return Promise.resolve(false);
+    }
+  }
+  return getAssetRecords().then((records) => {
+    const record = records.find((item) => item.id === id);
+    if (!record) return false;
+    return putAssetRecord({ ...record, animationSetup: setup, updatedAt: Date.now() }).then(() => true);
+  }).catch((error) => {
+    showToast("Animation setup could not be saved: " + error.message);
+    return false;
+  });
+}
+function restoreAnimationSetup(target, setup) {
+  if (!target || !setup || !target.clips?.has(setup.clip)) return false;
+  if (!playAnimationTarget(target, setup.clip, 0, !!setup.loop)) return false;
+  const action = target.active;
+  if (!action) return false;
+  action.time = THREE.MathUtils.clamp(
+    Number(setup.time) || 0,
+    0,
+    Math.max(0, target.clips.get(setup.clip).duration || 0),
+  );
+  action.timeScale = THREE.MathUtils.clamp(Number(setup.speed) || 1, 0.05, 4);
+  action.paused = !!setup.paused;
+  target.animationSetup = { ...setup, version: 1 };
+  return true;
+}
+function restoreAnimationSetups() {
+  for (const actor of actors.values()) {
+    let setup = actor.animationSetup;
+    if (!setup) {
+      try {
+        setup = JSON.parse(localStorage.getItem("film-sandbox-animation:" + actor.def.id) || "null");
+      } catch { setup = null; }
+    }
+    if (setup) restoreAnimationSetup(actor, setup);
+  }
+  for (const prop of importedProps) {
+    if (prop.animationSetup) restoreAnimationSetup(prop, prop.animationSetup);
+  }
 }
 function ease(t, type) {
   return type === "inOut"
@@ -4232,6 +4329,7 @@ function persistActorTransform(actor) {
     pose: actor.poseOffsets || {},
     poseKeyframes: actor.def.poseKeyframes || [],
     ikTargets: actor.ikTargets || {},
+    animationSetup: actor.animationSetup || captureAnimationSetup(actor) || null,
     surfaceAlignment: actor.def.surfaceAlignment || null,
   };
   if (actor.def.id.startsWith("custom-character-")) {
@@ -4393,6 +4491,10 @@ canvas.addEventListener("pointerup", (event) => {
   );
   stagePointerStart = null;
   if (moved < 9) raycastStage(event);
+});
+window.addEventListener("pagehide", () => {
+  for (const actor of actors.values()) void persistAnimationSetup(actor);
+  for (const prop of importedProps) void persistAnimationSetup(prop);
 });
 const clock = new THREE.Clock();
 function loop(now) {
