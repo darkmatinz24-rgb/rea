@@ -1,0 +1,38 @@
+name: Phase 10A.5 temporary formatter
+
+on:
+  push:
+    branches:
+      - feature/film-sandbox-phase-10a5-animation-final
+    paths:
+      - "film-sandbox/src/main.js"
+      - "film-sandbox/tests/smoke.spec.mjs"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/film-sandbox-phase-10a5-animation-final
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+      - name: Commit formatter output
+        run: |
+          if git diff --quiet; then
+            echo "Formatting already clean."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+          git commit -m "style(film-sandbox): format Phase 10A.5 files"
+          git push origin HEAD:feature/film-sandbox-phase-10a5-animation-final
