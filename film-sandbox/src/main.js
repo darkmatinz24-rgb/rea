@@ -2067,24 +2067,13 @@ function drawAnimations() {
   const info = document.createElement("p");
   info.className = "asset-empty";
   const rig = target.animationTargetKind === "actor" ? target.rigInfo : null;
+  const retargetIssue = rig?.retargetDiagnostics?.[0];
+  const normalizationLabel = rig?.normalization?.applied ? " · Rig names normalized" : "";
   info.textContent = names.length
-    ? names.length +
-      " clip(s) · " +
-      target.animationTargetKind +
-      (rig
-        ? " · " +
-          rig.bones +
-          " bones / " +
-          rig.skinnedMeshes +
-          " skinned meshes"
-        : "") +
-      " · " +
-      (target.activeName ? "Active: " + target.activeName : "Ready")
-    : "No playable clips detected. This asset has " +
-      (rig?.bones ?? 0) +
-      " bones and " +
-      (rig?.skinnedMeshes ?? 0) +
-      " skinned meshes; automatic retargeting may require a compatible source rig.";
+    ? names.length + " clip(s) · " + target.animationTargetKind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" + normalizationLabel : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
+    : "No playable clips detected. " + (retargetIssue?.coverage != null
+      ? "Retarget coverage: " + Math.round(retargetIssue.coverage * 100) + "% (" + (retargetIssue.matched ?? 0) + "/" + (retargetIssue.total ?? 0) + " bones). "
+      : retargetIssue?.reason ? retargetIssue.reason + ". " : "") + "Detected " + (rig?.bones ?? 0) + " bones and " + (rig?.skinnedMeshes ?? 0) + " skinned meshes.";
   box.append(info);
   const a = actors.get(selected);
   if (!a) return;
@@ -2164,17 +2153,35 @@ function createClipRegistry(animations = []) {
 async function loadCharacterAsset(blob, name, id, persist = false) {
   const loader = new GLTFLoader();
   try {
-    const gltf = await loader.parseAsync(await blob.arrayBuffer(), "");
+    let retargetTools = null;
+    let rigNormalization = { applied: false, reason: "Retarget package unavailable" };
+    try {
+      retargetTools = await import("@three-ws/retarget");
+    } catch (error) {
+      console.warn("Optional animation retargeter unavailable:", error);
+    }
+    const sourceBuffer = await blob.arrayBuffer();
+    let parseBuffer = sourceBuffer;
+    if (retargetTools?.canonicalizeGLBBones) {
+      try {
+        const normalized = retargetTools.canonicalizeGLBBones(sourceBuffer);
+        if (normalized?.buffer) {
+          parseBuffer = normalized.buffer;
+          rigNormalization = { applied: true };
+        } else {
+          rigNormalization = { applied: false, reason: "Canonicalizer returned no normalized buffer" };
+        }
+      } catch (error) {
+        rigNormalization = { applied: false, reason: error.message };
+        console.warn("Rig normalization skipped:", error);
+      }
+    }
+    const gltf = await loader.parseAsync(parseBuffer, "");
     const model = gltf.scene;
     prepareImportedModel(model);
     const clips = createClipRegistry(gltf.animations);
+    const retargetDiagnostics = [];
     if (!clips.size) {
-      let retargetTools = null;
-      try {
-        retargetTools = await import("@three-ws/retarget");
-      } catch (error) {
-        console.warn("Optional animation retargeter unavailable:", error);
-      }
       const canonicalSources = [
         { name: "Idle", file: "idle.json" },
         { name: "Walking", file: "walk.json" },
@@ -2184,7 +2191,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       const retargeted = await Promise.all(
         canonicalSources.map(async (source) => {
           try {
-            if (!retargetTools) return null;
+            if (!retargetTools) {
+              retargetDiagnostics.push({ name: source.name, reason: "Retarget package unavailable" });
+              return null;
+            }
             const response = await fetch(
               "https://three.ws/animations/clips/" + source.file,
             );
@@ -2196,15 +2206,20 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
             );
             const result = retargetTools.retargetClipToObject(clip, model);
             if (!result.clip) {
-              console.warn(
-                "Retarget coverage too low for",
-                source.name,
-                result.coverage,
-              );
+              retargetDiagnostics.push({
+                name: source.name,
+                coverage: result.coverage,
+                matched: result.matched,
+                total: result.total,
+                dropped: result.dropped,
+                reason: "Rig coverage below the retarget threshold",
+              });
+              console.warn("Retarget coverage too low for", source.name, result.coverage);
               return null;
             }
             return [source.name, result.clip];
           } catch (error) {
+            retargetDiagnostics.push({ name: source.name, reason: error.message });
             console.warn("Animation retarget skipped:", source.name, error);
             return null;
           }
@@ -2247,7 +2262,13 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
           if (node.isBone) bones++;
           if (node.isSkinnedMesh) skinnedMeshes++;
         });
-        return { bones, skinnedMeshes, clips: clips.size };
+        return {
+          bones,
+          skinnedMeshes,
+          clips: clips.size,
+          normalization: rigNormalization,
+          retargetDiagnostics,
+        };
       })(),
       clips,
       actions: new Map(),
