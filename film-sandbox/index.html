@@ -442,14 +442,23 @@
             <label class="switch-row placement-option">
               <span
                 ><strong>Align characters to surface</strong
-                ><small>Orient new characters to floors, slopes, walls and ceilings</small></span
+                ><small
+                  >Orient new characters to floors, slopes, walls and
+                  ceilings</small
+                ></span
               >
               <input id="align-characters-to-surface" type="checkbox" /><i></i>
             </label>
-            <button id="align-character-to-surface-now" class="secondary-button" type="button">
+            <button
+              id="align-character-to-surface-now"
+              class="secondary-button"
+              type="button"
+            >
               Pick Surface for Selected Character
             </button>
-            <small id="character-surface-status" class="hint-text">Select a character, then pick a surface to align it.</small>
+            <small id="character-surface-status" class="hint-text"
+              >Select a character, then pick a surface to align it.</small
+            >
           </div>
           <div class="control-section">
             <div class="section-title">
@@ -638,22 +647,77 @@
             <div class="section-title">
               <strong>CHARACTER POSE</strong><span>SKELETAL CONTROLS</span>
             </div>
-            <label class="field-label" for="pose-bone">SELECT JOINT / BONE</label>
+            <label class="field-label" for="pose-bone"
+              >SELECT JOINT / BONE</label
+            >
             <select id="pose-bone" class="studio-select">
               <option value="">Select a character</option>
             </select>
             <div class="transform-fields">
-              <label>ROTATION X<input id="pose-rotation-x" type="number" min="-180" max="180" step="1" value="0" disabled /></label>
-              <label>ROTATION Y<input id="pose-rotation-y" type="number" min="-180" max="180" step="1" value="0" disabled /></label>
-              <label>ROTATION Z<input id="pose-rotation-z" type="number" min="-180" max="180" step="1" value="0" disabled /></label>
+              <label
+                >ROTATION X<input
+                  id="pose-rotation-x"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  value="0"
+                  disabled
+              /></label>
+              <label
+                >ROTATION Y<input
+                  id="pose-rotation-y"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  value="0"
+                  disabled
+              /></label>
+              <label
+                >ROTATION Z<input
+                  id="pose-rotation-z"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="1"
+                  value="0"
+                  disabled
+              /></label>
             </div>
             <div class="scene-actions">
-              <button id="pose-reset-joint" class="secondary-button" type="button" disabled>Reset Joint</button>
-              <button id="pose-reset-all" class="secondary-button" type="button" disabled>Reset Pose</button>
+              <button
+                id="pose-reset-joint"
+                class="secondary-button"
+                type="button"
+                disabled
+              >
+                Reset Joint
+              </button>
+              <button
+                id="pose-reset-all"
+                class="secondary-button"
+                type="button"
+                disabled
+              >
+                Reset Pose
+              </button>
             </div>
-            <button id="pose-save" class="primary-button" type="button" disabled>Save Character Pose</button>
-            <small id="pose-status" class="hint-text">Select a rigged character to edit its pose.</small>
-            <small class="hint-text">Joint rotations are applied as offsets over the character's animation. Bone names are detected from each GLB skeleton.</small>
+            <button
+              id="pose-save"
+              class="primary-button"
+              type="button"
+              disabled
+            >
+              Save Character Pose
+            </button>
+            <small id="pose-status" class="hint-text"
+              >Select a rigged character to edit its pose.</small
+            >
+            <small class="hint-text"
+              >Joint rotations are applied as offsets over the character's
+              animation. Bone names are detected from each GLB skeleton.</small
+            >
           </div>
           <div class="control-section">
             <div class="section-title">

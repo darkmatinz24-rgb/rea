@@ -746,7 +746,9 @@ function alignCharacterToSurface(actor, point, normal) {
     forward.addScaledVector(unitNormal, -forward.dot(unitNormal));
   }
   forward.normalize();
-  const right = new THREE.Vector3().crossVectors(unitNormal, forward).normalize();
+  const right = new THREE.Vector3()
+    .crossVectors(unitNormal, forward)
+    .normalize();
   forward.crossVectors(right, unitNormal).normalize();
   const basis = new THREE.Matrix4().makeBasis(right, unitNormal, forward);
   model.quaternion.setFromRotationMatrix(basis);
@@ -757,13 +759,18 @@ function alignCharacterToSurface(actor, point, normal) {
   if (bounds.isEmpty()) return false;
   const center = bounds.getCenter(new THREE.Vector3());
   const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  const support = half.x * Math.abs(unitNormal.x) +
-    half.y * Math.abs(unitNormal.y) + half.z * Math.abs(unitNormal.z);
+  const support =
+    half.x * Math.abs(unitNormal.x) +
+    half.y * Math.abs(unitNormal.y) +
+    half.z * Math.abs(unitNormal.z);
   const lowest = center.dot(unitNormal) - support;
   model.position.addScaledVector(unitNormal, point.dot(unitNormal) - lowest);
   model.updateWorldMatrix(true, true);
   actor.def.spawn = { pos: model.position.toArray(), rotY: model.rotation.y };
-  actor.def.surfaceAlignment = { normal: unitNormal.toArray(), point: point.toArray() };
+  actor.def.surfaceAlignment = {
+    normal: unitNormal.toArray(),
+    point: point.toArray(),
+  };
   actor.def.transform = (actor.def.transform || []).map((key) => ({
     ...key,
     pos: model.position.toArray(),
@@ -963,17 +970,26 @@ async function load() {
     actors.set(def.id, actor);
     setupActorRig(actor);
     try {
-      const savedTransform = JSON.parse(localStorage.getItem("film-sandbox-transform:" + def.id) || "null");
+      const savedTransform = JSON.parse(
+        localStorage.getItem("film-sandbox-transform:" + def.id) || "null",
+      );
       if (savedTransform) {
-        if (savedTransform.position) model.position.fromArray(savedTransform.position);
-        if (savedTransform.quaternion) model.quaternion.fromArray(savedTransform.quaternion);
-        else if (savedTransform.rotation) model.rotation.set(...savedTransform.rotation);
+        if (savedTransform.position)
+          model.position.fromArray(savedTransform.position);
+        if (savedTransform.quaternion)
+          model.quaternion.fromArray(savedTransform.quaternion);
+        else if (savedTransform.rotation)
+          model.rotation.set(...savedTransform.rotation);
         if (savedTransform.scale) model.scale.fromArray(savedTransform.scale);
         if (savedTransform.spawn) actor.def.spawn = savedTransform.spawn;
-        if (savedTransform.animationTransform) actor.def.transform = savedTransform.animationTransform;
-        if (savedTransform.pose) actor.poseOffsets = actor.def.pose = savedTransform.pose;
+        if (savedTransform.animationTransform)
+          actor.def.transform = savedTransform.animationTransform;
+        if (savedTransform.pose)
+          actor.poseOffsets = actor.def.pose = savedTransform.pose;
       }
-    } catch (error) { console.warn("Saved actor transform could not be restored:", error); }
+    } catch (error) {
+      console.warn("Saved actor transform could not be restored:", error);
+    }
     restoreActorRestPose(actor);
     applyActorPoseOffsets(actor);
     ensureActorCollision(actor);
@@ -1215,7 +1231,12 @@ function raycastStage(event) {
     if (hit) {
       const actor = surfaceAlignmentPending;
       const normal = hit.face?.normal
-        ? hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
+        ? hit.face.normal
+            .clone()
+            .applyMatrix3(
+              new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld),
+            )
+            .normalize()
         : new THREE.Vector3(0, 1, 0);
       if (alignCharacterToSurface(actor, hit.point, normal)) {
         selected = actor.def.id;
@@ -1239,9 +1260,12 @@ function raycastStage(event) {
             .normalize()
         : new THREE.Vector3(0, 1, 0);
       const align =
-        (pending.kind === "Prop" && document.querySelector("#align-to-surface")?.checked) ||
-        (pending.kind === "Character" && document.querySelector("#align-characters-to-surface")?.checked);
-      if (pending.actor && align) alignCharacterToSurface(pending.actor, hit.point, worldNormal);
+        (pending.kind === "Prop" &&
+          document.querySelector("#align-to-surface")?.checked) ||
+        (pending.kind === "Character" &&
+          document.querySelector("#align-characters-to-surface")?.checked);
+      if (pending.actor && align)
+        alignCharacterToSurface(pending.actor, hit.point, worldNormal);
       else snapObjectToSurface(pending.object, hit.point, worldNormal, align);
       pending.object.visible = true;
       pending.object.updateWorldMatrix(true, true);
@@ -1815,27 +1839,35 @@ function buildUI() {
     };
   });
   document.querySelector("#pose-bone").onchange = syncPoseInspector;
-  ["#pose-rotation-x", "#pose-rotation-y", "#pose-rotation-z"].forEach((selector) => {
-    document.querySelector(selector).addEventListener("change", updateSelectedBonePose);
-  });
+  ["#pose-rotation-x", "#pose-rotation-y", "#pose-rotation-z"].forEach(
+    (selector) => {
+      document
+        .querySelector(selector)
+        .addEventListener("change", updateSelectedBonePose);
+    },
+  );
   document.querySelector("#pose-reset-joint").onclick = resetSelectedBonePose;
   document.querySelector("#pose-reset-all").onclick = () => {
     resetActorPose(actorForPoseEditor());
     syncPoseInspector();
   };
-  document.querySelector("#pose-save").onclick = () => void persistActorPose(actorForPoseEditor());
+  document.querySelector("#pose-save").onclick = () =>
+    void persistActorPose(actorForPoseEditor());
   document.querySelector("#align-character-to-surface-now").onclick = () => {
     const actor = actorForPoseEditor();
     if (!actor) return showToast("Select a character first.");
     if (!directorMode) setDirectorMode(true);
     surfaceAlignmentPending = actor;
-    showToast("Tap a floor, slope, wall or ceiling to align the selected character.");
+    showToast(
+      "Tap a floor, slope, wall or ceiling to align the selected character.",
+    );
   };
   document.querySelector("#align-characters-to-surface").onchange = (event) => {
     const status = document.querySelector("#character-surface-status");
-    if (status) status.textContent = event.target.checked
-      ? "New character placements will align to the clicked surface."
-      : "New character placements will remain upright.";
+    if (status)
+      status.textContent = event.target.checked
+        ? "New character placements will align to the clicked surface."
+        : "New character placements will remain upright.";
   };
   document.querySelector("#attach-actor").onchange = renderBoneOptions;
   document.querySelector("#attach-to-bone").onclick = attachSelectedProp;
@@ -2289,9 +2321,11 @@ async function restoreAssets(records) {
             actor.def.transform = record.transform.animationTransform;
           if (record.transform.quaternion)
             actor.model.quaternion.fromArray(record.transform.quaternion);
-          actor.poseOffsets = record.pose || record.transform.pose || actor.poseOffsets || {};
+          actor.poseOffsets =
+            record.pose || record.transform.pose || actor.poseOffsets || {};
           actor.def.pose = actor.poseOffsets;
-          actor.def.surfaceAlignment = record.transform.surfaceAlignment || null;
+          actor.def.surfaceAlignment =
+            record.transform.surfaceAlignment || null;
           restoreActorRestPose(actor);
           applyActorPoseOffsets(actor);
           refreshActorCollision(actor);
@@ -2838,7 +2872,9 @@ function setupActorRig(actor) {
     const path = [];
     let current = node;
     while (current && current !== actor.model) {
-      path.unshift(current.parent ? current.parent.children.indexOf(current) : 0);
+      path.unshift(
+        current.parent ? current.parent.children.indexOf(current) : 0,
+      );
       current = current.parent;
     }
     node.userData.poseKey = path.join(".");
@@ -2847,7 +2883,9 @@ function setupActorRig(actor) {
   });
   if (!actor.def.pose && actor.def.id) {
     try {
-      actor.poseOffsets = JSON.parse(localStorage.getItem("film-sandbox-pose:" + actor.def.id) || "{}");
+      actor.poseOffsets = JSON.parse(
+        localStorage.getItem("film-sandbox-pose:" + actor.def.id) || "{}",
+      );
     } catch {
       actor.poseOffsets = {};
     }
@@ -2921,26 +2959,35 @@ function applyActorPoseOffsets(actor) {
 function syncPoseInspector() {
   const actor = actorForPoseEditor();
   const select = document.querySelector("#pose-bone");
-  const inputs = ["#pose-rotation-x", "#pose-rotation-y", "#pose-rotation-z"]
-    .map((selector) => document.querySelector(selector));
+  const inputs = [
+    "#pose-rotation-x",
+    "#pose-rotation-y",
+    "#pose-rotation-z",
+  ].map((selector) => document.querySelector(selector));
   if (!select) return;
   const previous = select.value;
   select.replaceChildren();
   if (!actor?.bones?.length) {
     select.add(new Option("No skeleton detected", ""));
     select.disabled = true;
-    inputs.forEach((input) => { input.disabled = true; input.value = "0"; });
+    inputs.forEach((input) => {
+      input.disabled = true;
+      input.value = "0";
+    });
     document.querySelector("#pose-reset-joint").disabled = true;
     document.querySelector("#pose-reset-all").disabled = true;
     document.querySelector("#pose-save").disabled = true;
     const status = document.querySelector("#pose-status");
-    if (status) status.textContent = "Select a rigged character to edit its pose.";
+    if (status)
+      status.textContent = "Select a rigged character to edit its pose.";
     return;
   }
   const bones = [...actor.bones].sort((a, b) => a.name.localeCompare(b.name));
-  for (const bone of bones) select.add(new Option(bone.name || "Unnamed bone", bone.userData.poseKey));
+  for (const bone of bones)
+    select.add(new Option(bone.name || "Unnamed bone", bone.userData.poseKey));
   select.disabled = false;
-  if (bones.some((bone) => bone.userData.poseKey === previous)) select.value = previous;
+  if (bones.some((bone) => bone.userData.poseKey === previous))
+    select.value = previous;
   else select.value = bones[0].userData.poseKey;
   const values = actor.poseOffsets[select.value] || [0, 0, 0];
   inputs.forEach((input, index) => {
@@ -2951,7 +2998,12 @@ function syncPoseInspector() {
   document.querySelector("#pose-reset-all").disabled = false;
   document.querySelector("#pose-save").disabled = false;
   const status = document.querySelector("#pose-status");
-  if (status) status.textContent = actor.bones.length + " bones detected · " + actor.legIK.length + " leg IK chains";
+  if (status)
+    status.textContent =
+      actor.bones.length +
+      " bones detected · " +
+      actor.legIK.length +
+      " leg IK chains";
 }
 function updateSelectedBonePose() {
   const actor = actorForPoseEditor();
@@ -2961,8 +3013,16 @@ function updateSelectedBonePose() {
   actor.active = null;
   actor.activeName = null;
   actor.poseOffsets[key] = [
-    "#pose-rotation-x", "#pose-rotation-y", "#pose-rotation-z",
-  ].map((selector) => THREE.MathUtils.clamp(Number(document.querySelector(selector)?.value) || 0, -180, 180));
+    "#pose-rotation-x",
+    "#pose-rotation-y",
+    "#pose-rotation-z",
+  ].map((selector) =>
+    THREE.MathUtils.clamp(
+      Number(document.querySelector(selector)?.value) || 0,
+      -180,
+      180,
+    ),
+  );
   restoreActorRestPose(actor);
   applyActorPoseOffsets(actor);
   refreshActorCollision(actor);
@@ -2974,12 +3034,22 @@ async function persistActorPose(actor) {
     if (actor.def.id.startsWith("custom-character-")) {
       const records = await getAssetRecords();
       const record = records.find((item) => item.id === actor.def.id);
-      if (record) await putAssetRecord({ ...record, pose: actor.def.pose, updatedAt: Date.now() });
+      if (record)
+        await putAssetRecord({
+          ...record,
+          pose: actor.def.pose,
+          updatedAt: Date.now(),
+        });
     } else {
-      localStorage.setItem("film-sandbox-pose:" + actor.def.id, JSON.stringify(actor.def.pose));
+      localStorage.setItem(
+        "film-sandbox-pose:" + actor.def.id,
+        JSON.stringify(actor.def.pose),
+      );
     }
     const status = document.querySelector("#pose-status");
-    if (status) status.textContent = "Pose saved for " + (actor.def.label || actor.def.id);
+    if (status)
+      status.textContent =
+        "Pose saved for " + (actor.def.label || actor.def.id);
     showToast("Character pose saved.");
   } catch (error) {
     showToast("Pose could not be saved: " + error.message);
@@ -3574,12 +3644,25 @@ function persistActorTransform(actor) {
     surfaceAlignment: actor.def.surfaceAlignment || null,
   };
   if (actor.def.id.startsWith("custom-character-")) {
-    void getAssetRecords().then((records) => {
-      const record = records.find((item) => item.id === actor.def.id);
-      if (record) return putAssetRecord({ ...record, transform, pose: actor.poseOffsets || {}, updatedAt: Date.now() });
-    }).catch((error) => showToast("Character transform could not be saved: " + error.message));
+    void getAssetRecords()
+      .then((records) => {
+        const record = records.find((item) => item.id === actor.def.id);
+        if (record)
+          return putAssetRecord({
+            ...record,
+            transform,
+            pose: actor.poseOffsets || {},
+            updatedAt: Date.now(),
+          });
+      })
+      .catch((error) =>
+        showToast("Character transform could not be saved: " + error.message),
+      );
   } else {
-    localStorage.setItem("film-sandbox-transform:" + actor.def.id, JSON.stringify(transform));
+    localStorage.setItem(
+      "film-sandbox-transform:" + actor.def.id,
+      JSON.stringify(transform),
+    );
   }
 }
 function persistSelectedTransform() {
