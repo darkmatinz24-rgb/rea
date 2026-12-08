@@ -2282,7 +2282,8 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
     } else if (!clips.size) {
       retargetDiagnostics.push({
-        reason: "No skinned humanoid mesh found; this asset cannot use humanoid retargeting",
+        reason:
+          "No skinned humanoid mesh found; this asset cannot use humanoid retargeting",
       });
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
