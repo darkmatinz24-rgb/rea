@@ -329,9 +329,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
             window.__filmSandboxDebug.actors
               .get("custom-character-1")
               .model.getObjectByName("PersistentTestMesh")
-              .getWorldPosition(
-                new window.__filmSandboxDebug.THREE.Vector3(),
-              ).y,
+              .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3())
+              .y,
         ),
       { timeout: 10000 },
     )
