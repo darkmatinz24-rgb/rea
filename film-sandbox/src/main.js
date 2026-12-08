@@ -452,6 +452,11 @@ function selectedPhysicsProp() {
     ? importedProps.find((prop) => prop.model === selectedSceneObject) || null
     : null;
 }
+function registerPhysicsProp(prop) {
+  if (!prop || !physicsSystem || !physicsEnabled) return null;
+  prop.onPhysicsSleep = () => void persistPhysicsSettings(prop);
+  return physicsSystem.addProp(prop, prop.physics || {});
+}
 function syncPhysicsInspector() {
   const prop = selectedPhysicsProp();
   const fields = {
@@ -485,7 +490,7 @@ async function setPhysicsEnabled(enabled) {
       const system = await ensurePhysicsSystem();
       system.setGravity(Number(document.querySelector("#physics-gravity")?.value) || 9.81);
       system.setEnvironment(environmentMeshes, !!environmentRoot);
-      for (const prop of importedProps) system.addProp(prop, prop.physics || {});
+      for (const prop of importedProps) registerPhysicsProp(prop);
       physicsEnabled = true;
       system.setEnabled(true);
       status.textContent = "Physics simulation enabled";
@@ -1163,8 +1168,7 @@ function raycastStage(event) {
         drawAnimations();
       } else if (pending.prop) {
         ensurePropCollision(pending.prop, true);
-        if (physicsSystem && physicsEnabled)
-          physicsSystem.addProp(pending.prop, pending.prop.physics || {});
+        registerPhysicsProp(pending.prop);
         if (pending.prop.primitive) {
           void putAssetRecord({
             id: pending.prop.id,
@@ -2080,6 +2084,7 @@ async function addImportedProp(
       model,
       kind: "imported",
       attachment,
+      physics: { type: "dynamic", mass: 1, friction: 0.7, restitution: 0.05 },
       collisionBox: new THREE.Box3(),
     };
     if (!attachment && !persist) snapObjectToGround(model);
@@ -2164,6 +2169,7 @@ async function restoreAssets(records) {
           false,
           record.attachment || null,
         );
+        prop.physics = record.physics || prop.physics;
         if (record.transform) {
           prop.model.position.fromArray(
             record.transform.position || prop.model.position.toArray(),

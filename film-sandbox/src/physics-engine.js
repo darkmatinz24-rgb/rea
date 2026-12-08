@@ -220,6 +220,7 @@ export async function createPhysicsSystem() {
   function setGravity(value) {
     const gravity = clamp(value, 0, 30);
     world.gravity = { x: 0, y: -gravity, z: 0 };
+    for (const record of bodies.values()) record.body.wakeUp();
     return gravity;
   }
 
