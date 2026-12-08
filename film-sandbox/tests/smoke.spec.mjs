@@ -307,17 +307,35 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       ),
     )
     .toBe("Manual Move");
-  await page.waitForTimeout(250);
-  // Read world-space position because glTF node transforms may be nested.
-  expect(
-    await page.evaluate(
+  // Wait for the render loop to advance the mixer and apply the GLB track.
+  // CI runners can be heavily loaded, so a fixed 250 ms sleep is not reliable.
+  await expect
+    .poll(
       () =>
-        window.__filmSandboxDebug.actors
-          .get("custom-character-1")
-          .model.getObjectByName("PersistentTestMesh")
-          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y,
-    ),
-  ).toBeGreaterThan(0.05);
+        page.evaluate(
+          () =>
+            window.__filmSandboxDebug.actors.get("custom-character-1").active
+              .time,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(0.05);
+  // Read world-space position because glTF node transforms may be nested.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            window.__filmSandboxDebug.actors
+              .get("custom-character-1")
+              .model.getObjectByName("PersistentTestMesh")
+              .getWorldPosition(
+                new window.__filmSandboxDebug.THREE.Vector3(),
+              ).y,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(0.05);
   await page.locator("#animation-pause").click();
   expect(
     await page.evaluate(
