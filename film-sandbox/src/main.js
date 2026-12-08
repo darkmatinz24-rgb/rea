@@ -986,8 +986,10 @@ async function load() {
           actor.def.transform = savedTransform.animationTransform;
         if (savedTransform.pose)
           actor.poseOffsets = actor.def.pose = savedTransform.pose;
-        if (Array.isArray(savedTransform.poseKeyframes)) actor.def.poseKeyframes = savedTransform.poseKeyframes;
-        if (savedTransform.ikTargets) actor.ikTargets = savedTransform.ikTargets;
+        if (Array.isArray(savedTransform.poseKeyframes))
+          actor.def.poseKeyframes = savedTransform.poseKeyframes;
+        if (savedTransform.ikTargets)
+          actor.ikTargets = savedTransform.ikTargets;
       }
     } catch (error) {
       console.warn("Saved actor transform could not be restored:", error);
@@ -1857,12 +1859,16 @@ function buildUI() {
   };
   document.querySelector("#pose-save").onclick = () =>
     void persistActorPose(actorForPoseEditor());
-  document.querySelector("#pose-add-keyframe").onclick = () => addPoseKeyframe();
-  document.querySelector("#pose-clear-keyframes").onclick = () => clearPoseKeyframes();
+  document.querySelector("#pose-add-keyframe").onclick = () =>
+    addPoseKeyframe();
+  document.querySelector("#pose-clear-keyframes").onclick = () =>
+    clearPoseKeyframes();
   document.querySelector("#ik-target-limb").onchange = syncIKInspector;
   document.querySelector("#ik-enable-target").onclick = toggleSelectedIKTarget;
   ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector) => {
-    document.querySelector(selector).addEventListener("change", updateSelectedIKTarget);
+    document
+      .querySelector(selector)
+      .addEventListener("change", updateSelectedIKTarget);
   });
   document.querySelector("#align-character-to-surface-now").onclick = () => {
     const actor = actorForPoseEditor();
@@ -2321,7 +2327,8 @@ async function restoreAssets(records) {
           actor.poseOffsets = record.pose;
           actor.def.pose = record.pose;
         }
-        actor.def.poseKeyframes = record.poseKeyframes || actor.def.poseKeyframes || [];
+        actor.def.poseKeyframes =
+          record.poseKeyframes || actor.def.poseKeyframes || [];
         if (record.transform) {
           actor.model.position.fromArray(
             record.transform.position || actor.model.position.toArray(),
@@ -2340,8 +2347,10 @@ async function restoreAssets(records) {
           actor.poseOffsets =
             record.pose || record.transform.pose || actor.poseOffsets || {};
           actor.def.pose = actor.poseOffsets;
-          actor.def.poseKeyframes = record.poseKeyframes || record.transform.poseKeyframes || [];
-          actor.ikTargets = record.transform.ikTargets || actor.ikTargets || {};
+          actor.def.poseKeyframes =
+            record.poseKeyframes || record.transform.poseKeyframes || [];
+          actor.ikTargets =
+            record.transform.ikTargets || actor.ikTargets || {};
           actor.def.surfaceAlignment =
             record.transform.surfaceAlignment || null;
           restoreActorRestPose(actor);
@@ -2905,7 +2914,8 @@ function setupActorRig(actor) {
         localStorage.getItem("film-sandbox-pose:" + actor.def.id) || "{}",
       );
       actor.poseOffsets = savedPose.pose || savedPose;
-      actor.def.poseKeyframes = savedPose.poseKeyframes || actor.def.poseKeyframes || [];
+      actor.def.poseKeyframes =
+        savedPose.poseKeyframes || actor.def.poseKeyframes || [];
     } catch {
       actor.poseOffsets = {};
     }
@@ -2962,16 +2972,31 @@ function setupActorRig(actor) {
     const lowerLength = elbow.distanceTo(wrist);
     if (upperLength < 0.01 || lowerLength < 0.01) continue;
     actor.armIK.push({
-      side, upper, lower, endBone: hand, upperLength, lowerLength,
-      hip: new THREE.Vector3(), knee: new THREE.Vector3(), ankle: new THREE.Vector3(),
-      targetAnkle: new THREE.Vector3(), targetKnee: new THREE.Vector3(),
-      direction: new THREE.Vector3(), bend: new THREE.Vector3(),
-      current: new THREE.Vector3(), start: new THREE.Vector3(), end: new THREE.Vector3(),
-      targetDirection: new THREE.Vector3(), worldDelta: new THREE.Quaternion(),
-      parentWorld: new THREE.Quaternion(), localDelta: new THREE.Quaternion(),
+      side,
+      upper,
+      lower,
+      endBone: hand,
+      upperLength,
+      lowerLength,
+      hip: new THREE.Vector3(),
+      knee: new THREE.Vector3(),
+      ankle: new THREE.Vector3(),
+      targetAnkle: new THREE.Vector3(),
+      targetKnee: new THREE.Vector3(),
+      direction: new THREE.Vector3(),
+      bend: new THREE.Vector3(),
+      current: new THREE.Vector3(),
+      start: new THREE.Vector3(),
+      end: new THREE.Vector3(),
+      targetDirection: new THREE.Vector3(),
+      worldDelta: new THREE.Quaternion(),
+      parentWorld: new THREE.Quaternion(),
+      localDelta: new THREE.Quaternion(),
     });
   }
-  actor.def.poseKeyframes = Array.isArray(actor.def.poseKeyframes) ? actor.def.poseKeyframes : [];
+  actor.def.poseKeyframes = Array.isArray(actor.def.poseKeyframes)
+    ? actor.def.poseKeyframes
+    : [];
   return actor.legIK.length + actor.armIK.length;
 }
 function actorForPoseEditor() {
@@ -3092,7 +3117,10 @@ async function persistActorPose(actor) {
     } else {
       localStorage.setItem(
         "film-sandbox-pose:" + actor.def.id,
-        JSON.stringify({ pose: actor.def.pose, poseKeyframes: actor.def.poseKeyframes }),
+        JSON.stringify({
+          pose: actor.def.pose,
+          poseKeyframes: actor.def.poseKeyframes,
+        }),
       );
     }
     const status = document.querySelector("#pose-status");
@@ -3187,17 +3215,27 @@ function solveTwoBoneIK(chain, target) {
   chain.lower.getWorldPosition(chain.knee);
   chain.endBone.getWorldPosition(chain.ankle);
   chain.direction.copy(target).sub(chain.hip);
-  const distance = THREE.MathUtils.clamp(chain.direction.length(),
+  const distance = THREE.MathUtils.clamp(
+    chain.direction.length(),
     Math.abs(chain.upperLength - chain.lowerLength) + 0.001,
-    chain.upperLength + chain.lowerLength - 0.001);
+    chain.upperLength + chain.lowerLength - 0.001,
+  );
   chain.direction.normalize();
   chain.bend.copy(chain.knee).sub(chain.hip);
   chain.bend.addScaledVector(chain.direction, -chain.bend.dot(chain.direction));
-  if (chain.bend.lengthSq() < 1e-6) chain.bend.set(0, 0, 1).cross(chain.direction);
+  if (chain.bend.lengthSq() < 1e-6)
+    chain.bend.set(0, 0, 1).cross(chain.direction);
   chain.bend.normalize();
-  const along = (chain.upperLength ** 2 - chain.lowerLength ** 2 + distance ** 2) / (2 * distance);
-  const height = Math.sqrt(Math.max(0, chain.upperLength ** 2 - along ** 2));
-  chain.targetKnee.copy(chain.hip).addScaledVector(chain.direction, along).addScaledVector(chain.bend, height);
+  const along =
+    (chain.upperLength ** 2 - chain.lowerLength ** 2 + distance ** 2) /
+    (2 * distance);
+  const height = Math.sqrt(
+    Math.max(0, chain.upperLength ** 2 - along ** 2),
+  );
+  chain.targetKnee
+    .copy(chain.hip)
+    .addScaledVector(chain.direction, along)
+    .addScaledVector(chain.bend, height);
   chain.targetDirection.copy(chain.targetKnee).sub(chain.hip);
   rotateBoneToward(chain.upper, chain.lower, chain.targetDirection, chain);
   chain.targetDirection.copy(target).sub(chain.targetKnee);
@@ -3237,7 +3275,10 @@ function syncIKInspector() {
   toggle.disabled = !chain;
   toggle.textContent = enabled ? "Disable IK Target" : "Enable IK Target";
   const fields = ["#ik-target-x", "#ik-target-y", "#ik-target-z"];
-  const fallback = chain?.endBone.getWorldPosition(new THREE.Vector3()).toArray() || [0,0,0];
+  const fallback =
+    chain?.endBone.getWorldPosition(new THREE.Vector3()).toArray() || [
+      0, 0, 0,
+    ];
   fields.forEach((selector, index) => {
     const input = document.querySelector(selector);
     input.disabled = !chain;
@@ -3245,7 +3286,9 @@ function syncIKInspector() {
   });
   document.querySelector("#ik-target-status").textContent = !chain
     ? "This character does not expose this limb's required bones."
-    : enabled ? "Target active · edit world-space coordinates" : "Target inactive · enable to control this limb";
+    : enabled
+      ? "Target active · edit world-space coordinates"
+      : "Target inactive · enable to control this limb";
 }
 function updateSelectedIKTarget() {
   const actor = actorForPoseEditor();
@@ -3276,8 +3319,13 @@ function clonePose(pose) {
 function addPoseKeyframe(actor = actorForPoseEditor()) {
   if (!actor) return showToast("Select a character first.");
   actor.def.poseKeyframes ||= [];
-  const item = { time: Number(playhead.toFixed(3)), pose: clonePose(actor.poseOffsets) };
-  const index = actor.def.poseKeyframes.findIndex((key) => Math.abs(key.time - item.time) < 0.025);
+  const item = {
+    time: Number(playhead.toFixed(3)),
+    pose: clonePose(actor.poseOffsets),
+  };
+  const index = actor.def.poseKeyframes.findIndex(
+    (key) => Math.abs(key.time - item.time) < 0.025,
+  );
   if (index >= 0) actor.def.poseKeyframes[index] = item;
   else actor.def.poseKeyframes.push(item);
   actor.def.poseKeyframes.sort((a, b) => a.time - b.time);
@@ -3293,14 +3341,22 @@ function clearPoseKeyframes(actor = actorForPoseEditor()) {
   void persistActorPose(actor);
 }
 function applyActorPoseKeyframes(actor, time) {
-  const keys = (actor?.def?.poseKeyframes || []).filter((item) =>
-    Number.isFinite(item.time) && item.pose && typeof item.pose === "object");
+  const keys = (actor?.def?.poseKeyframes || []).filter(
+    (item) =>
+      Number.isFinite(item.time) &&
+      item.pose &&
+      typeof item.pose === "object",
+  );
   if (!keys.length) return false;
   keys.sort((a, b) => a.time - b.time);
-  let before = null, after = null;
+  let before = null;
+  let after = null;
   for (const item of keys) {
     if (item.time <= time) before = item;
-    if (item.time >= time) { after = item; break; }
+    if (item.time >= time) {
+      after = item;
+      break;
+    }
   }
   if (!before) {
     actor.poseOffsets = clonePose(actor.def.pose || {});
@@ -3308,14 +3364,27 @@ function applyActorPoseKeyframes(actor, time) {
   }
   if (!after) after = before;
   const base = actor.def.pose || {};
-  const union = new Set([...Object.keys(base), ...Object.keys(before.pose), ...Object.keys(after.pose)]);
+  const union = new Set([
+    ...Object.keys(base),
+    ...Object.keys(before.pose),
+    ...Object.keys(after.pose),
+  ]);
   const span = Math.max(1e-6, after.time - before.time);
-  const amount = before === after ? 0 : THREE.MathUtils.clamp((time - before.time) / span, 0, 1);
+  const amount =
+    before === after
+      ? 0
+      : THREE.MathUtils.clamp((time - before.time) / span, 0, 1);
   const pose = {};
   for (const key of union) {
-    const a = before.pose[key] || base[key] || [0,0,0];
-    const b = after.pose[key] || base[key] || [0,0,0];
-    pose[key] = [0,1,2].map((axis) => THREE.MathUtils.lerp(Number(a[axis]) || 0, Number(b[axis]) || 0, amount));
+    const a = before.pose[key] || base[key] || [0, 0, 0];
+    const b = after.pose[key] || base[key] || [0, 0, 0];
+    pose[key] = [0, 1, 2].map((axis) =>
+      THREE.MathUtils.lerp(
+        Number(a[axis]) || 0,
+        Number(b[axis]) || 0,
+        amount,
+      ),
+    );
   }
   actor.poseOffsets = pose;
   return true;
