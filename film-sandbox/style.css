@@ -973,3 +973,31 @@ input:focus-visible {
   display: block;
   margin-top: 9px;
 }
+
+/* Character Pose & Surface Placement */
+#character-pose-controls .transform-fields {
+  margin: 10px 0;
+}
+#character-pose-controls .scene-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 9px 0;
+}
+#character-pose-controls #pose-save,
+#align-character-to-surface-now {
+  width: 100%;
+  margin-top: 8px;
+}
+#character-pose-controls .hint-text,
+#character-surface-status {
+  display: block;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+#character-pose-controls input:disabled,
+#character-pose-controls select:disabled,
+#character-pose-controls button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}

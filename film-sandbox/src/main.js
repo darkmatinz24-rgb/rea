@@ -48,6 +48,7 @@ let selectedSceneObject = null;
 let selectedSceneKind = null;
 let selectionHelper = null;
 let placementPending = null;
+let surfaceAlignmentPending = null;
 let directorMode = false;
 let simulationTrackingMode = "freeOrbit";
 let transformDragging = false;
@@ -732,6 +733,53 @@ function snapObjectToSurface(
   model.updateWorldMatrix(true, true);
   return true;
 }
+function alignCharacterToSurface(actor, point, normal) {
+  if (!actor?.model || !point?.isVector3 || !normal?.isVector3) return false;
+  const model = actor.model;
+  const unitNormal = normal.clone().normalize();
+  if (unitNormal.lengthSq() < 0.5) return false;
+  // Preserve the actor's current heading while projecting it onto the new surface.
+  const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(model.quaternion);
+  forward.addScaledVector(unitNormal, -forward.dot(unitNormal));
+  if (forward.lengthSq() < 1e-6) {
+    forward.set(0, 0, 1);
+    forward.addScaledVector(unitNormal, -forward.dot(unitNormal));
+  }
+  forward.normalize();
+  const right = new THREE.Vector3()
+    .crossVectors(unitNormal, forward)
+    .normalize();
+  forward.crossVectors(right, unitNormal).normalize();
+  const basis = new THREE.Matrix4().makeBasis(right, unitNormal, forward);
+  model.quaternion.setFromRotationMatrix(basis);
+  if (!snapObjectToSurface(model, point, unitNormal, false)) return false;
+  // Re-seat along the surface normal using the oriented character bounds.
+  model.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(model);
+  if (bounds.isEmpty()) return false;
+  const center = bounds.getCenter(new THREE.Vector3());
+  const half = bounds.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const support =
+    half.x * Math.abs(unitNormal.x) +
+    half.y * Math.abs(unitNormal.y) +
+    half.z * Math.abs(unitNormal.z);
+  const lowest = center.dot(unitNormal) - support;
+  model.position.addScaledVector(unitNormal, point.dot(unitNormal) - lowest);
+  model.updateWorldMatrix(true, true);
+  actor.def.spawn = { pos: model.position.toArray(), rotY: model.rotation.y };
+  actor.def.surfaceAlignment = {
+    normal: unitNormal.toArray(),
+    point: point.toArray(),
+  };
+  actor.def.transform = (actor.def.transform || []).map((key) => ({
+    ...key,
+    pos: model.position.toArray(),
+  }));
+  refreshActorCollision(actor);
+  persistActorTransform(actor);
+  syncTransformInspector();
+  return true;
+}
 function importBackgroundPlane(file) {
   if (!file?.type.startsWith("image/"))
     return showToast("Choose a valid background image.");
@@ -921,6 +969,29 @@ async function load() {
     };
     actors.set(def.id, actor);
     setupActorRig(actor);
+    try {
+      const savedTransform = JSON.parse(
+        localStorage.getItem("film-sandbox-transform:" + def.id) || "null",
+      );
+      if (savedTransform) {
+        if (savedTransform.position)
+          model.position.fromArray(savedTransform.position);
+        if (savedTransform.quaternion)
+          model.quaternion.fromArray(savedTransform.quaternion);
+        else if (savedTransform.rotation)
+          model.rotation.set(...savedTransform.rotation);
+        if (savedTransform.scale) model.scale.fromArray(savedTransform.scale);
+        if (savedTransform.spawn) actor.def.spawn = savedTransform.spawn;
+        if (savedTransform.animationTransform)
+          actor.def.transform = savedTransform.animationTransform;
+        if (savedTransform.pose)
+          actor.poseOffsets = actor.def.pose = savedTransform.pose;
+      }
+    } catch (error) {
+      console.warn("Saved actor transform could not be restored:", error);
+    }
+    restoreActorRestPose(actor);
+    applyActorPoseOffsets(actor);
     ensureActorCollision(actor);
   }
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
@@ -956,6 +1027,7 @@ function setSelectedSceneObject(object, kind = null) {
 
   syncTransformInspector();
   syncPhysicsInspector();
+  syncPoseInspector();
   if (selectedSceneObject) {
     selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd);
     selectionHelper.material.depthTest = false;
@@ -1154,6 +1226,27 @@ function raycastStage(event) {
   );
   sceneRaycaster.setFromCamera(scenePointer, camera);
 
+  if (surfaceAlignmentPending && directorMode) {
+    const hit = stageGroundHits(sceneRaycaster)[0];
+    if (hit) {
+      const actor = surfaceAlignmentPending;
+      const normal = hit.face?.normal
+        ? hit.face.normal
+            .clone()
+            .applyMatrix3(
+              new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld),
+            )
+            .normalize()
+        : new THREE.Vector3(0, 1, 0);
+      if (alignCharacterToSurface(actor, hit.point, normal)) {
+        selected = actor.def.id;
+        setSelectedSceneObject(actor.model, "Character");
+        showToast("Character aligned to the selected surface.");
+      } else showToast("Could not align this character to that surface.");
+      surfaceAlignmentPending = null;
+    }
+    return;
+  }
   if (placementPending && directorMode) {
     const hit = stageGroundHits(sceneRaycaster)[0];
     if (hit) {
@@ -1167,9 +1260,13 @@ function raycastStage(event) {
             .normalize()
         : new THREE.Vector3(0, 1, 0);
       const align =
-        pending.kind === "Prop" &&
-        document.querySelector("#align-to-surface")?.checked;
-      snapObjectToSurface(pending.object, hit.point, worldNormal, align);
+        (pending.kind === "Prop" &&
+          document.querySelector("#align-to-surface")?.checked) ||
+        (pending.kind === "Character" &&
+          document.querySelector("#align-characters-to-surface")?.checked);
+      if (pending.actor && align)
+        alignCharacterToSurface(pending.actor, hit.point, worldNormal);
+      else snapObjectToSurface(pending.object, hit.point, worldNormal, align);
       pending.object.visible = true;
       pending.object.updateWorldMatrix(true, true);
       placementPending = null;
@@ -1183,6 +1280,7 @@ function raycastStage(event) {
           { time: 0, pos: pending.object.position.toArray() },
           { time: shot.duration, pos: pending.object.position.toArray() },
         ];
+        persistActorTransform(pending.actor);
         selected = pending.actor.def.id;
         refreshActorList();
         drawAnimations();
@@ -1740,6 +1838,37 @@ function buildUI() {
       });
     };
   });
+  document.querySelector("#pose-bone").onchange = syncPoseInspector;
+  ["#pose-rotation-x", "#pose-rotation-y", "#pose-rotation-z"].forEach(
+    (selector) => {
+      document
+        .querySelector(selector)
+        .addEventListener("change", updateSelectedBonePose);
+    },
+  );
+  document.querySelector("#pose-reset-joint").onclick = resetSelectedBonePose;
+  document.querySelector("#pose-reset-all").onclick = () => {
+    resetActorPose(actorForPoseEditor());
+    syncPoseInspector();
+  };
+  document.querySelector("#pose-save").onclick = () =>
+    void persistActorPose(actorForPoseEditor());
+  document.querySelector("#align-character-to-surface-now").onclick = () => {
+    const actor = actorForPoseEditor();
+    if (!actor) return showToast("Select a character first.");
+    if (!directorMode) setDirectorMode(true);
+    surfaceAlignmentPending = actor;
+    showToast(
+      "Tap a floor, slope, wall or ceiling to align the selected character.",
+    );
+  };
+  document.querySelector("#align-characters-to-surface").onchange = (event) => {
+    const status = document.querySelector("#character-surface-status");
+    if (status)
+      status.textContent = event.target.checked
+        ? "New character placements will align to the clicked surface."
+        : "New character placements will remain upright.";
+  };
   document.querySelector("#attach-actor").onchange = renderBoneOptions;
   document.querySelector("#attach-to-bone").onclick = attachSelectedProp;
   document.querySelector("#detach-prop").onclick = detachSelectedProp;
@@ -2190,6 +2319,15 @@ async function restoreAssets(records) {
           if (record.transform.spawn) actor.def.spawn = record.transform.spawn;
           if (record.transform.animationTransform)
             actor.def.transform = record.transform.animationTransform;
+          if (record.transform.quaternion)
+            actor.model.quaternion.fromArray(record.transform.quaternion);
+          actor.poseOffsets =
+            record.pose || record.transform.pose || actor.poseOffsets || {};
+          actor.def.pose = actor.poseOffsets;
+          actor.def.surfaceAlignment =
+            record.transform.surfaceAlignment || null;
+          restoreActorRestPose(actor);
+          applyActorPoseOffsets(actor);
           refreshActorCollision(actor);
         }
       } else if (record.type === "prop") {
@@ -2726,6 +2864,32 @@ function findRigBone(model, suffix) {
 }
 function setupActorRig(actor) {
   actor.model.updateWorldMatrix(true, true);
+  actor.bones = [];
+  actor.restPose = new Map();
+  actor.poseOffsets = { ...(actor.def.pose || {}) };
+  actor.model.traverse((node) => {
+    if (!node.isBone) return;
+    const path = [];
+    let current = node;
+    while (current && current !== actor.model) {
+      path.unshift(
+        current.parent ? current.parent.children.indexOf(current) : 0,
+      );
+      current = current.parent;
+    }
+    node.userData.poseKey = path.join(".");
+    actor.bones.push(node);
+    actor.restPose.set(node.userData.poseKey, node.quaternion.clone());
+  });
+  if (!actor.def.pose && actor.def.id) {
+    try {
+      actor.poseOffsets = JSON.parse(
+        localStorage.getItem("film-sandbox-pose:" + actor.def.id) || "{}",
+      );
+    } catch {
+      actor.poseOffsets = {};
+    }
+  }
   actor.legIK = [];
   for (const side of ["left", "right"]) {
     const upper = findRigBone(actor.model, side + "upleg");
@@ -2761,6 +2925,151 @@ function setupActorRig(actor) {
     });
   }
   return actor.legIK.length;
+}
+function actorForPoseEditor() {
+  return actors.get(selected) || null;
+}
+function findActorBone(actor, key) {
+  return actor?.bones?.find((bone) => bone.userData.poseKey === key) || null;
+}
+function restoreActorRestPose(actor) {
+  if (!actor?.restPose || !actor.bones) return;
+  for (const bone of actor.bones) {
+    const rest = actor.restPose.get(bone.userData.poseKey);
+    if (rest) bone.quaternion.copy(rest);
+  }
+}
+function applyActorPoseOffsets(actor) {
+  if (!actor?.poseOffsets || !actor.bones) return;
+  for (const [key, degrees] of Object.entries(actor.poseOffsets)) {
+    const bone = findActorBone(actor, key);
+    if (!bone || !Array.isArray(degrees)) continue;
+    const offset = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(
+        THREE.MathUtils.degToRad(Number(degrees[0]) || 0),
+        THREE.MathUtils.degToRad(Number(degrees[1]) || 0),
+        THREE.MathUtils.degToRad(Number(degrees[2]) || 0),
+        bone.rotation.order,
+      ),
+    );
+    bone.quaternion.multiply(offset).normalize();
+  }
+  actor.model.updateWorldMatrix(true, true);
+}
+function syncPoseInspector() {
+  const actor = actorForPoseEditor();
+  const select = document.querySelector("#pose-bone");
+  const inputs = [
+    "#pose-rotation-x",
+    "#pose-rotation-y",
+    "#pose-rotation-z",
+  ].map((selector) => document.querySelector(selector));
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  if (!actor?.bones?.length) {
+    select.add(new Option("No skeleton detected", ""));
+    select.disabled = true;
+    inputs.forEach((input) => {
+      input.disabled = true;
+      input.value = "0";
+    });
+    document.querySelector("#pose-reset-joint").disabled = true;
+    document.querySelector("#pose-reset-all").disabled = true;
+    document.querySelector("#pose-save").disabled = true;
+    const status = document.querySelector("#pose-status");
+    if (status)
+      status.textContent = "Select a rigged character to edit its pose.";
+    return;
+  }
+  const bones = [...actor.bones].sort((a, b) => a.name.localeCompare(b.name));
+  for (const bone of bones)
+    select.add(new Option(bone.name || "Unnamed bone", bone.userData.poseKey));
+  select.disabled = false;
+  if (bones.some((bone) => bone.userData.poseKey === previous))
+    select.value = previous;
+  else select.value = bones[0].userData.poseKey;
+  const values = actor.poseOffsets[select.value] || [0, 0, 0];
+  inputs.forEach((input, index) => {
+    input.disabled = false;
+    input.value = Number(values[index] || 0).toFixed(1);
+  });
+  document.querySelector("#pose-reset-joint").disabled = false;
+  document.querySelector("#pose-reset-all").disabled = false;
+  document.querySelector("#pose-save").disabled = false;
+  const status = document.querySelector("#pose-status");
+  if (status)
+    status.textContent =
+      actor.bones.length +
+      " bones detected · " +
+      actor.legIK.length +
+      " leg IK chains";
+}
+function updateSelectedBonePose() {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#pose-bone")?.value;
+  if (!actor || !key || !findActorBone(actor, key)) return;
+  // Keep the active AnimationMixer action running. Authored joint offsets
+  // are layered over each animation frame in the render loop.
+  actor.poseOffsets[key] = [
+    "#pose-rotation-x",
+    "#pose-rotation-y",
+    "#pose-rotation-z",
+  ].map((selector) =>
+    THREE.MathUtils.clamp(
+      Number(document.querySelector(selector)?.value) || 0,
+      -180,
+      180,
+    ),
+  );
+  restoreActorRestPose(actor);
+  applyActorPoseOffsets(actor);
+  refreshActorCollision(actor);
+}
+async function persistActorPose(actor) {
+  if (!actor) return;
+  actor.def.pose = { ...actor.poseOffsets };
+  try {
+    if (actor.def.id.startsWith("custom-character-")) {
+      const records = await getAssetRecords();
+      const record = records.find((item) => item.id === actor.def.id);
+      if (record)
+        await putAssetRecord({
+          ...record,
+          pose: actor.def.pose,
+          updatedAt: Date.now(),
+        });
+    } else {
+      localStorage.setItem(
+        "film-sandbox-pose:" + actor.def.id,
+        JSON.stringify(actor.def.pose),
+      );
+    }
+    const status = document.querySelector("#pose-status");
+    if (status)
+      status.textContent =
+        "Pose saved for " + (actor.def.label || actor.def.id);
+    showToast("Character pose saved.");
+  } catch (error) {
+    showToast("Pose could not be saved: " + error.message);
+  }
+}
+function resetSelectedBonePose() {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#pose-bone")?.value;
+  if (!actor || !key) return;
+  delete actor.poseOffsets[key];
+  restoreActorRestPose(actor);
+  applyActorPoseOffsets(actor);
+  syncPoseInspector();
+}
+function resetActorPose(actor) {
+  if (!actor) return;
+  actor.poseOffsets = {};
+  actor.def.pose = {};
+  restoreActorRestPose(actor);
+  syncPoseInspector();
+  refreshActorCollision(actor);
 }
 function rotateBoneToward(bone, child, targetDirection, leg) {
   bone.getWorldPosition(leg.start);
@@ -3320,6 +3629,41 @@ function syncTransformInspector() {
     if (value != null) input.value = Number(value).toFixed(3);
   }
 }
+function persistActorTransform(actor) {
+  if (!actor) return;
+  const object = actor.model;
+  const transform = {
+    position: object.position.toArray(),
+    rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+    quaternion: object.quaternion.toArray(),
+    scale: object.scale.toArray(),
+    spawn: actor.def.spawn,
+    animationTransform: actor.def.transform,
+    pose: actor.poseOffsets || {},
+    surfaceAlignment: actor.def.surfaceAlignment || null,
+  };
+  if (actor.def.id.startsWith("custom-character-")) {
+    void getAssetRecords()
+      .then((records) => {
+        const record = records.find((item) => item.id === actor.def.id);
+        if (record)
+          return putAssetRecord({
+            ...record,
+            transform,
+            pose: actor.poseOffsets || {},
+            updatedAt: Date.now(),
+          });
+      })
+      .catch((error) =>
+        showToast("Character transform could not be saved: " + error.message),
+      );
+  } else {
+    localStorage.setItem(
+      "film-sandbox-transform:" + actor.def.id,
+      JSON.stringify(transform),
+    );
+  }
+}
 function persistSelectedTransform() {
   const object = selectedSceneObject;
   if (!object) return;
@@ -3340,6 +3684,7 @@ function persistSelectedTransform() {
         ),
       }));
       refreshActorCollision(actor);
+      persistActorTransform(actor);
       if (actor.def.id.startsWith("custom-character-")) {
         void getAssetRecords()
           .then((records) => {
@@ -3354,9 +3699,12 @@ function persistSelectedTransform() {
                     object.rotation.y,
                     object.rotation.z,
                   ],
+                  quaternion: object.quaternion.toArray(),
                   scale: object.scale.toArray(),
                   spawn: actor.def.spawn,
                   animationTransform: actor.def.transform,
+                  pose: actor.poseOffsets || {},
+                  surfaceAlignment: actor.def.surfaceAlignment || null,
                 },
                 updatedAt: Date.now(),
               });
@@ -3486,7 +3834,9 @@ function loop(now) {
   const effectiveAnimationScale = updateMixerTimeScales();
   const animationDelta = elapsed * effectiveAnimationScale;
   for (const a of actors.values()) {
+    restoreActorRestPose(a);
     a.mixer.update(elapsed);
+    applyActorPoseOffsets(a);
     const locomotion = /walk|walking|run|running/i.test(a.activeName || "");
     if (
       a === actors.get(selected) &&
@@ -3626,6 +3976,10 @@ if (new URLSearchParams(location.search).has("test")) {
     importFloorTexture,
     importBackgroundPlane,
     snapObjectToSurface,
+    alignCharacterToSurface,
+    syncPoseInspector,
+    updateSelectedBonePose,
+    applyActorPoseOffsets,
     beginTransformEdit,
     persistSelectedTransform,
     refreshActorCollision,
