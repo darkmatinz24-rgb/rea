@@ -1425,6 +1425,14 @@ function validateSceneDraft(candidate) {
       throw new Error(
         "Camera Mode events need value: freeOrbit, chase, side, or lookAt.",
       );
+    if (
+      event.type === "propAction" &&
+      (typeof event.propId !== "string" ||
+        !event.propId ||
+        typeof event.clip !== "string" ||
+        !event.clip)
+    )
+      throw new Error("Prop Animation events need a propId and clip name.");
   }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
@@ -1468,10 +1476,33 @@ function renderSceneEventList(candidate) {
   });
 }
 function syncSceneEventControls() {
-  const field = document.querySelector("#scene-camera-mode-field");
-  if (field)
-    field.hidden =
-      document.querySelector("#scene-event-type").value !== "cameraMode";
+  const eventType = document.querySelector("#scene-event-type").value;
+  const cameraField = document.querySelector("#scene-camera-mode-field");
+  if (cameraField) cameraField.hidden = eventType !== "cameraMode";
+  const propField = document.querySelector("#scene-prop-action-fields");
+  if (propField) propField.hidden = eventType !== "propAction";
+  if (eventType !== "propAction") return;
+
+  const targetSelect = document.querySelector("#scene-prop-target");
+  const previousTarget = targetSelect.value;
+  targetSelect.replaceChildren();
+  const props = importedProps.filter((prop) => prop.mixer && prop.clips?.size);
+  for (const prop of props)
+    targetSelect.add(new Option(prop.name || prop.id, prop.id));
+  if (props.some((prop) => prop.id === previousTarget))
+    targetSelect.value = previousTarget;
+  else targetSelect.value = props[0]?.id || "";
+  const syncClips = () => {
+    const prop = importedProps.find((item) => item.id === targetSelect.value);
+    const clipSelect = document.querySelector("#scene-prop-clip");
+    const previousClip = clipSelect.value;
+    clipSelect.replaceChildren();
+    for (const name of prop?.clips?.keys?.() || [])
+      clipSelect.add(new Option(name, name));
+    if (prop?.clips?.has(previousClip)) clipSelect.value = previousClip;
+  };
+  targetSelect.onchange = syncClips;
+  syncClips();
 }
 function writeSceneDraft(candidate) {
   document.querySelector("#scene-name").value =
@@ -1552,6 +1583,21 @@ function initSceneEditor() {
       const type = document.querySelector("#scene-event-type").value;
       const defaults = {
         actorAction: { actor: selected, action: "Punch", fadeIn: 0.08 },
+        propAction: {
+          propId: document.querySelector("#scene-prop-target").value,
+          clip: document.querySelector("#scene-prop-clip").value,
+          fadeIn: THREE.MathUtils.clamp(
+            Number(document.querySelector("#scene-prop-fade").value) || 0.2,
+            0,
+            5,
+          ),
+          speed: THREE.MathUtils.clamp(
+            Number(document.querySelector("#scene-prop-speed").value) || 1,
+            0.05,
+            4,
+          ),
+          loop: document.querySelector("#scene-prop-loop").checked,
+        },
         speedRamp: { speed: 0.25, duration: 2, rampIn: 0.2, rampOut: 0.2 },
         cameraShake: { intensity: 3, duration: 0.4 },
         cameraFOV: { value: 35 },
@@ -3308,6 +3354,7 @@ function applyCamera(preset, targetId) {
 }
 function updateCamera(t) {
   const s = scriptedCamera(t);
+  applyPropAnimationTracks(t);
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
@@ -4394,6 +4441,47 @@ function applyTime(t, force = false) {
   // Free Orbit is intentionally trackless: timeline updates must not move or
   // re-aim the camera. Camera presets remain available as explicit user actions.
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
+}
+function applyPropAnimationTracks(time) {
+  for (const prop of importedProps) {
+    const event = (shot?.events || [])
+      .filter(
+        (item) =>
+          item.type === "propAction" &&
+          item.propId === prop.id &&
+          Number(item.time) <= time,
+      )
+      .sort((a, b) => Number(a.time) - Number(b.time))
+      .at(-1);
+    if (!event) {
+      if (prop.timelineAnimationEventKey) {
+        prop.active?.stop();
+        prop.active = null;
+        prop.activeName = null;
+        prop.timelineAnimationEventKey = null;
+      }
+      continue;
+    }
+    const key = String(event.time) + ":" + event.clip;
+    if (prop.timelineAnimationEventKey !== key || prop.activeName !== event.clip) {
+      if (!playAnimationTarget(prop, event.clip, event.fadeIn ?? 0.2, !!event.loop)) {
+        prop.timelineAnimationEventKey = key;
+        continue;
+      }
+      prop.timelineAnimationEventKey = key;
+    }
+    const clip = prop.clips.get(event.clip);
+    if (!clip || !prop.active) continue;
+    const speed = THREE.MathUtils.clamp(Number(event.speed) || 1, 0.05, 4);
+    const elapsed = Math.max(0, time - Number(event.time)) * speed;
+    const duration = Math.max(0, clip.duration || 0);
+    const localTime = event.loop && duration > 0
+      ? elapsed % duration
+      : Math.min(elapsed, duration);
+    prop.active.time = localTime;
+    prop.active.timeScale = speed;
+    prop.active.paused = !event.loop && duration > 0 && elapsed >= duration;
+  }
 }
 function restart() {
   playhead = 0;
