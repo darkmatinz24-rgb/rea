@@ -1389,13 +1389,17 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
   await page.locator("#slow-mo").check({ force: true });
   await expect
     .poll(() =>
-      page.evaluate(() => window.__filmSandboxDebug.physicsSystem.getState().timeScale),
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().timeScale,
+      ),
     )
     .toBeCloseTo(0.2, 2);
   await page.locator("#slow-mo").uncheck({ force: true });
   await expect
     .poll(() =>
-      page.evaluate(() => window.__filmSandboxDebug.physicsSystem.getState().timeScale),
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().timeScale,
+      ),
     )
     .toBeCloseTo(1, 2);
   expect(pageErrors).toEqual([]);
