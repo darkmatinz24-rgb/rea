@@ -2349,8 +2349,7 @@ async function restoreAssets(records) {
           actor.def.pose = actor.poseOffsets;
           actor.def.poseKeyframes =
             record.poseKeyframes || record.transform.poseKeyframes || [];
-          actor.ikTargets =
-            record.transform.ikTargets || actor.ikTargets || {};
+          actor.ikTargets = record.transform.ikTargets || actor.ikTargets || {};
           actor.def.surfaceAlignment =
             record.transform.surfaceAlignment || null;
           restoreActorRestPose(actor);
@@ -2893,7 +2892,7 @@ function setupActorRig(actor) {
   actor.model.updateWorldMatrix(true, true);
   actor.bones = [];
   actor.restPose = new Map();
-  actor.poseOffsets = { ...(actor.def.pose || {}) };
+  actor.poseOffsets = { ...actor.def.pose };
   actor.model.traverse((node) => {
     if (!node.isBone) return;
     const path = [];
@@ -2922,7 +2921,7 @@ function setupActorRig(actor) {
   }
   actor.legIK = [];
   actor.armIK = [];
-  actor.ikTargets = { ...(actor.def.ikTargets || {}) };
+  actor.ikTargets = { ...actor.def.ikTargets };
   for (const side of ["left", "right"]) {
     const sideCode = side === "left" ? "l" : "r";
     const upper =
@@ -3243,9 +3242,7 @@ function solveTwoBoneIK(chain, target) {
   const along =
     (chain.upperLength ** 2 - chain.lowerLength ** 2 + distance ** 2) /
     (2 * distance);
-  const height = Math.sqrt(
-    Math.max(0, chain.upperLength ** 2 - along ** 2),
-  );
+  const height = Math.sqrt(Math.max(0, chain.upperLength ** 2 - along ** 2));
   chain.targetKnee
     .copy(chain.hip)
     .addScaledVector(chain.direction, along)
@@ -3289,10 +3286,9 @@ function syncIKInspector() {
   toggle.disabled = !chain;
   toggle.textContent = enabled ? "Disable IK Target" : "Enable IK Target";
   const fields = ["#ik-target-x", "#ik-target-y", "#ik-target-z"];
-  const fallback =
-    chain?.endBone.getWorldPosition(new THREE.Vector3()).toArray() || [
-      0, 0, 0,
-    ];
+  const fallback = chain?.endBone
+    .getWorldPosition(new THREE.Vector3())
+    .toArray() || [0, 0, 0];
   fields.forEach((selector, index) => {
     const input = document.querySelector(selector);
     input.disabled = !chain;
@@ -3308,8 +3304,9 @@ function updateSelectedIKTarget() {
   const actor = actorForPoseEditor();
   const key = document.querySelector("#ik-target-limb")?.value;
   if (!actor || !ikChainFor(actor, key) || !actor.ikTargets?.[key]) return;
-  actor.ikTargets[key] = ["#ik-target-x", "#ik-target-y", "#ik-target-z"]
-    .map((selector) => Number(document.querySelector(selector).value) || 0);
+  actor.ikTargets[key] = ["#ik-target-x", "#ik-target-y", "#ik-target-z"].map(
+    (selector) => Number(document.querySelector(selector).value) || 0,
+  );
   persistActorTransform(actor);
 }
 function toggleSelectedIKTarget() {
@@ -3363,9 +3360,7 @@ function clearPoseKeyframes(actor = actorForPoseEditor()) {
 function applyActorPoseKeyframes(actor, time) {
   const keys = (actor?.def?.poseKeyframes || []).filter(
     (item) =>
-      Number.isFinite(item.time) &&
-      item.pose &&
-      typeof item.pose === "object",
+      Number.isFinite(item.time) && item.pose && typeof item.pose === "object",
   );
   if (!keys.length) return false;
   keys.sort((a, b) => a.time - b.time);
@@ -3399,11 +3394,7 @@ function applyActorPoseKeyframes(actor, time) {
     const a = before.pose[key] || base[key] || [0, 0, 0];
     const b = after.pose[key] || base[key] || [0, 0, 0];
     pose[key] = [0, 1, 2].map((axis) =>
-      THREE.MathUtils.lerp(
-        Number(a[axis]) || 0,
-        Number(b[axis]) || 0,
-        amount,
-      ),
+      THREE.MathUtils.lerp(Number(a[axis]) || 0, Number(b[axis]) || 0, amount),
     );
   }
   actor.poseOffsets = pose;

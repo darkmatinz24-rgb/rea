@@ -1336,78 +1336,79 @@ test("Character Pose & Surface Placement exposes rig controls and aligns charact
   expect(pageErrors).toEqual([]);
 });
 
-test(
-  "Character IK targets solve limb chains and pose keyframes interpolate",
-  async ({ page }) => {
-    await page.goto("http://127.0.0.1:4173/?test=1", {
-      waitUntil: "domcontentloaded",
-    });
-    await page.waitForFunction(
-      () => window.__filmSandboxDebug?.actors?.size >= 2,
-    );
-    await page.locator('[data-tab="actors"]').click();
-    const result = await page.evaluate(() => {
-      const d = window.__filmSandboxDebug;
-      const actor = d.actors.get("hero1");
-      const arm = actor.armIK?.[0];
-      const leg = actor.legIK?.[0];
-      const poseBone = actor.bones.find((bone) => bone.userData.poseKey);
-      if (!arm || !leg || !poseBone) {
-        const normalizedNames = actor.bones.map((bone) =>
-          String(bone.name || "").replace(/[^a-z0-9]/gi, "").toLowerCase(),
+test("Character IK targets solve limb chains and pose keyframes interpolate", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
+  await page.locator('[data-tab="actors"]').click();
+  const result = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const arm = actor.armIK?.[0];
+    const leg = actor.legIK?.[0];
+    const poseBone = actor.bones.find((bone) => bone.userData.poseKey);
+    if (!arm || !leg || !poseBone) {
+      const normalizedNames = actor.bones.map((bone) =>
+        String(bone.name || "")
+          .replace(/[^a-z0-9]/gi, "")
+          .toLowerCase(),
+      );
+      const candidate = (suffix) =>
+        actor.bones.find((bone) =>
+          String(bone.name || "")
+            .replace(/[^a-z0-9]/gi, "")
+            .toLowerCase()
+            .endsWith(suffix),
         );
-        const candidate = (suffix) =>
-          actor.bones.find((bone) =>
-            String(bone.name || "")
-              .replace(/[^a-z0-9]/gi, "")
-              .toLowerCase()
-              .endsWith(suffix),
-          );
-        const upper = candidate("leftarm");
-        const lower = candidate("leftforearm") || candidate("leftlowerarm");
-        const hand = candidate("lefthand");
-        const distance = (a, b) =>
-          a && b
-            ? a.getWorldPosition(new d.THREE.Vector3()).distanceTo(
-                b.getWorldPosition(new d.THREE.Vector3()),
-              )
-            : null;
-        return {
-          arm: !!arm,
-          leg: !!leg,
-          poseBone: !!poseBone,
-          boneNames: normalizedNames,
-          armCandidates: {
-            upper: upper?.name || null,
-            lower: lower?.name || null,
-            hand: hand?.name || null,
-            upperLength: distance(upper, lower),
-            lowerLength: distance(lower, hand),
-          },
-        };
-      }
-      arm.endBone.getWorldPosition(arm.ankle);
-      const handBefore = arm.ankle.clone();
-      const targetKey = arm.side + "Hand";
-      actor.ikTargets[targetKey] = handBefore
-        .clone()
-        .add(new d.THREE.Vector3(0.08, 0.06, 0.04))
-        .toArray();
-      d.applyManualIKTargets(actor);
-      arm.endBone.getWorldPosition(arm.ankle);
-      const handMoved = arm.ankle.distanceTo(handBefore);
-      const poseKey = poseBone.userData.poseKey;
-      actor.def.poseKeyframes = [
-        { time: 0, pose: { [poseKey]: [0, 0, 0] } },
-        { time: 2, pose: { [poseKey]: [20, 0, 0] } },
-      ];
-      d.applyActorPoseKeyframes(actor, 1);
-      const value = actor.poseOffsets[poseKey][0];
-      return { arm: !!arm, leg: !!leg, value, handMoved };
-    });
-    expect(result.arm, JSON.stringify(result)).toBe(true);
-    expect(result.leg, JSON.stringify(result)).toBe(true);
-    expect(result.value).toBeCloseTo(10, 3);
-    expect(result.handMoved).toBeGreaterThan(0.001);
-  },
-);
+      const upper = candidate("leftarm");
+      const lower = candidate("leftforearm") || candidate("leftlowerarm");
+      const hand = candidate("lefthand");
+      const distance = (a, b) =>
+        a && b
+          ? a
+              .getWorldPosition(new d.THREE.Vector3())
+              .distanceTo(b.getWorldPosition(new d.THREE.Vector3()))
+          : null;
+      return {
+        arm: !!arm,
+        leg: !!leg,
+        poseBone: !!poseBone,
+        boneNames: normalizedNames,
+        armCandidates: {
+          upper: upper?.name || null,
+          lower: lower?.name || null,
+          hand: hand?.name || null,
+          upperLength: distance(upper, lower),
+          lowerLength: distance(lower, hand),
+        },
+      };
+    }
+    arm.endBone.getWorldPosition(arm.ankle);
+    const handBefore = arm.ankle.clone();
+    const targetKey = arm.side + "Hand";
+    actor.ikTargets[targetKey] = handBefore
+      .clone()
+      .add(new d.THREE.Vector3(0.08, 0.06, 0.04))
+      .toArray();
+    d.applyManualIKTargets(actor);
+    arm.endBone.getWorldPosition(arm.ankle);
+    const handMoved = arm.ankle.distanceTo(handBefore);
+    const poseKey = poseBone.userData.poseKey;
+    actor.def.poseKeyframes = [
+      { time: 0, pose: { [poseKey]: [0, 0, 0] } },
+      { time: 2, pose: { [poseKey]: [20, 0, 0] } },
+    ];
+    d.applyActorPoseKeyframes(actor, 1);
+    const value = actor.poseOffsets[poseKey][0];
+    return { arm: !!arm, leg: !!leg, value, handMoved };
+  });
+  expect(result.arm, JSON.stringify(result)).toBe(true);
+  expect(result.leg, JSON.stringify(result)).toBe(true);
+  expect(result.value).toBeCloseTo(10, 3);
+  expect(result.handMoved).toBeGreaterThan(0.001);
+});
