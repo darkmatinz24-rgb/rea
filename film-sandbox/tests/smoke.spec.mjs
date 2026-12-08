@@ -427,6 +427,12 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     d.snapObjectToGround(crate.model);
     crate.collisionBox = null;
     d.ensurePropCollision(crate);
+    // Keep the obstacle vertically intersecting the actor's current animated
+    // bounds. Root-motion clips may lift an actor above the ground plane.
+    const actorBottomY = before.y + actor.collisionLocalBox.min.y;
+    crate.model.position.y += actorBottomY - crate.collisionBox.min.y - 0.1;
+    crate.collisionBox = null;
+    d.ensurePropCollision(crate);
     const wallNearEdge = crate.collisionBox.max.z;
     crate.model.position.z += actorLeadingZ - 0.3 - wallNearEdge;
     crate.collisionBox = null;
