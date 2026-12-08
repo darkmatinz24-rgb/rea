@@ -2165,6 +2165,15 @@ function prepareImportedModel(model) {
     }
   });
 }
+function inspectImportedRig(model) {
+  let bones = 0;
+  let skinnedMeshes = 0;
+  model.traverse((node) => {
+    if (node.isBone) bones++;
+    if (node.isSkinnedMesh) skinnedMeshes++;
+  });
+  return { bones, skinnedMeshes };
+}
 function createClipRegistry(animations = []) {
   const clips = new Map();
   for (const [index, clip] of animations.entries()) {
@@ -2213,9 +2222,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     const gltf = await loader.parseAsync(parseBuffer, "");
     const model = gltf.scene;
     prepareImportedModel(model);
+    const rigStats = inspectImportedRig(model);
     const clips = createClipRegistry(gltf.animations);
     const retargetDiagnostics = [];
-    if (!clips.size) {
+    if (!clips.size && rigStats.skinnedMeshes > 0) {
       const canonicalSources = [
         { name: "Idle", file: "idle.json" },
         { name: "Walking", file: "walk.json" },
@@ -2270,6 +2280,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
         }),
       );
       for (const entry of retargeted) if (entry) clips.set(entry[0], entry[1]);
+    } else if (!clips.size) {
+      retargetDiagnostics.push({
+        reason: "No skinned humanoid mesh found; this asset cannot use humanoid retargeting",
+      });
     }
     const actorId = id || "custom-character-" + nextImportedActor++;
     const importedIndex = /^custom-character-(\d+)$/.exec(actorId);
@@ -2299,21 +2313,12 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
       mixer: Object.assign(new THREE.AnimationMixer(model), {
         timeScale: slowMotion ? 0.2 : 1.0,
       }),
-      rigInfo: (() => {
-        let bones = 0,
-          skinnedMeshes = 0;
-        model.traverse((node) => {
-          if (node.isBone) bones++;
-          if (node.isSkinnedMesh) skinnedMeshes++;
-        });
-        return {
-          bones,
-          skinnedMeshes,
-          clips: clips.size,
-          normalization: rigNormalization,
-          retargetDiagnostics,
-        };
-      })(),
+      rigInfo: {
+        ...rigStats,
+        clips: clips.size,
+        normalization: rigNormalization,
+        retargetDiagnostics,
+      },
       clips,
       actions: new Map(),
       active: null,
