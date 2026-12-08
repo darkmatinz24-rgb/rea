@@ -3314,7 +3314,9 @@ function toggleSelectedIKTarget() {
   persistActorTransform(actor);
 }
 function clonePose(pose) {
-  return Object.fromEntries(Object.entries(pose || {}).map(([key, value]) => [key, [...value]]));
+  return Object.fromEntries(
+    Object.entries(pose || {}).map(([key, value]) => [key, [...value]]),
+  );
 }
 function addPoseKeyframe(actor = actorForPoseEditor()) {
   if (!actor) return showToast("Select a character first.");
@@ -3330,7 +3332,10 @@ function addPoseKeyframe(actor = actorForPoseEditor()) {
   else actor.def.poseKeyframes.push(item);
   actor.def.poseKeyframes.sort((a, b) => a.time - b.time);
   document.querySelector("#pose-keyframe-status").textContent =
-    actor.def.poseKeyframes.length + " pose keyframes · current " + item.time.toFixed(2) + "s";
+    actor.def.poseKeyframes.length +
+    " pose keyframes · current " +
+    item.time.toFixed(2) +
+    "s";
   void persistActorPose(actor);
   showToast("Pose keyframe added at " + item.time.toFixed(2) + "s.");
 }
