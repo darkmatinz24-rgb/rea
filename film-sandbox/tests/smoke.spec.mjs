@@ -275,7 +275,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     timeout: 15000,
   });
   await expect(page.locator("#animation-target")).toHaveValue("actor:custom-character-1");
-  await expect(page.locator("#animation-clip option")).toContainText(["Manual Move"]);
+  await expect(page.locator("#animation-clip")).toHaveValue("Manual Move");
   await page.locator("#animation-play").click();
   await expect.poll(() => page.evaluate(() =>
     window.__filmSandboxDebug.actors.get("custom-character-1").activeName,
