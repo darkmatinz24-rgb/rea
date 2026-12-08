@@ -822,6 +822,7 @@ let shot,
   lensFov = 43,
   cinematicBlur = false,
   animationCategory = "locomotion",
+  animationTargetKey = "",
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
@@ -1768,6 +1769,12 @@ function buildUI() {
     const target = getAnimationTarget(animationTargetKey);
     const name = document.querySelector("#animation-clip").value;
     if (!target || !name) return;
+    if (target.kind === "actor") {
+      actorOverrides.set(target.def.id, {
+        name,
+        until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
+      });
+    }
     playAnimationTarget(target, name, 0.18, document.querySelector("#animation-loop").checked);
     const action = target.actions.get(name);
     if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
@@ -1791,6 +1798,12 @@ function buildUI() {
     const target = getAnimationTarget(animationTargetKey);
     const name = document.querySelector("#animation-clip").value;
     if (!target || !name) return;
+    if (target.kind === "actor") {
+      actorOverrides.set(target.def.id, {
+        name,
+        until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
+      });
+    }
     playAnimationTarget(target, name, 0, document.querySelector("#animation-loop").checked);
     const action = target.actions.get(name);
     if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
@@ -1950,11 +1963,16 @@ function getAnimationTarget(key = animationTargetKey) {
   if (!key) return null;
   if (key.startsWith("actor:")) {
     const actor = actors.get(key.slice(6));
-    return actor ? { ...actor, kind: "actor", name: actor.def.label || actor.def.id } : null;
+    if (!actor) return null;
+    actor.kind = "actor";
+    actor.name = actor.def.label || actor.def.id;
+    return actor;
   }
   if (key.startsWith("prop:")) {
     const prop = importedProps.find((item) => item.id === key.slice(5));
-    return prop?.mixer ? { ...prop, kind: "prop", name: prop.name } : null;
+    if (!prop?.mixer) return null;
+    prop.kind = "prop";
+    return prop;
   }
   return null;
 }
