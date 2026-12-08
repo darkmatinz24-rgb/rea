@@ -307,6 +307,14 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       ),
     )
     .toBe("Manual Move");
+  await page.waitForTimeout(250);
+  expect(
+    await page.evaluate(() =>
+      window.__filmSandboxDebug.actors
+        .get("custom-character-1")
+        .model.getObjectByName("PersistentTestMesh").position.y,
+    ),
+  ).toBeGreaterThan(0.05);
   await page.locator("#animation-pause").click();
   expect(
     await page.evaluate(
@@ -463,14 +471,16 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#animation-target")).toHaveValue(/prop:/);
   await expect(page.locator("#animation-clip")).toHaveValue("Manual Move");
   await page.locator("#animation-play").click();
+  await page.waitForTimeout(250);
   expect(
-    await page.evaluate(
-      () =>
-        window.__filmSandboxDebug.importedProps.find((prop) =>
-          prop.name.includes("persistent-prop"),
-        ).activeName,
-    ),
-  ).toBe("Manual Move");
+    await page.evaluate(() => {
+      const prop = window.__filmSandboxDebug.importedProps.find((item) =>
+        item.name.includes("persistent-prop"),
+      );
+      return prop.activeName === "Manual Move" &&
+        prop.model.getObjectByName("PersistentTestMesh").position.y > 0.05;
+    }),
+  ).toBe(true);
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
