@@ -65,7 +65,6 @@ Animation setup persistence stores each character/prop's active clip, playback p
 
 **Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Prop timeline events currently target imported animated props; character shot clips continue to use the existing scene timeline. Animation/locomotion/rigid-body synchronization and the draggable viewport IK gizmo remain separate follow-up work.
 
-
 ## Animation, locomotion, and physics synchronization
 
 The simulation uses one shared time scale for character locomotion and Rapier rigid-body stepping. Slow-motion and authored speed ramps therefore affect dynamic props and character movement consistently instead of allowing rigid bodies to continue at real-time speed while character animation slows down. The physics inspector exposes the active simulation time scale and fixed-step accumulator for diagnostics.
