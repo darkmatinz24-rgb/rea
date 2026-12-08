@@ -1772,19 +1772,31 @@ function buildUI() {
     if (target.animationTargetKind === "actor") {
       actorOverrides.set(target.def.id, {
         name,
-        until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
+        until:
+          target.def.clips.find((clip) => clip.start > playhead + 1e-4)
+            ?.start ?? Infinity,
       });
     }
-    playAnimationTarget(target, name, 0.18, document.querySelector("#animation-loop").checked);
+    playAnimationTarget(
+      target,
+      name,
+      0.18,
+      document.querySelector("#animation-loop").checked,
+    );
     const action = target.actions.get(name);
-    if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
+    if (action)
+      action.timeScale =
+        Number(document.querySelector("#animation-speed").value) || 1;
     status.textContent = "Playing " + name + " · " + target.displayName;
   };
   document.querySelector("#animation-pause").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
     if (!target?.active) return;
     target.active.paused = !target.active.paused;
-    document.querySelector("#animation-pause").textContent = target.active.paused ? "Resume" : "Pause";
+    document.querySelector("#animation-pause").textContent = target.active
+      .paused
+      ? "Resume"
+      : "Pause";
   };
   document.querySelector("#animation-stop").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
@@ -1801,17 +1813,27 @@ function buildUI() {
     if (target.animationTargetKind === "actor") {
       actorOverrides.set(target.def.id, {
         name,
-        until: target.def.clips.find((clip) => clip.start > playhead + 1e-4)?.start ?? Infinity,
+        until:
+          target.def.clips.find((clip) => clip.start > playhead + 1e-4)
+            ?.start ?? Infinity,
       });
     }
-    playAnimationTarget(target, name, 0, document.querySelector("#animation-loop").checked);
+    playAnimationTarget(
+      target,
+      name,
+      0,
+      document.querySelector("#animation-loop").checked,
+    );
     const action = target.actions.get(name);
-    if (action) action.timeScale = Number(document.querySelector("#animation-speed").value) || 1;
+    if (action)
+      action.timeScale =
+        Number(document.querySelector("#animation-speed").value) || 1;
   };
   document.querySelector("#animation-speed").oninput = (e) => {
     const target = getAnimationTarget(animationTargetKey);
     if (target?.active) target.active.timeScale = Number(e.target.value) || 1;
-    document.querySelector("#animation-speed-value").textContent = Number(e.target.value).toFixed(2) + "×";
+    document.querySelector("#animation-speed-value").textContent =
+      Number(e.target.value).toFixed(2) + "×";
   };
   document.querySelector("#play").onclick = () => {
     if (directorMode) setDirectorMode(false);
@@ -1979,8 +2001,16 @@ function getAnimationTarget(key = animationTargetKey) {
 }
 function animationTargetOptions() {
   return [
-    ...[...actors.values()].map((actor) => ({ value: "actor:" + actor.def.id, label: (actor.def.label || actor.def.id) + " · Character" })),
-    ...importedProps.filter((prop) => prop.mixer && prop.clips.size).map((prop) => ({ value: "prop:" + prop.id, label: prop.name + " · Animated object" })),
+    ...[...actors.values()].map((actor) => ({
+      value: "actor:" + actor.def.id,
+      label: (actor.def.label || actor.def.id) + " · Character",
+    })),
+    ...importedProps
+      .filter((prop) => prop.mixer && prop.clips.size)
+      .map((prop) => ({
+        value: "prop:" + prop.id,
+        label: prop.name + " · Animated object",
+      })),
   ];
 }
 function drawAnimations() {
@@ -1991,36 +2021,70 @@ function drawAnimations() {
   const options = animationTargetOptions();
   const previousTarget = animationTargetKey;
   targetSelect.replaceChildren();
-  for (const option of options) targetSelect.add(new Option(option.label, option.value));
-  if (options.some((option) => option.value === previousTarget)) targetSelect.value = previousTarget;
+  for (const option of options)
+    targetSelect.add(new Option(option.label, option.value));
+  if (options.some((option) => option.value === previousTarget))
+    targetSelect.value = previousTarget;
   else {
-    targetSelect.value = actors.has(selected) ? "actor:" + selected : (options[0]?.value || "");
+    targetSelect.value = actors.has(selected)
+      ? "actor:" + selected
+      : options[0]?.value || "";
     animationTargetKey = targetSelect.value;
   }
   const target = getAnimationTarget(animationTargetKey);
   clipSelect.replaceChildren();
   if (!target) {
     clipSelect.add(new Option("No animated assets available", ""));
-    for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = true;
+    for (const id of [
+      "animation-play",
+      "animation-pause",
+      "animation-stop",
+      "animation-restart",
+    ])
+      document.querySelector("#" + id).disabled = true;
     const empty = document.createElement("p");
     empty.className = "asset-empty";
-    empty.textContent = "Import a character or animated GLB object to inspect its animation clips.";
+    empty.textContent =
+      "Import a character or animated GLB object to inspect its animation clips.";
     box.append(empty);
     return;
   }
   const names = [...target.clips.keys()];
-  if (!names.length) clipSelect.add(new Option("No embedded animation clips", ""));
+  if (!names.length)
+    clipSelect.add(new Option("No embedded animation clips", ""));
   else {
     for (const name of names) clipSelect.add(new Option(name, name));
-    if (target.activeName && target.clips.has(target.activeName)) clipSelect.value = target.activeName;
+    if (target.activeName && target.clips.has(target.activeName))
+      clipSelect.value = target.activeName;
   }
-  for (const id of ["animation-play", "animation-pause", "animation-stop", "animation-restart"]) document.querySelector("#" + id).disabled = !names.length;
+  for (const id of [
+    "animation-play",
+    "animation-pause",
+    "animation-stop",
+    "animation-restart",
+  ])
+    document.querySelector("#" + id).disabled = !names.length;
   const info = document.createElement("p");
   info.className = "asset-empty";
   const rig = target.animationTargetKind === "actor" ? target.rigInfo : null;
   info.textContent = names.length
-    ? names.length + " clip(s) · " + target.animationTargetKind + (rig ? " · " + rig.bones + " bones / " + rig.skinnedMeshes + " skinned meshes" : "") + " · " + (target.activeName ? "Active: " + target.activeName : "Ready")
-    : "No playable clips detected. This asset has " + (rig?.bones ?? 0) + " bones and " + (rig?.skinnedMeshes ?? 0) + " skinned meshes; automatic retargeting may require a compatible source rig.";
+    ? names.length +
+      " clip(s) · " +
+      target.animationTargetKind +
+      (rig
+        ? " · " +
+          rig.bones +
+          " bones / " +
+          rig.skinnedMeshes +
+          " skinned meshes"
+        : "") +
+      " · " +
+      (target.activeName ? "Active: " + target.activeName : "Ready")
+    : "No playable clips detected. This asset has " +
+      (rig?.bones ?? 0) +
+      " bones and " +
+      (rig?.skinnedMeshes ?? 0) +
+      " skinned meshes; automatic retargeting may require a compatible source rig.";
   box.append(info);
   const a = actors.get(selected);
   if (!a) return;
@@ -2047,12 +2111,20 @@ function drawAnimations() {
     b.className = "action-button";
     b.textContent = item.label;
     b.disabled = !name;
-    b.title = name ? "Play " + name : "This character has no " + item.label + " clip";
+    b.title = name
+      ? "Play " + name
+      : "This character has no " + item.label + " clip";
     b.onclick = () => {
-      actorOverrides.set(selected, { name, until: a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity });
+      actorOverrides.set(selected, {
+        name,
+        until:
+          a.def.clips.find((c) => c.start > playhead + 1e-4)?.start ?? Infinity,
+      });
       playActor(a, name, 0.18, item.loop === true);
       status.textContent = selected + " · " + item.label + " override";
-      box.querySelectorAll(".action-button").forEach((x) => x.classList.toggle("active", x === b));
+      box
+        .querySelectorAll(".action-button")
+        .forEach((x) => x.classList.toggle("active", x === b));
       clipSelect.value = name;
     };
     box.append(b);
@@ -2079,7 +2151,9 @@ function prepareImportedModel(model) {
 function createClipRegistry(animations = []) {
   const clips = new Map();
   for (const [index, clip] of animations.entries()) {
-    const base = String(clip.name || "Animation " + (index + 1)).trim() || "Animation " + (index + 1);
+    const base =
+      String(clip.name || "Animation " + (index + 1)).trim() ||
+      "Animation " + (index + 1);
     let name = base;
     let suffix = 2;
     while (clips.has(name)) name = base + " (" + suffix++ + ")";
@@ -2116,7 +2190,10 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
             );
             if (!response.ok)
               throw new Error("Animation source unavailable: " + source.file);
-            const clip = retargetTools.parseClipJSON(await response.json(), source.name);
+            const clip = retargetTools.parseClipJSON(
+              await response.json(),
+              source.name,
+            );
             const result = retargetTools.retargetClipToObject(clip, model);
             if (!result.clip) {
               console.warn(
@@ -2164,7 +2241,8 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
         timeScale: slowMotion ? 0.2 : 1.0,
       }),
       rigInfo: (() => {
-        let bones = 0, skinnedMeshes = 0;
+        let bones = 0,
+          skinnedMeshes = 0;
         model.traverse((node) => {
           if (node.isBone) bones++;
           if (node.isSkinnedMesh) skinnedMeshes++;
@@ -2278,7 +2356,10 @@ async function addImportedProp(
     renderAttachmentControls();
     if (clips.size) animationTargetKey = "prop:" + prop.id;
     drawAnimations();
-    status.textContent = "Imported prop · " + name + (clips.size ? " · " + clips.size + " animation clip(s)" : "");
+    status.textContent =
+      "Imported prop · " +
+      name +
+      (clips.size ? " · " + clips.size + " animation clip(s)" : "");
     return prop;
   } catch (error) {
     console.error(error);
@@ -3349,7 +3430,8 @@ function getSpeedRampScale(time = playhead) {
 function updateMixerTimeScales() {
   const scale = (slowMotion ? 0.2 : 1) * getSpeedRampScale();
   for (const actor of actors.values()) actor.mixer.timeScale = scale;
-  for (const prop of importedProps) if (prop.mixer) prop.mixer.timeScale = scale;
+  for (const prop of importedProps)
+    if (prop.mixer) prop.mixer.timeScale = scale;
   return scale;
 }
 function applyTime(t, force = false) {
