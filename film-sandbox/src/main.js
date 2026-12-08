@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { retargetSourceClip } from "./animation-retargeting.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -870,6 +871,7 @@ let shot,
   cinematicBlur = false,
   animationCategory = "locomotion",
   animationTargetKey = "",
+  animationSourceAsset = null,
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
@@ -1915,6 +1917,15 @@ function buildUI() {
     animationTargetKey = e.target.value;
     drawAnimations();
   };
+  document.querySelector("#retarget-source-import").onclick = () =>
+    document.querySelector("#retarget-source-file").click();
+  document.querySelector("#retarget-source-file").onchange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) await loadAnimationSource(file);
+  };
+  document.querySelector("#retarget-source-apply").onclick = () =>
+    applyImportedAnimationToTarget();
   document.querySelector("#animation-play").onclick = () => {
     const target = getAnimationTarget(animationTargetKey);
     const name = document.querySelector("#animation-clip").value;
@@ -2150,6 +2161,121 @@ function stopRecording() {
     pause();
   }
 }
+
+async function loadAnimationSource(file) {
+  const diagnostics = document.querySelector("#retarget-diagnostics");
+  diagnostics.textContent = "Loading source animation rig…";
+  try {
+    const rawBuffer = await file.arrayBuffer();
+    if (!hasGlbSkin(rawBuffer))
+      throw new Error("The source GLB must contain a skinned humanoid rig.");
+    const retargetTools = await import("@three-ws/retarget");
+    const normalized = retargetTools.canonicalizeGLBBones?.(rawBuffer);
+    const parseBuffer = normalized?.buffer || rawBuffer;
+    const loader = new GLTFLoader();
+    const gltf = await loader.parseAsync(parseBuffer, "");
+    const rig = inspectImportedRig(gltf.scene);
+    if (!rig.skinnedMeshes)
+      throw new Error("No skinned mesh was found in the source GLB.");
+    if (!gltf.animations?.length)
+      throw new Error("The source GLB contains no embedded animation clips.");
+    animationSourceAsset = {
+      name: file.name,
+      scene: gltf.scene,
+      animations: createClipRegistry(gltf.animations),
+      canonicalizeBoneName: retargetTools.canonicalizeBoneName,
+      diagnostics: rig,
+    };
+    const select = document.querySelector("#retarget-source-clip");
+    select.replaceChildren();
+    for (const name of animationSourceAsset.animations.keys())
+      select.add(new Option(name, name));
+    document.querySelector("#retarget-source-apply").disabled = false;
+    diagnostics.textContent =
+      file.name +
+      " · " +
+      rig.bones +
+      " bones · " +
+      rig.skinnedMeshes +
+      " skinned mesh(es) · " +
+      gltf.animations.length +
+      " source clip(s). Choose a target character and clip.";
+    status.textContent = "Animation source loaded · " + file.name;
+  } catch (error) {
+    animationSourceAsset = null;
+    document.querySelector("#retarget-source-clip").replaceChildren();
+    document.querySelector("#retarget-source-apply").disabled = true;
+    diagnostics.textContent = error.message;
+    showToast("Animation source could not be loaded: " + error.message);
+  }
+}
+function applyImportedAnimationToTarget() {
+  const diagnosticsNode = document.querySelector("#retarget-diagnostics");
+  const target = getAnimationTarget(animationTargetKey);
+  if (!animationSourceAsset)
+    return showToast("Import a source animation GLB first.");
+  if (!target || target.animationTargetKind !== "actor")
+    return showToast("Select a target character in Animated Asset first.");
+  const clipName = document.querySelector("#retarget-source-clip").value;
+  const sourceClip = animationSourceAsset.animations.get(clipName);
+  if (!sourceClip) return showToast("Select a valid source animation clip.");
+  const retargetToolsPromise = import("@three-ws/retarget");
+  void retargetToolsPromise.then((retargetTools) => {
+    const result = retargetSourceClip({
+      sourceRoot: animationSourceAsset.scene,
+      targetRoot: target.model,
+      clip: sourceClip,
+      canonicalizeBoneName: animationSourceAsset.canonicalizeBoneName ||
+        retargetTools.canonicalizeBoneName,
+      retargetClip: SkeletonUtils.retargetClip,
+      minCoverage: retargetTools.MIN_COVERAGE || 0.5,
+    });
+    if (!result.clip) {
+      const detail = result.diagnostics
+        ? " Matched " +
+          result.diagnostics.matched +
+          "/" +
+          result.diagnostics.total +
+          " target bones (" +
+          Math.round(result.diagnostics.coverage * 100) +
+          "%)."
+        : "";
+      diagnosticsNode.textContent = result.error + detail;
+      showToast("Retargeting failed: " + result.error);
+      return;
+    }
+    const baseName = animationSourceAsset.name.replace(/\.glb$/i, "");
+    const name = baseName + " · " + clipName;
+    let uniqueName = name;
+    let suffix = 2;
+    while (target.clips.has(uniqueName))
+      uniqueName = name + " (" + suffix++ + ")";
+    result.clip.name = uniqueName;
+    target.clips.set(uniqueName, result.clip);
+    target.rigInfo = target.rigInfo || inspectImportedRig(target.model);
+    target.rigInfo.lastUserRetarget = result.diagnostics;
+    document.querySelector("#animation-clip").value = uniqueName;
+    diagnosticsNode.textContent =
+      "Retargeted " +
+      clipName +
+      " → " +
+      target.displayName +
+      " · " +
+      result.diagnostics.matched +
+      "/" +
+      result.diagnostics.total +
+      " bones (" +
+      Math.round(result.diagnostics.coverage * 100) +
+      "% coverage).";
+    drawAnimations();
+    document.querySelector("#animation-clip").value = uniqueName;
+    status.textContent = "Retargeted animation · " + uniqueName;
+  }).catch((error) => {
+    diagnosticsNode.textContent = error.message;
+    showToast("Retargeting failed: " + error.message);
+  });
+}
+
 function getAnimationTarget(key = animationTargetKey) {
   if (!key) return null;
   if (key.startsWith("actor:")) {
