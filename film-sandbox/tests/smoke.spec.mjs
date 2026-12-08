@@ -424,6 +424,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#world-props .asset-item")).toHaveCount(2, {
     timeout: 15000,
   });
+  await page.locator('[data-tab="actors"]').click();
   await expect(page.locator("#animation-target")).toHaveValue(/prop:/);
   await expect(page.locator("#animation-clip option")).toContainText(["Manual Move"]);
   await page.locator("#animation-play").click();
