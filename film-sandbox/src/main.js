@@ -2317,6 +2317,11 @@ async function restoreAssets(records) {
           record.id,
           false,
         );
+        if (record.pose) {
+          actor.poseOffsets = record.pose;
+          actor.def.pose = record.pose;
+        }
+        actor.def.poseKeyframes = record.poseKeyframes || actor.def.poseKeyframes || [];
         if (record.transform) {
           actor.model.position.fromArray(
             record.transform.position || actor.model.position.toArray(),
