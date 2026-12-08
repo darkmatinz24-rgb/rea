@@ -308,6 +308,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     )
     .toBe("Manual Move");
   await page.waitForTimeout(250);
+  // Read world-space position because glTF node transforms may be nested.
   expect(
     await page.evaluate(() =>
       window.__filmSandboxDebug.actors
