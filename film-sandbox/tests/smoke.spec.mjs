@@ -1683,7 +1683,9 @@ test("unified animation timeline authors and seeks character and prop clips", as
     timeout: 10000,
   });
   await expect(page.locator("#scene-library")).toHaveValue(
-    JSON.parse(await page.evaluate(() => localStorage.getItem("film-sandbox-scenes-v1")))[0].id,
+    JSON.parse(
+      await page.evaluate(() => localStorage.getItem("film-sandbox-scenes-v1")),
+    )[0].id,
   );
   await page.locator("#scene-load").click();
   await page.locator("#scene-apply").click();
