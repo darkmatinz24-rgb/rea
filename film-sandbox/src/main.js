@@ -434,8 +434,8 @@ function stageGroundHits(raycaster) {
 
 async function ensurePhysicsSystem() {
   if (!physicsInitPromise) {
-    physicsInitPromise = import("./physics-engine.js").then(({ createPhysicsSystem }) =>
-      createPhysicsSystem(),
+    physicsInitPromise = import("./physics-engine.js").then(
+      ({ createPhysicsSystem }) => createPhysicsSystem(),
     );
   }
   try {
@@ -478,7 +478,9 @@ function syncPhysicsInspector() {
     statusLabel.textContent = !physicsEnabled
       ? "Physics is off. Enable it to simulate props."
       : prop
-        ? "Editing physics for " + prop.name + ". Attached props and background planes are excluded."
+        ? "Editing physics for " +
+          prop.name +
+          ". Attached props and background planes are excluded."
         : "Physics is on. Select a prop to edit its physical properties.";
   }
 }
@@ -488,7 +490,9 @@ async function setPhysicsEnabled(enabled) {
   try {
     if (enabled) {
       const system = await ensurePhysicsSystem();
-      system.setGravity(Number(document.querySelector("#physics-gravity")?.value) || 9.81);
+      system.setGravity(
+        Number(document.querySelector("#physics-gravity")?.value) || 9.81,
+      );
       system.setEnvironment(environmentMeshes, !!environmentRoot);
       for (const prop of importedProps) registerPhysicsProp(prop);
       physicsEnabled = true;
@@ -515,9 +519,21 @@ function updateSelectedPhysicsSettings() {
   if (!prop || !physicsSystem || !physicsEnabled) return;
   prop.physics = {
     type: document.querySelector("#physics-body-type").value,
-    mass: THREE.MathUtils.clamp(Number(document.querySelector("#physics-mass").value) || 1, 0.1, 10000),
-    friction: THREE.MathUtils.clamp(Number(document.querySelector("#physics-friction").value) || 0, 0, 2),
-    restitution: THREE.MathUtils.clamp(Number(document.querySelector("#physics-restitution").value) || 0, 0, 1),
+    mass: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-mass").value) || 1,
+      0.1,
+      10000,
+    ),
+    friction: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-friction").value) || 0,
+      0,
+      2,
+    ),
+    restitution: THREE.MathUtils.clamp(
+      Number(document.querySelector("#physics-restitution").value) || 0,
+      0,
+      1,
+    ),
   };
   physicsSystem.updateSettings(prop.id, prop.physics);
   void persistPhysicsSettings(prop);
@@ -532,7 +548,11 @@ async function persistPhysicsSettings(prop) {
       physics: prop.physics,
       transform: {
         position: prop.model.position.toArray(),
-        rotation: [prop.model.rotation.x, prop.model.rotation.y, prop.model.rotation.z],
+        rotation: [
+          prop.model.rotation.x,
+          prop.model.rotation.y,
+          prop.model.rotation.z,
+        ],
         scale: prop.model.scale.toArray(),
       },
       updatedAt: Date.now(),
@@ -1670,12 +1690,23 @@ function buildUI() {
   document.querySelector("#physics-enabled").onchange = (event) =>
     void setPhysicsEnabled(event.target.checked);
   document.querySelector("#physics-gravity").onchange = (event) => {
-    const gravity = THREE.MathUtils.clamp(Number(event.target.value) || 9.81, 0, 30);
+    const gravity = THREE.MathUtils.clamp(
+      Number(event.target.value) || 9.81,
+      0,
+      30,
+    );
     event.target.value = gravity.toFixed(2);
     physicsSystem?.setGravity(gravity);
   };
-  for (const id of ["physics-body-type", "physics-mass", "physics-friction", "physics-restitution"]) {
-    document.querySelector("#" + id).addEventListener("change", updateSelectedPhysicsSettings);
+  for (const id of [
+    "physics-body-type",
+    "physics-mass",
+    "physics-friction",
+    "physics-restitution",
+  ]) {
+    document
+      .querySelector("#" + id)
+      .addEventListener("change", updateSelectedPhysicsSettings);
   }
   document.querySelector("#physics-reset-selected").onclick = () => {
     const prop = selectedPhysicsProp();
@@ -3432,7 +3463,9 @@ function loop(now) {
     physicsSystem?.step(elapsed);
     if (
       selectedPhysicsProp() &&
-      !document.querySelector("#transform-inspector")?.contains(document.activeElement)
+      !document
+        .querySelector("#transform-inspector")
+        ?.contains(document.activeElement)
     )
       syncTransformInspector();
   }

@@ -945,7 +945,6 @@ input:focus-visible {
   margin-top: 10px;
 }
 
-
 /* Phase 10A · Physics inspector */
 .physics-fields {
   display: grid;
@@ -967,5 +966,10 @@ input:focus-visible {
   width: 100%;
   min-width: 0;
 }
-#physics-gravity { margin-bottom: 10px; }
-#physics-status { display: block; margin-top: 9px; }
+#physics-gravity {
+  margin-bottom: 10px;
+}
+#physics-status {
+  display: block;
+  margin-top: 9px;
+}
