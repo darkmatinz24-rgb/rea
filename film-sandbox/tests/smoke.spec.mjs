@@ -1,9 +1,15 @@
 import { test, expect } from "@playwright/test";
 
 function minimalGlb() {
-  const positions = Buffer.alloc(36);
+  const positions = Buffer.alloc(68);
   [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((value, index) =>
     positions.writeFloatLE(value, index * 4),
+  );
+  [0, 1].forEach((value, index) =>
+    positions.writeFloatLE(value, 36 + index * 4),
+  );
+  [0, 0, 0, 0, 1, 0].forEach((value, index) =>
+    positions.writeFloatLE(value, 44 + index * 4),
   );
   const document = {
     asset: { version: "2.0" },
@@ -11,8 +17,19 @@ function minimalGlb() {
     scenes: [{ nodes: [0] }],
     nodes: [{ name: "PersistentTestMesh", mesh: 0 }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    animations: [
+      {
+        name: "Manual Move",
+        samplers: [{ input: 1, output: 2, interpolation: "LINEAR" }],
+        channels: [{ sampler: 0, target: { node: 0, path: "translation" } }],
+      },
+    ],
     buffers: [{ byteLength: positions.length }],
-    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.length }],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 36 },
+      { buffer: 0, byteOffset: 36, byteLength: 8 },
+      { buffer: 0, byteOffset: 44, byteLength: 24 },
+    ],
     accessors: [
       {
         bufferView: 0,
@@ -21,6 +38,22 @@ function minimalGlb() {
         type: "VEC3",
         min: [0, 0, 0],
         max: [1, 1, 0],
+      },
+      {
+        bufferView: 1,
+        componentType: 5126,
+        count: 2,
+        type: "SCALAR",
+        min: [0],
+        max: [1],
+      },
+      {
+        bufferView: 2,
+        componentType: 5126,
+        count: 2,
+        type: "VEC3",
+        min: [0, 0, 0],
+        max: [0, 1, 0],
       },
     ],
   };
@@ -261,6 +294,46 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#actor-list .actor-choice")).toHaveCount(3, {
     timeout: 15000,
   });
+  await expect(page.locator("#animation-target")).toHaveValue(
+    "actor:custom-character-1",
+  );
+  await expect(page.locator("#animation-clip")).toHaveValue("Manual Move");
+  await page.locator("#animation-play").click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          window.__filmSandboxDebug.actors.get("custom-character-1").activeName,
+      ),
+    )
+    .toBe("Manual Move");
+  await page.waitForTimeout(250);
+  // Read world-space position because glTF node transforms may be nested.
+  expect(
+    await page.evaluate(() =>
+      window.__filmSandboxDebug.actors
+        .get("custom-character-1")
+        .model.getObjectByName("PersistentTestMesh")
+        .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y,
+    ),
+  ).toBeGreaterThan(0.05);
+  await page.locator("#animation-pause").click();
+  expect(
+    await page.evaluate(
+      () =>
+        window.__filmSandboxDebug.actors.get("custom-character-1").active
+          .paused,
+    ),
+  ).toBe(true);
+  await page.locator("#animation-pause").click();
+  expect(
+    await page.evaluate(
+      () =>
+        window.__filmSandboxDebug.actors.get("custom-character-1").active
+          .paused,
+    ),
+  ).toBe(false);
+  await page.locator("#animation-restart").click();
   await page.locator('[data-tab="stage"]').click();
   await expect(page.locator("[data-ground]")).toHaveCount(3);
   await page.locator('[data-ground="concrete"]').click();
@@ -396,6 +469,22 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#world-props .asset-item")).toHaveCount(2, {
     timeout: 15000,
   });
+  await page.locator('[data-tab="actors"]').click();
+  await expect(page.locator("#animation-target")).toHaveValue(/prop:/);
+  await expect(page.locator("#animation-clip")).toHaveValue("Manual Move");
+  await page.locator("#animation-play").click();
+  await page.waitForTimeout(250);
+  expect(
+    await page.evaluate(() => {
+      const prop = window.__filmSandboxDebug.importedProps.find((item) =>
+        item.name.includes("persistent-prop"),
+      );
+      return prop.activeName === "Manual Move" &&
+        prop.model
+          .getObjectByName("PersistentTestMesh")
+          .getWorldPosition(new window.__filmSandboxDebug.THREE.Vector3()).y > 0.05;
+    }),
+  ).toBe(true);
 
   await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
