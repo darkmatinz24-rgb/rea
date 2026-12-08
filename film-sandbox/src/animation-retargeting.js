@@ -1,7 +1,5 @@
 function canonicalKey(name, canonicalizeBoneName) {
-  const canonical = canonicalizeBoneName
-    ? canonicalizeBoneName(name)
-    : name;
+  const canonical = canonicalizeBoneName ? canonicalizeBoneName(name) : name;
   return String(canonical || name)
     .replace(/^mixamorig[:_]?/i, "")
     .replace(/[^a-z0-9]/gi, "")
@@ -45,7 +43,8 @@ export function retargetSourceClip({
   if (!sourceMeshes.length || !targetMeshes.length)
     return {
       clip: null,
-      error: "Both source and target GLBs must contain a skinned humanoid mesh.",
+      error:
+        "Both source and target GLBs must contain a skinned humanoid mesh.",
       diagnostics: {
         sourceSkinnedMeshes: sourceMeshes.length,
         targetSkinnedMeshes: targetMeshes.length,
@@ -123,18 +122,13 @@ export function retargetSourceClip({
   targetRoot.updateWorldMatrix?.(true, true);
   try {
     // SkeletonUtils.retargetClip expects a SkinnedMesh/Object3D source, not a Skeleton.
-    const retargeted = retargetClip(
-      targetMeshes[0],
-      sourceMeshes[0],
-      clip,
-      {
-        names,
-        hip: hips?.name || "Hips",
-        useFirstFramePosition: true,
-        preserveBoneMatrix: true,
-        preserveBonePositions: true,
-      },
-    );
+    const retargeted = retargetClip(targetMeshes[0], sourceMeshes[0], clip, {
+      names,
+      hip: hips?.name || "Hips",
+      useFirstFramePosition: true,
+      preserveBoneMatrix: true,
+      preserveBonePositions: true,
+    });
     if (!retargeted?.tracks?.length)
       return {
         clip: null,

@@ -59,11 +59,7 @@ test("retargets an arbitrary source clip using canonical bone-name matches", () 
 
 test("rejects ambiguous source bone names instead of selecting one arbitrarily", () => {
   const source = rig(["source_Hips", "source_LeftArm", "source_LeftArm"]);
-  const target = rig([
-    "target_Hips",
-    "target_LeftArm",
-    "target_RightArm",
-  ]);
+  const target = rig(["target_Hips", "target_LeftArm", "target_RightArm"]);
   const result = retargetSourceClip({
     sourceRoot: source.root,
     targetRoot: target.root,
