@@ -35,7 +35,10 @@ export function retargetSourceClip({
   if (typeof retargetClip !== "function")
     return { clip: null, error: "Retarget engine is unavailable." };
   if (!sourceRoot || !targetRoot || !clip)
-    return { clip: null, error: "A source rig, target rig, and clip are required." };
+    return {
+      clip: null,
+      error: "A source rig, target rig, and clip are required.",
+    };
 
   const sourceMeshes = collectSkinnedMeshes(sourceRoot);
   const targetMeshes = collectSkinnedMeshes(targetRoot);
@@ -52,24 +55,34 @@ export function retargetSourceClip({
   const sourceBones = collectBones(sourceRoot);
   const targetBones = collectBones(targetRoot);
   const sourceByCanonical = new Map();
-  const duplicateSourceBones = [];
   for (const bone of sourceBones) {
     const key = canonicalKey(bone.name, canonicalizeBoneName);
     if (!key) continue;
-    if (sourceByCanonical.has(key)) duplicateSourceBones.push(bone.name);
-    else sourceByCanonical.set(key, bone);
+    const matches = sourceByCanonical.get(key) || [];
+    matches.push(bone);
+    sourceByCanonical.set(key, matches);
   }
 
   const names = {};
   const unmatchedTargetBones = [];
+  const ambiguousTargetBones = [];
+  const duplicateSourceBones = [];
   const matchedCanonical = new Set();
+  for (const [key, matches] of sourceByCanonical) {
+    if (matches.length > 1)
+      duplicateSourceBones.push(...matches.map((bone) => bone.name));
+  }
   for (const bone of targetBones) {
     const key = canonicalKey(bone.name, canonicalizeBoneName);
-    const sourceBone = sourceByCanonical.get(key);
-    if (sourceBone) {
-      names[bone.name] = sourceBone.name;
+    const matches = sourceByCanonical.get(key) || [];
+    if (matches.length === 1) {
+      names[bone.name] = matches[0].name;
       matchedCanonical.add(key);
-    } else unmatchedTargetBones.push(bone.name);
+    } else if (matches.length > 1) {
+      ambiguousTargetBones.push(bone.name);
+    } else {
+      unmatchedTargetBones.push(bone.name);
+    }
   }
 
   const coverage = targetBones.length
@@ -84,6 +97,8 @@ export function retargetSourceClip({
     total: targetBones.length,
     coverage,
     dropped: unmatchedTargetBones,
+    unmatchedTargetBones,
+    ambiguousTargetBones,
     duplicateSourceBones,
     sourceMesh: sourceMeshes[0].name || "Source skinned mesh",
     targetMesh: targetMeshes[0].name || "Target skinned mesh",
@@ -107,9 +122,10 @@ export function retargetSourceClip({
   sourceRoot.updateWorldMatrix?.(true, true);
   targetRoot.updateWorldMatrix?.(true, true);
   try {
+    // SkeletonUtils.retargetClip expects a SkinnedMesh/Object3D source, not a Skeleton.
     const retargeted = retargetClip(
       targetMeshes[0],
-      sourceMeshes[0].skeleton,
+      sourceMeshes[0],
       clip,
       {
         names,
