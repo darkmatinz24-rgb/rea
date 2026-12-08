@@ -686,6 +686,26 @@
             >
             <div id="animation-actions" class="animation-grid"></div>
           </div>
+          <div class="control-section" id="animation-retarget-controls">
+            <div class="section-title">
+              <strong>ANIMATION RETARGET</strong><span>SOURCE GLB → CHARACTER</span>
+            </div>
+            <button id="retarget-source-import" class="import-button" type="button">
+              ＋ Import Animation Source (.glb)
+            </button>
+            <input id="retarget-source-file" type="file" accept=".glb,model/gltf-binary" hidden />
+            <label class="field-label" for="retarget-source-clip">SOURCE CLIP</label>
+            <select id="retarget-source-clip" class="studio-select">
+              <option value="">Import a source GLB first</option>
+            </select>
+            <button id="retarget-source-apply" class="primary-button" type="button" disabled>
+              Retarget to Selected Character
+            </button>
+            <p id="retarget-diagnostics" class="asset-empty">
+              Import a rigged GLB with embedded animation, then choose a target character above.
+            </p>
+          </div>
+          </div>
           <div class="control-section" id="character-pose-controls">
             <div class="section-title">
               <strong>CHARACTER POSE</strong><span>SKELETAL CONTROLS</span>
