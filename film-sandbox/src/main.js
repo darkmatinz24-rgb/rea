@@ -1030,6 +1030,7 @@ function setSelectedSceneObject(object, kind = null) {
   syncTransformInspector();
   syncPhysicsInspector();
   syncPoseInspector();
+  syncIKInspector();
   if (selectedSceneObject) {
     selectionHelper = new THREE.BoxHelper(selectedSceneObject, 0x54e0bd);
     selectionHelper.material.depthTest = false;
@@ -1354,6 +1355,7 @@ function refreshActorList() {
         .forEach((x) => x.classList.toggle("active", x === b));
       if (trackingMode !== "freeOrbit") applyCamera(currentPreset, selected);
       drawAnimations();
+      syncIKInspector();
       renderAttachmentControls();
       pingActor(a);
     };
@@ -2894,9 +2896,11 @@ function setupActorRig(actor) {
   });
   if (!actor.def.pose && actor.def.id) {
     try {
-      actor.poseOffsets = JSON.parse(
+      const savedPose = JSON.parse(
         localStorage.getItem("film-sandbox-pose:" + actor.def.id) || "{}",
       );
+      actor.poseOffsets = savedPose.pose || savedPose;
+      actor.def.poseKeyframes = savedPose.poseKeyframes || actor.def.poseKeyframes || [];
     } catch {
       actor.poseOffsets = {};
     }
