@@ -91,7 +91,6 @@ The controls edit only the selected camera-shot entry. The declared shot target 
 
 The complete Smart Visual Tracking phase plan, shared architecture, dependencies, privacy/performance guardrails, acceptance criteria, and current status are documented in [SMART-VISUAL-TRACKING-ROADMAP.md](./SMART-VISUAL-TRACKING-ROADMAP.md). Phase 1 is merged into main via PR #34. Phase 2 remains isolated in draft PR #35 and is not used as a Phase 3 foundation. Phase 3 has started on the Phase 1 baseline with an optional dialogue-cue schema and deterministic timeline resolver; camera integration and authoring UI remain outstanding. No PR #35 code is used. See [Speaker and Reaction Tracking Design](./SPEAKER-REACTION-TRACKING-DESIGN.md).
 
-
 ### Speaker and reaction tracking (Phase 3)
 
 Phase 3 dialogue cues are authored scene data, not inferred from audio or chat. The first implementation slice adds optional `dialogueCues[]` validation and a deterministic timeline resolver. Each cue names its speaker actor explicitly; reaction, two-shot, and over-shoulder cues also name a listener actor. Existing scenes without dialogue cues remain valid. Camera integration and editor authoring controls are still in progress; see [the Phase 3 design](./SPEAKER-REACTION-TRACKING-DESIGN.md).

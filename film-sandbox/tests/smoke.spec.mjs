@@ -4,7 +4,6 @@ import {
   resolveDialogueCue,
 } from "../src/dialogue-cues.js";
 
-
 test("dialogue cues validate explicit actors and resolve deterministically", () => {
   const cues = validateDialogueCues(
     [
@@ -76,12 +75,12 @@ test("dialogue cue validation rejects ambiguous or unsafe actor references", () 
       options,
     ),
   ).toThrow(/requires a valid listener actor/);
-  expect(() =>
-    validateDialogueCues([valid, valid], options),
-  ).toThrow(/duplicated/);
-  expect(() =>
-    validateDialogueCues([{ ...valid, end: 11 }], options),
-  ).toThrow(/within the scene duration/);
+  expect(() => validateDialogueCues([valid, valid], options)).toThrow(
+    /duplicated/,
+  );
+  expect(() => validateDialogueCues([{ ...valid, end: 11 }], options)).toThrow(
+    /within the scene duration/,
+  );
   expect(() =>
     validateDialogueCues([{ ...valid, transitionIn: 4 }], options),
   ).toThrow(/transition durations/);

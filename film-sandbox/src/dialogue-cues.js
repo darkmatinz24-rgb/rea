@@ -14,10 +14,7 @@ function fail(message) {
   throw new Error("Dialogue cue " + message);
 }
 
-export function validateDialogueCues(
-  cues,
-  { duration, actorIds } = {},
-) {
+export function validateDialogueCues(cues, { duration, actorIds } = {}) {
   if (!Array.isArray(cues)) fail("track must be an array.");
   if (!Number.isFinite(duration) || duration <= 0)
     fail("validation requires a positive scene duration.");
@@ -27,9 +24,9 @@ export function validateDialogueCues(
   const ids = new Set();
   return cues.map((cue, index) => {
     if (!cue || typeof cue !== "object" || Array.isArray(cue))
-      fail((index + 1) + " must be an object.");
+      fail(index + 1 + " must be an object.");
     const id = typeof cue.id === "string" ? cue.id.trim() : "";
-    if (!id) fail((index + 1) + " needs a stable non-empty ID.");
+    if (!id) fail(index + 1 + " needs a stable non-empty ID.");
     if (ids.has(id)) fail('ID "' + id + '" is duplicated.');
     ids.add(id);
 
@@ -57,7 +54,13 @@ export function validateDialogueCues(
       LISTENER_COVERAGE_TYPES.has(cue.coverage) &&
       (!listenerActorId || !knownActors.has(listenerActorId))
     )
-      fail('"' + id + '" requires a valid listener actor for ' + cue.coverage + ".");
+      fail(
+        '"' +
+          id +
+          '" requires a valid listener actor for ' +
+          cue.coverage +
+          ".",
+      );
     if (
       listenerActorId &&
       (!knownActors.has(listenerActorId) || listenerActorId === speakerActorId)
@@ -78,7 +81,9 @@ export function validateDialogueCues(
       transitionIn > 3 ||
       transitionOut > 3
     )
-      fail('"' + id + '" transition durations must be between 0 and 3 seconds.');
+      fail(
+        '"' + id + '" transition durations must be between 0 and 3 seconds.',
+      );
 
     return {
       ...cue,
@@ -97,8 +102,10 @@ export function validateDialogueCues(
 // Resolve from authored time, never from event-fire history or editor selection.
 // Highest priority wins; ties prefer the most recently started cue, then ID.
 export function resolveDialogueCue(cues, time) {
-  if (!Array.isArray(cues)) throw new TypeError("Dialogue cues must be an array.");
-  if (!Number.isFinite(time)) throw new TypeError("Timeline time must be finite.");
+  if (!Array.isArray(cues))
+    throw new TypeError("Dialogue cues must be an array.");
+  if (!Number.isFinite(time))
+    throw new TypeError("Timeline time must be finite.");
   return (
     cues
       .filter((cue) => time >= cue.start && time < cue.end)
