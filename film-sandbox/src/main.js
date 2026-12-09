@@ -3894,7 +3894,14 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
   actor.model.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(actor.model, true);
   if (bounds.isEmpty()) {
-    const center = actor.model.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+    const center = actor.model.getWorldPosition(new THREE.Vector3()).add(
+      new THREE.Vector3(0, 1.15, 0),
+    );
+    smartTrackingBoundsCache.set(actor, {
+      localCenter: actor.model.worldToLocal(center.clone()),
+      radius: 0.9,
+      measuredAt: now,
+    });
     return { center, radius: 0.9 };
   }
   const worldCenter = bounds.getCenter(new THREE.Vector3());
@@ -3930,7 +3937,7 @@ function updateSmartTrackingCamera(actor, config, dt) {
   camera.position.lerp(desiredPosition, alpha);
   const currentTarget = controls.target;
   currentTarget.lerp(center, alpha);
-  camera.lookAt(center);
+  camera.lookAt(currentTarget);
   cameraBaseQuaternion.copy(camera.quaternion);
 }
 function updateTrackingCamera(dt = 1 / 60) {
