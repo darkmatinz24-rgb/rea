@@ -1961,3 +1961,40 @@ test("smart visual tracking adaptively frames and follows its declared subject",
   expect(result.movedDistance).toBeGreaterThan(2);
   expect(result.movedDistance).toBeLessThan(20.5);
 });
+
+
+test("smart visual tracking controls update the selected camera-shot draft", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="scenes"]').click();
+
+  const shotSelect = page.locator("#smart-tracking-shot");
+  const enabled = page.locator("#smart-tracking-enabled");
+  await expect(shotSelect).toBeVisible();
+  await expect(shotSelect.locator("option")).toHaveCount(1);
+  await enabled.check();
+
+  const margin = page.locator("#smart-tracking-margin");
+  await margin.evaluate((element) => {
+    element.value = "1.6";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  let config = await page.locator("#scene-json").evaluate((element) => {
+    const scene = JSON.parse(element.value);
+    return scene.cameraShots[0].smartTracking;
+  });
+  expect(config.margin).toBe(1.6);
+  expect(config.minDistance).toBe(2.5);
+  expect(config.maxDistance).toBe(18);
+
+  await enabled.uncheck();
+  config = await page.locator("#scene-json").evaluate((element) => {
+    const scene = JSON.parse(element.value);
+    return scene.cameraShots[0].smartTracking;
+  });
+  expect(config).toBeUndefined();
+});
