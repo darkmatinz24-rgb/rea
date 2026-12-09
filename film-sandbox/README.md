@@ -25,6 +25,7 @@ The current `main` branch actor loader uses the Three.js r160 `RobotExpressive.g
 
 - Create a new scene from the current cast and camera setup, then add timed character actions, camera-mode changes, slow-motion ramps, camera shake/FOV changes, particle effects, flashes, and impact sounds.
 - Script camera tracking with events such as { "time": 0, "type": "cameraMode", "value": "chase" }. Supported values are freeOrbit, chase, side, and lookAt.
+- Opt into Smart Visual Tracking per camera shot with a `smartTracking` object. It estimates the declared actor's bounds, adapts camera distance to the active lens and viewport aspect ratio, and smoothly keeps the subject framed. Example: `"smartTracking": { "margin": 1.2, "minDistance": 2.5, "maxDistance": 18, "smoothing": 5 }`. Set `"enabled": false` to disable it for a shot.
 - Apply and preview scene changes immediately in the browser. Edit the full scene JSON when needed.
 - Save multiple scenes in this browser's local storage, import JSON scenes, or export a JSON backup. Local scene saves do not create Git commits or trigger GitHub Actions.
 - Scene files use the existing runtime schema (`duration`, `fps`, `actors`, `cameraShots`, and `events`). Imported scenes are validated before they can be applied.
@@ -72,3 +73,8 @@ The unified animation timeline supports multiple character and prop tracks, incl
 The simulation uses one shared time scale for character locomotion and Rapier rigid-body stepping. Slow-motion and authored speed ramps therefore affect dynamic props and character movement consistently instead of allowing rigid bodies to continue at real-time speed while character animation slows down. The physics inspector exposes the active simulation time scale and fixed-step accumulator for diagnostics.
 
 Animated skinned-character collision bounds are refreshed from the evaluated pose while an animation is running or manual IK targets are active. This keeps the existing swept-AABB movement resolver aligned with the current character pose rather than only the bind-pose bounds.
+
+
+## Smart Visual Tracking
+
+Smart Visual Tracking is opt-in per `cameraShots[]` entry and uses local Three.js geometry only; it does not call an AI service or upload scene data. The declared shot target remains authoritative. The camera fits the subject's cached world bounds to the current vertical/horizontal field of view, applies configurable framing margin and distance limits, and eases camera motion to reduce abrupt changes. Bounds are refreshed at 5 Hz to limit per-frame work on mobile devices. Manual camera preset overrides and manual performance recording take precedence. Director Mode remains manual; automatic tracking runs in Simulation Mode when a tracking camera mode is active.
