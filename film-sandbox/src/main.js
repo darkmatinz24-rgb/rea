@@ -3892,7 +3892,7 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
     return { center, radius: cached.radius * maxScale };
   }
   actor.model.updateWorldMatrix(true, true);
-  const bounds = new THREE.Box3().setFromObject(actor.model);
+  const bounds = new THREE.Box3().setFromObject(actor.model, true);
   if (bounds.isEmpty()) {
     const center = actor.model.position.clone().add(new THREE.Vector3(0, 1.15, 0));
     return { center, radius: 0.9 };
