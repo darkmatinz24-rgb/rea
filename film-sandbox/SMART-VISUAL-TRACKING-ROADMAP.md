@@ -310,6 +310,7 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 
 - Browser smoke on head `e57ed8bb291d5e478d75fe0b317dd0f3c8a07571`: **24/24 passed** (run [48308648985](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648985)). This includes the actual UI test for manual camera presets and manual REC.
 - The preceding browser run had one adaptive-bounds assertion failure (23/24 passed); the subsequent complete rerun passed 24/24 without a code change. Treat this as a potential timing-sensitive test until another run confirms stability.
+- The adaptive-bounds regression now polls for the 5 Hz cache refresh instead of using a fixed sleep.
 - The Phase 8 formatter workflow completed successfully and committed formatting as `bd7a1e5d19ac9177567dbff81583e6461b6c8dda` (run [48308648899](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648899)).
 - The CI and browser workflows triggered by the formatter bot's commit were marked `action_required`; a new PR-head run is required to validate the formatted head.
 
