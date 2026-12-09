@@ -4093,8 +4093,22 @@ function updateSmartTrackingCamera(actor, config, dt) {
 }
 function updateTrackingCamera(dt = 1 / 60) {
   if (trackingMode === "freeOrbit") return;
+  const declaredTarget =
+    scriptedCamera(playhead)?.target || shot?.camera?.target || null;
   const actor = resolveCameraActor();
-  if (!actor) return;
+  if (!actor) {
+    if (declaredTarget) {
+      cameraTargetUnavailable = true;
+      if (!cameraOverride && !manualRecordingActive)
+        status.textContent =
+          "Camera target unavailable · check the active shot target";
+    }
+    return;
+  }
+  if (cameraTargetUnavailable && !cameraOverride && !manualRecordingActive) {
+    cameraTargetUnavailable = false;
+    status.textContent = "Camera target restored · tracking resumed";
+  }
   const smartConfig = smartTrackingConfig();
   if (smartConfig) {
     // A director's manual camera preset or manual performance take always wins.
