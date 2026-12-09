@@ -1863,12 +1863,22 @@ test("scripted camera shots execute their declared targets instead of editor sel
     const closeLookExpected = enemy.model.position
       .clone()
       .add(new debug.THREE.Vector3(...debug.cameraPresets.close.look));
+    debug.setPlayhead(4);
+    debug.updateTrackingCamera(1 / 60);
+    const trackingLookExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(0, 1.15, 0))
+      .sub(debug.camera.position)
+      .normalize();
+    const trackingLookActual = debug.camera.getWorldDirection(
+      new debug.THREE.Vector3(),
+    );
     return {
       selected: debug.selectedActorId,
-      preset: debug.cameraPresets.close,
       wideError: wideActual.distanceTo(wideExpected),
       closeError: closeActual.distanceTo(closeExpected),
       targetError: debug.controls.target.distanceTo(closeLookExpected),
+      trackingError: trackingLookActual.distanceTo(trackingLookExpected),
       activeShotTarget: debug.scriptedCamera(4).target,
     };
   });
@@ -1878,4 +1888,5 @@ test("scripted camera shots execute their declared targets instead of editor sel
   expect(result.wideError).toBeLessThan(0.001);
   expect(result.closeError).toBeLessThan(0.001);
   expect(result.targetError).toBeLessThan(0.001);
+  expect(result.trackingError).toBeLessThan(0.001);
 });
