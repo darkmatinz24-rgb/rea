@@ -1889,3 +1889,73 @@ test("scripted camera shots execute their declared targets instead of editor sel
   expect(result.targetError).toBeLessThan(0.001);
   expect(result.trackingError).toBeLessThan(0.001);
 });
+
+
+test("smart visual tracking adaptively frames and follows its declared subject", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "hero1",
+        smartTracking: {
+          margin: 1.25,
+          minDistance: 2,
+          maxDistance: 20,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+    debug.updateTrackingCamera(1);
+
+    const firstBounds = new debug.THREE.Box3().setFromObject(actor.model);
+    const firstCenter = firstBounds.getCenter(new debug.THREE.Vector3());
+    const firstSphere = firstBounds.getBoundingSphere(new debug.THREE.Sphere());
+    const firstDistance = debug.camera.position.distanceTo(firstCenter);
+    const firstTargetError = debug.controls.target.distanceTo(firstCenter);
+
+    // Move the same actor without changing selection; cached local bounds must
+    // follow the actor root rather than remaining at the old world position.
+    actor.model.position.x += 3;
+    actor.model.updateWorldMatrix(true, true);
+    debug.updateTrackingCamera(1);
+    const movedBounds = new debug.THREE.Box3().setFromObject(actor.model);
+    const movedCenter = movedBounds.getCenter(new debug.THREE.Vector3());
+    const movedDistance = debug.camera.position.distanceTo(movedCenter);
+    const movedTargetError = debug.controls.target.distanceTo(movedCenter);
+    return {
+      firstRadius: firstSphere.radius,
+      firstDistance,
+      firstTargetError,
+      movedTargetError,
+      movedDistance,
+      movedCenterDelta: movedCenter.distanceTo(firstCenter),
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(result.selected).toBe("hero1");
+  expect(result.firstRadius).toBeGreaterThan(0.1);
+  expect(result.firstDistance).toBeGreaterThan(result.firstRadius);
+  expect(result.firstDistance).toBeLessThan(20.5);
+  expect(result.firstTargetError).toBeLessThan(0.05);
+  expect(result.movedCenterDelta).toBeGreaterThan(2.5);
+  expect(result.movedTargetError).toBeLessThan(0.05);
+  expect(result.movedDistance).toBeGreaterThan(result.firstRadius);
+  expect(result.movedDistance).toBeLessThan(20.5);
+});
