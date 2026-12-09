@@ -92,7 +92,7 @@ export function resolveRigAnchor(anchors, kind, THREE, scratch) {
     anchors.leftEye.getWorldPosition(center);
     anchors.rightEye.getWorldPosition(scratch.otherCenter);
     center.add(scratch.otherCenter).multiplyScalar(0.5);
-    return { available: true, center, radius: ANCHOR_RADII.eyes };
+    return { available: true, center, radius: ANCHOR_RADII[kind] };
   }
   if (!anchors.head)
     return { available: false, reason: anchors.report.head.reason };
