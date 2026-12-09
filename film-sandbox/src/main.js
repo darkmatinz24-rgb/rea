@@ -1789,8 +1789,9 @@ function updateSmartTrackingDraft() {
         Number(document.querySelector("#smart-tracking-max").value),
       );
       document.querySelector("#smart-tracking-max").value = String(maxDistance);
+      const anchor = document.querySelector("#smart-tracking-anchor").value;
       entry.smartTracking = {
-        anchor: document.querySelector("#smart-tracking-anchor").value,
+        ...(anchor !== "body" ? { anchor } : {}),
         margin: Number(document.querySelector("#smart-tracking-margin").value),
         minDistance,
         maxDistance,
