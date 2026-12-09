@@ -88,5 +88,4 @@ Smart Visual Tracking is opt-in per `cameraShots[]` entry and uses local Three.j
 
 The controls edit only the selected camera-shot entry. The declared shot target remains authoritative; if a shot has no target, the existing camera-target resolution rules apply. Disable the switch to remove Smart Visual Tracking from that shot and restore its previous camera behavior.
 
-
 The complete Smart Visual Tracking phase plan, shared architecture, dependencies, privacy/performance guardrails, and acceptance criteria are documented in [SMART-VISUAL-TRACKING-ROADMAP.md](./SMART-VISUAL-TRACKING-ROADMAP.md). The later phases are roadmap-only and are not implemented by this PR.
