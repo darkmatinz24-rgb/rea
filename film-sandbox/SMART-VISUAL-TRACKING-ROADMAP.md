@@ -118,7 +118,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 **Status:** In progress in draft PR #35, stacked on PR #34.
 
-**Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics for head, neck, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. No facial recognition, emotion inference, AI service, or cloud processing.
+**Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. No facial recognition, emotion inference, AI service, or cloud processing.
 
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
