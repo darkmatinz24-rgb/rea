@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 has started independently on that same Phase 1 baseline: its first slice adds optional dialogue-cue validation and a pure deterministic timeline resolver. It does not include or depend on PR #35 rig-anchor code. Strict-validation corrections and fresh CI/browser/formatter verification are in progress; camera coverage integration and authoring UI remain outstanding. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 has started independently on that same Phase 1 baseline: its first slice adds optional dialogue-cue validation and a pure deterministic timeline resolver. It does not include or depend on PR #35 rig-anchor code. Strict validation now rejects coercible values and malformed listener IDs, uses proportional default fades for short cues, and enforces explicit transition limits. Camera coverage integration and authoring UI remain outstanding; fresh checks are required on the latest refinement. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
 
 ## Product objective
 
@@ -168,7 +168,7 @@ The Phase 1 `main` baseline already has time-stamped scene events, one-shot even
 - Added `film-sandbox/src/dialogue-cues.js` with optional authored `dialogueCues[]` validation and pure timeline resolution.
 - Each cue has a stable unique ID, start/end, explicit `speakerActorId`, coverage type (`speaker`, `reaction`, `twoShot`, `overShoulder`), optional listener, bounded priority, and transition durations.
 - Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
-- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; transition-in plus transition-out cannot exceed the cue interval.
+- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; listener IDs must be non-empty strings; default fades scale down for short cues, while explicit transition-in plus transition-out cannot exceed the cue interval.
 - `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
 - Resolver is exposed for tests but does not write camera transforms. Camera coverage adapter and authoring UI are not implemented yet.
 
