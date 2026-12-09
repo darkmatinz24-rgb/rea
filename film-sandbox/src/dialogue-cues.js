@@ -54,6 +54,8 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
         : typeof cue.listenerActorId === "string"
           ? cue.listenerActorId.trim()
           : fail('"' + id + '" listener actor ID must be a string.');
+    if (cue.listenerActorId != null && !listenerActorId)
+      fail('"' + id + '" listener actor ID must be non-empty when provided.');
     if (
       LISTENER_COVERAGE_TYPES.has(cue.coverage) &&
       (!listenerActorId || !knownActors.has(listenerActorId))
@@ -75,10 +77,11 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
     if (!Number.isInteger(priority) || priority < 0 || priority > 100)
       fail('"' + id + '" priority must be an integer from 0 to 100.');
 
+    const defaultTransition = Math.min(0.25, (end - start) / 2);
     const transitionIn =
-      cue.transitionIn === undefined ? 0.25 : cue.transitionIn;
+      cue.transitionIn === undefined ? defaultTransition : cue.transitionIn;
     const transitionOut =
-      cue.transitionOut === undefined ? 0.25 : cue.transitionOut;
+      cue.transitionOut === undefined ? defaultTransition : cue.transitionOut;
     if (
       !Number.isFinite(transitionIn) ||
       !Number.isFinite(transitionOut) ||
