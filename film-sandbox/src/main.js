@@ -3783,10 +3783,18 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
   // Measuring a skinned hierarchy every render frame is expensive on mobile.
   // Refresh at 5 Hz; actor root motion is still reflected in the cached center.
   if (cached && now - cached.measuredAt < 200) {
+    actor.model.updateWorldMatrix(true, true);
     const center = cached.localCenter
       .clone()
       .applyMatrix4(actor.model.matrixWorld);
-    return { center, radius: cached.radius };
+    const scale = actor.model.getWorldScale(new THREE.Vector3());
+    const maxScale = Math.max(
+      Math.abs(scale.x),
+      Math.abs(scale.y),
+      Math.abs(scale.z),
+      0.001,
+    );
+    return { center, radius: cached.radius * maxScale };
   }
   actor.model.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(actor.model);
@@ -3835,7 +3843,9 @@ function updateTrackingCamera(dt = 1 / 60) {
   const actor = resolveCameraActor();
   if (!actor) return;
   const smartConfig = smartTrackingConfig();
-  if (smartConfig && !cameraOverride && !manualRecordingActive) {
+  if (smartConfig) {
+    // A director's manual camera preset or manual performance take always wins.
+    if (cameraOverride || manualRecordingActive) return;
     updateSmartTrackingCamera(actor, smartConfig, dt);
     return;
   }
