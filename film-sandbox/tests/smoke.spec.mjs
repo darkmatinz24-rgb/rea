@@ -799,7 +799,17 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#rec").click();
   await expect(page.locator("#rec")).toHaveText(/STOP/, { timeout: 15000 });
   await expect(page.locator("#recording-dot")).toBeVisible();
-  await expect(page.locator(".bottom-nav")).toBeHidden();
+  await expect(page.locator("#rec-mode")).toBeVisible();
+  await expect(page.locator("#rec-mode")).toBeEnabled();
+  await expect(page.locator("#rec-mode")).toHaveValue("manual");
+  await page.locator('.bottom-nav button[data-tab="actors"]').click();
+  await expect(page.locator("#panel-actors")).toBeVisible();
+
+  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await expect(page.locator("#workflow-drawer")).not.toHaveCSS(
+    "pointer-events",
+    "none",
+  );
   await expect
     .poll(async () => page.evaluate(() => window.__recordedTrackKinds), {
       timeout: 5000,
@@ -813,6 +823,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator(".bottom-nav")).toBeVisible();
   await expect(page.locator("#take-list .take")).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () => window.__filmSandboxDebug.shot.manualPerformance?.length || 0,
+    ),
+  ).toBeGreaterThan(1);
 
   const take = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
