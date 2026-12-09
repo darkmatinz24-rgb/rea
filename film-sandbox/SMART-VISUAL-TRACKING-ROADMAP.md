@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head has passing browser smoke/retarget regression tests, CI (including all 12 test shards that ran), formatter, and PR-title checks. GitHub reports the PR as **mergeable**. It remains a draft and unmerged; merge/deployment still requires explicit authorization. Automated validation is green, so Phase 1 is not being sent through another repetitive review cycle. Phase 2 is tracked separately in [PR #35](https://github.com/darkmatinz24-rgb/rea/pull/35), stacked on PR #34. Later phases remain roadmap items.
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 is implemented in open draft PR #35; its implementation head passed CI (including all 12 test shards) and browser smoke, and the current documentation update requires fresh docs-only validation. Phase 3's deterministic dialogue-cue foundation is implemented in open draft PR #36, based directly on Phase 1 and independent of PR #35; its implementation head also passed CI (including all 12 test shards) and browser smoke, and the current documentation update requires fresh docs-only validation. Camera coverage integration and authoring UI remain unimplemented. Both PRs remain open, draft, and unmerged.
 
 ## Product objective
 
@@ -79,7 +79,7 @@ Expose only controls relevant to the selected shot/module. Show unavailable rig 
 
 ## Phase 1 — Adaptive single-subject framing
 
-**Status:** Implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head passed browser smoke/retarget regression tests, CI, formatting, and PR-title validation; GitHub reports it mergeable. The PR remains draft/unmerged pending the user's merge decision. Automated validation is green; do not reopen the same review loop unless a new failure or concrete regression is found.
+**Status:** Merged into `main` through [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34) at merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. The camera execution foundation previously tracked in PR #33 was included in that merge.
 
 ### Goal
 
@@ -118,6 +118,8 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
+**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Previously checked documentation head `4a3d7026b860b6ee3604fb646ac8c5a0ab40bb13` passed source tests and package build, but CI run [48376779969](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779969) failed the roadmap formatting check. Browser smoke run [48376779932](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779932) failed at the imported-prop animation assertion in `film-sandbox/tests/smoke.spec.mjs:514`; the same assertion exists on `main`. The current branch head includes further documentation corrections and awaits fresh validation.
+
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
 ### Goal
@@ -151,32 +153,55 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Dependencies:** Shared target resolver, Phase 1 composition, Phase 2 anchors where available, and an explicit dialogue/event source.
+**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Implementation head `46fffdf7bcb00bb959111048343ed4a82e77422e` passed CI run [48379555186](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379555186), including package build, static checks, source tests, Windows native controls, and all 12 test shards; browser smoke run [48379555187](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379555187) passed. Jobs excluded by change classification were skipped, not failed. Camera coverage integration and authoring UI remain unimplemented. The current documentation-only status update requires fresh validation.
+
+**Baseline and dependencies:** Built directly on the Phase 1 merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. No PR #35 code is included. Phase 2 semantic anchors are optional future enhancements only after PR #35 is independently validated and reviewed. Phase 3 must work without Phase 2.
 
 ### Goal
 
-Coordinate dialogue coverage through authored speaker and reaction cues.
+Coordinate dialogue coverage through explicit speaker and listener/reaction cues authored in the scene timeline.
 
-### Capabilities
+### Existing baseline audit
 
-- Allow scripts or scene timelines to identify the active speaker by actor ID.
-- Support authored listener/reaction cues with explicit target actor and timing.
-- Provide shot intents such as speaker close-up, listener reaction, two-shot, and over-the-shoulder.
-- Blend between cues with configurable transition duration.
-- Allow director-authored overrides and deterministic fallback when an event is missing or invalid.
-- Preserve timing during timeline seeking, pause/resume, and recording.
+The Phase 1 `main` baseline already has time-stamped scene events, one-shot event dispatch, actor animation actions, camera-shot intervals, and camera presets. It did **not** have semantic speaker identity, listener/reaction cues, a dialogue coverage resolver, or a deterministic cue-transition contract. Existing actor-action and camera-target helpers can fall back to the editor-selected actor; Phase 3 must not use that fallback for authored speaker/listener identity. One-shot event dispatch is not a source of truth for active cues during arbitrary timeline seeking.
 
-### Event-source policy
+### Implemented slice 1 — cue schema and pure resolver
 
-The first implementation should consume explicit scene/timeline events. It must not require microphone access, speech recognition, chat access, or AI inference. Any later audio-driven speaker detection would be a separate opt-in feature with its own privacy, latency, and consent review.
+- Added `film-sandbox/src/dialogue-cues.js` with optional authored `dialogueCues[]` validation and pure timeline resolution.
+- Each cue has a stable unique ID, start/end, explicit `speakerActorId`, coverage type (`speaker`, `reaction`, `twoShot`, `overShoulder`), optional listener, bounded priority, and transition durations.
+- Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
+- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; listener IDs must be non-empty strings; default fades scale down for short cues, while explicit transition-in plus transition-out cannot exceed the cue interval.
+- `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
+- Resolver is exposed for tests but does not write camera transforms. Camera coverage adapter and authoring UI are not implemented yet.
+
+### Remaining implementation slices
+
+1. **Coverage intent adapter:** translate the resolved cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
+2. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
+3. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
+4. **Regression and device validation:** browser tests plus mobile performance and recording-boundary checks.
 
 ### Acceptance criteria
 
-- A scripted dialogue sequence can alternate speaker and reaction shots reproducibly.
-- Missing speaker IDs do not crash or unexpectedly select the editor's actor.
-- Cue transitions do not fight with the shared camera controller.
-- Scrubbing and replay reproduce the same authored shot sequence.
-- Manual operation and REC remain authoritative.
+- Scripted dialogue alternates speaker and reaction coverage using explicit actor IDs.
+- Two-shot/over-shoulder coverage uses explicitly authored subjects.
+- The same timeline timestamp resolves identically after cold start, seek, restart, pause/resume, and replay.
+- Overlapping/gapped cues and missing/deleted actors have deterministic, visible fallback behavior.
+- Transitions are continuous and use one camera-transform authority.
+- Manual camera operation, Director Mode, manual performance recording/playback, and REC capture boundaries remain unchanged.
+- Existing scenes without dialogue cues retain prior behavior.
+- No microphone, speech recognition, chat access, AI inference, cloud processing, or scene-data upload.
+- Mobile performance remains bounded; no per-frame full-scene hierarchy scans.
+
+### Out of scope
+
+- Audio-driven speaker detection, microphone access, or speech recognition.
+- Emotion/identity inference, private chat access, AI/cloud processing.
+- Automatic dialogue generation or facial performance generation.
+
+### Phase 2 isolation gate
+
+Phase 3 implementation is based only on the Phase 1 merge commit. No PR #35 source files or commits are imported. Rig-anchor integration remains blocked until PR #35 independently passes validation and review. If Phase 2 fails review or requires rework, Phase 3 continues without it. Any future Phase 2 integration must be an explicit, separately reviewed adapter; Phase 3 must remain functional without it. See [SPEAKER-REACTION-TRACKING-DESIGN.md](SPEAKER-REACTION-TRACKING-DESIGN.md) for the full source audit and design.
 
 ## Phase 4 — Multi-subject tracking
 
@@ -285,14 +310,22 @@ Every phase must add tests for its own behaviour and retain these regression gua
 2. Review and stabilize the shared target/composition/override interfaces before Phase 2 implementation.
 3. Implement one phase at a time against the same shared camera authority.
 4. Design later phases in parallel only when the design does not modify active implementation files or contracts.
-5. Keep each implementation isolated in its own branch/PR, based on the reviewed predecessor branch. Avoid parallel branches that both rewrite camera update logic or the shot schema.
-6. Validate the complete stacked feature set before considering merge. No merge or deployment is implied by this roadmap.
+5. Keep each implementation isolated in its own branch/PR and base it on the actual prerequisite commit, not automatically on the latest open PR. Phase 3's declared prerequisite is the Phase 1 merge, so it must remain independently buildable without Phase 2.
+6. When PRs touch shared files, reconcile imports, tests, README, and roadmap content explicitly; file overlap alone is not proof of a semantic conflict.
+7. Validate each PR on its final head and revalidate any reconciled result. No merge or deployment is implied by this roadmap.
 
 ## Explicit non-goals for this roadmap
 
 This roadmap does not authorize Smart Director, automatic shot selection, general-purpose scene understanding, motion capture, lip-sync, facial performance generation, camera obstacle avoidance, or automatic editing. Those may be evaluated separately after the tracking foundation is stable.
 
-## PR #34 implementation and validation log — 2026-12-09
+## Phase 1 merge record — 2026-12-09
+
+**PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
+**Merge commit:** `581118a2a5041e58f6ab45350d032397f74af1e0`
+
+Phase 1 adaptive single-subject framing is merged into `main`. It provides per-shot opt-in tracking, declared-target resolution, cached/throttled actor bounds, viewport/FOV-aware framing, configurable margins and distance limits, smooth following, and manual camera/manual REC priority. PR #33's camera execution foundation was included in the Phase 1 merge.
+
+This replaces stale notes that described PR #34 as open, draft, or awaiting validation. PR #35 and PR #36 remain independent, open draft PRs; no merge or deployment is implied.
 
 **Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **Checked PR head:** `49d33871be0769e2f0950d3ce512a85401806e03`  

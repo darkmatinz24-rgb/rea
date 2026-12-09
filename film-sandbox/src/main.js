@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
+import { validateDialogueCues, resolveDialogueCue } from "./dialogue-cues.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1595,6 +1596,11 @@ function validateSceneDraft(candidate) {
   }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
+  if (candidate.dialogueCues !== undefined)
+    candidate.dialogueCues = validateDialogueCues(candidate.dialogueCues, {
+      duration: candidate.duration,
+      actorIds: candidate.actors.map((actor) => actor?.id),
+    });
   return candidate;
 }
 function renderSceneEventList(candidate) {
@@ -5738,6 +5744,7 @@ if (new URLSearchParams(location.search).has("test")) {
     scriptedCamera,
     resolveCameraActor,
     validateSceneDraft,
+    resolveDialogueCue,
     cameraPresets: PRESETS,
     setSelectedActor(id) {
       if (actors.has(id)) selected = id;
