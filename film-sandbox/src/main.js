@@ -1542,7 +1542,9 @@ function validateSceneDraft(candidate) {
           );
       }
       const minDistance = Number(tracking.minDistance ?? 2.5);
-      const maxDistance = Number(tracking.maxDistance ?? 18);
+      const maxDistance = Number(
+        tracking.maxDistance ?? Math.max(18, minDistance),
+      );
       if (maxDistance < minDistance)
         throw new Error(
           "Smart tracking maxDistance must be at least minDistance.",
