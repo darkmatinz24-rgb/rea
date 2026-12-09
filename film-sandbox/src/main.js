@@ -905,6 +905,12 @@ let shot,
   fired = new Set(),
   flashUntil = 0,
   recordFromZero = true,
+  manualRecordingActive = false,
+  manualRecordingStarting = false,
+  manualPerformancePlayback = false,
+  manualPerformanceFrames = [],
+  manualElapsed = 0,
+  manualSampleAccumulator = 0,
   cameraFovOverride = null,
   scriptedShake = null;
 const PRESETS = {
@@ -2327,17 +2333,109 @@ function updateTimeline() {
       playhead.toFixed(1) + "s / " + shot.duration.toFixed(1) + "s";
   }
 }
+function manualBoneNodes(object) {
+  const bones = [];
+  object?.traverse?.((node) => {
+    if (node.isBone) bones.push(node);
+  });
+  return bones;
+}
+function captureManualPerformanceFrame(time) {
+  const captureObject = (object, bones) => ({
+    position: object.position.toArray(),
+    quaternion: object.quaternion.toArray(),
+    scale: object.scale.toArray(),
+    bones: bones.map((bone) => bone.quaternion.toArray()),
+  });
+  return {
+    time,
+    actors: [...actors.values()].map((actor) => ({
+      id: actor.def.id,
+      ...captureObject(actor.model, actor.bones || []),
+    })),
+    props: importedProps.map((prop) => ({
+      id: prop.id,
+      ...captureObject(prop.model, manualBoneNodes(prop.model)),
+    })),
+    camera: {
+      position: camera.position.toArray(),
+      quaternion: camera.quaternion.toArray(),
+      fov: camera.fov,
+      target: controls.target.toArray(),
+    },
+  };
+}
+function interpolateArray(a, b, amount) {
+  return a.map((value, index) => THREE.MathUtils.lerp(value, b[index], amount));
+}
+function interpolateQuaternion(a, b, amount) {
+  return new THREE.Quaternion(...a).slerp(new THREE.Quaternion(...b), amount);
+}
+function applyManualPerformanceAt(time) {
+  const frames = shot?.manualPerformance;
+  if (!Array.isArray(frames) || !frames.length) return false;
+  let a = frames[0], b = frames[frames.length - 1];
+  for (let index = 0; index < frames.length - 1; index++) {
+    if (time >= frames[index].time && time <= frames[index + 1].time) {
+      a = frames[index];
+      b = frames[index + 1];
+      break;
+    }
+  }
+  const span = Math.max(0.0001, b.time - a.time);
+  const amount = THREE.MathUtils.clamp((time - a.time) / span, 0, 1);
+  const applyObject = (object, bones, first, second) => {
+    if (!object || !first || !second) return;
+    object.position.fromArray(interpolateArray(first.position, second.position, amount));
+    object.quaternion.copy(interpolateQuaternion(first.quaternion, second.quaternion, amount));
+    object.scale.fromArray(interpolateArray(first.scale, second.scale, amount));
+    bones.forEach((bone, index) => {
+      const qa = first.bones?.[index], qb = second.bones?.[index];
+      if (qa && qb) bone.quaternion.copy(interpolateQuaternion(qa, qb, amount));
+    });
+    object.updateMatrixWorld(true);
+  };
+  const actorFramesA = new Map((a.actors || []).map((item) => [item.id, item]));
+  const actorFramesB = new Map((b.actors || []).map((item) => [item.id, item]));
+  for (const actor of actors.values())
+    applyObject(actor.model, actor.bones || [], actorFramesA.get(actor.def.id), actorFramesB.get(actor.def.id));
+  const propFramesA = new Map((a.props || []).map((item) => [item.id, item]));
+  const propFramesB = new Map((b.props || []).map((item) => [item.id, item]));
+  for (const prop of importedProps)
+    applyObject(prop.model, manualBoneNodes(prop.model), propFramesA.get(prop.id), propFramesB.get(prop.id));
+  if (a.camera && b.camera) {
+    camera.position.fromArray(interpolateArray(a.camera.position, b.camera.position, amount));
+    camera.quaternion.copy(interpolateQuaternion(a.camera.quaternion, b.camera.quaternion, amount));
+    camera.fov = THREE.MathUtils.lerp(a.camera.fov, b.camera.fov, amount);
+    camera.updateProjectionMatrix();
+    controls.target.fromArray(interpolateArray(a.camera.target, b.camera.target, amount));
+  }
+  return true;
+}
 function startRecording() {
   const b = document.querySelector("#rec");
   if (recorder.recorder?.state === "recording") {
     stopRecording();
     return;
   }
+  if (manualRecordingStarting) return;
+  manualRecordingStarting = true;
   void (async () => {
+    const mode = document.querySelector("#rec-mode")?.value || "manual";
     try {
       await audio.resume();
       const count = document.querySelector("#countdown");
-      if (recordFromZero) restart();
+      if (mode === "script") {
+        if (recordFromZero) restart();
+      } else {
+        playing = false;
+        manualPerformanceFrames = [];
+        manualElapsed = 0;
+        manualSampleAccumulator = 0;
+        playhead = 0;
+        manualRecordingActive = true;
+        manualPerformancePlayback = false;
+      }
       count.hidden = false;
       for (const n of ["3", "2", "1"]) {
         count.textContent = n;
@@ -2347,15 +2445,28 @@ function startRecording() {
       await recorder.start();
       b.classList.add("recording");
       b.textContent = "■ STOP";
-      play();
+      if (mode === "script") play();
+      else status.textContent = "Recording manual performance · direct the scene";
     } catch (e) {
+      manualRecordingActive = false;
       document.querySelector("#countdown").hidden = true;
       status.textContent = e.message;
+    } finally {
+      manualRecordingStarting = false;
     }
   })();
 }
 function stopRecording() {
   if (recorder.recorder?.state === "recording") {
+    if (manualRecordingActive) {
+      manualRecordingActive = false;
+      const finalTime = Math.max(manualElapsed, 1 / Math.max(1, shot.fps || 24));
+      manualPerformanceFrames.push(captureManualPerformanceFrame(finalTime));
+      shot.manualPerformance = manualPerformanceFrames;
+      shot.duration = Math.max(Number(shot.duration) || 0, finalTime);
+      updateTimeline();
+      status.textContent = "Manual performance captured · replay using Manual mode";
+    }
     recorder.stop();
     pause();
   }
@@ -4740,6 +4851,7 @@ function applyAssetAnimationTracks(time) {
   }
 }
 function restart() {
+  manualPerformancePlayback = false;
   playhead = 0;
   playing = false;
   fired.clear();
@@ -4766,7 +4878,10 @@ function setSlowMotion(enabled) {
   updateMixerTimeScales();
 }
 function play() {
-  if (playhead >= shot.duration) restart();
+  if (playhead >= shot.duration) playhead = 0;
+  manualPerformancePlayback =
+    document.querySelector('#rec-mode')?.value === 'manual' &&
+    Array.isArray(shot?.manualPerformance) && shot.manualPerformance.length > 0;
   playing = true;
   void audio.resume();
   status.textContent = "Playing";
@@ -5100,6 +5215,19 @@ function loop(now) {
     cameraBaseQuaternion.copy(camera.quaternion);
   }
   applyCameraShake(now);
+  if (manualRecordingActive) {
+    manualElapsed += elapsed;
+    playhead = manualElapsed;
+    const sampleStep = 1 / Math.max(1, shot.fps || 24);
+    while (manualElapsed - manualSampleAccumulator >= sampleStep) {
+      manualSampleAccumulator += sampleStep;
+      manualPerformanceFrames.push(captureManualPerformanceFrame(manualSampleAccumulator));
+    }
+    updateTimeline();
+    if (manualElapsed >= 120) stopRecording();
+  } else if (playing && manualPerformancePlayback) {
+    applyManualPerformanceAt(playhead);
+  }
   updateLocatorPing(now);
   const focusActor = actors.get(selected);
   if (focusActor) {
