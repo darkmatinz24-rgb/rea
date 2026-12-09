@@ -1446,7 +1446,7 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
   expect(pageErrors).toEqual([]);
 });
 
-test("Viewport taps select characters and synchronize the actor inspector", async ({
+test("Viewport raycast selects characters and synchronizes the actor inspector", async ({
   page,
 }) => {
   await page.goto("http://127.0.0.1:4173/?test=1", {
