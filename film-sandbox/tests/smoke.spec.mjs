@@ -1944,9 +1944,22 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     };
   });
 
-  // Bounds are intentionally refreshed at 5 Hz. Wait for the next refresh
-  // instead of asserting against a stale cached pose.
-  await page.waitForTimeout(225);
+  // Bounds refresh at 5 Hz. Poll the actual tracking update until the next
+  // cache refresh has occurred; a fixed sleep can land just before its deadline.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const debug = window.__filmSandboxDebug;
+          const actor = debug.actors.get("hero1");
+          debug.updateTrackingCamera(1);
+          const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+          const center = bounds.getCenter(new debug.THREE.Vector3());
+          return debug.getSmartTrackingBounds("hero1").center.distanceTo(center);
+        }),
+      { timeout: 1500, intervals: [50, 100, 150] },
+    )
+    .toBeLessThan(0.05);
 
   const moved = await page.evaluate(() => {
     const debug = window.__filmSandboxDebug;
