@@ -87,6 +87,26 @@ test("dialogue cue validation rejects ambiguous or unsafe actor references", () 
   expect(() =>
     validateDialogueCues([{ ...valid, priority: 101 }], options),
   ).toThrow(/priority/);
+
+  // Reject coercible non-numbers instead of silently turning null/empty text
+  // into timestamp zero or numeric strings into valid cue values.
+  for (const malformed of [
+    { ...valid, start: null },
+    { ...valid, end: "" },
+    { ...valid, priority: "2" },
+    { ...valid, transitionIn: "0.2" },
+    { ...valid, listenerActorId: 42 },
+  ]) {
+    expect(() => validateDialogueCues([malformed], options)).toThrow();
+  }
+
+  // A cue cannot spend more time transitioning in/out than it exists.
+  expect(() =>
+    validateDialogueCues(
+      [{ ...valid, transitionIn: 1.25, transitionOut: 1 }],
+      options,
+    ),
+  ).toThrow(/cannot exceed the cue interval/);
 });
 
 function minimalGlb() {
