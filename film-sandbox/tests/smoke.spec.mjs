@@ -1846,6 +1846,8 @@ test("scripted camera shots execute their declared targets instead of editor sel
     ];
     debug.setSelectedActor("hero1");
     debug.setCameraMode("lookAt");
+    // Isolate the tracking controller from Director Mode orbit controls.
+    debug.controls.enabled = false;
     debug.applyTime(1, true);
     const wideExpected = hero.model.position
       .clone()
