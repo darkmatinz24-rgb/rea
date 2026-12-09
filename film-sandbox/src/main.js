@@ -2374,7 +2374,8 @@ function interpolateQuaternion(a, b, amount) {
 function applyManualPerformanceAt(time) {
   const frames = shot?.manualPerformance;
   if (!Array.isArray(frames) || !frames.length) return false;
-  let a = frames[0], b = frames[frames.length - 1];
+  let a = frames[0],
+    b = frames[frames.length - 1];
   for (let index = 0; index < frames.length - 1; index++) {
     if (time >= frames[index].time && time <= frames[index + 1].time) {
       a = frames[index];
@@ -2394,7 +2395,8 @@ function applyManualPerformanceAt(time) {
     );
     object.scale.fromArray(interpolateArray(first.scale, second.scale, amount));
     bones.forEach((bone, index) => {
-      const qa = first.bones?.[index], qb = second.bones?.[index];
+      const qa = first.bones?.[index],
+        qb = second.bones?.[index];
       if (qa && qb) bone.quaternion.copy(interpolateQuaternion(qa, qb, amount));
     });
     object.updateMatrixWorld(true);
@@ -2468,8 +2470,7 @@ function startRecording() {
       b.textContent = "■ STOP";
       if (mode === "script") play();
       else {
-        status.textContent =
-          "Recording manual performance · direct the scene";
+        status.textContent = "Recording manual performance · direct the scene";
       }
     } catch (e) {
       manualRecordingActive = false;
@@ -4908,8 +4909,9 @@ function setSlowMotion(enabled) {
 function play() {
   if (playhead >= shot.duration) playhead = 0;
   manualPerformancePlayback =
-    document.querySelector('#rec-mode')?.value === 'manual' &&
-    Array.isArray(shot?.manualPerformance) && shot.manualPerformance.length > 0;
+    document.querySelector("#rec-mode")?.value === "manual" &&
+    Array.isArray(shot?.manualPerformance) &&
+    shot.manualPerformance.length > 0;
   playing = true;
   void audio.resume();
   status.textContent = "Playing";
