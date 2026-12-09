@@ -1,0 +1,71 @@
+# Film Sandbox — Master Roadmap
+
+**Repository:** darkmatinz24-rgb/rea · **Application:** film-sandbox/ · **Consolidated:** 9 December 2026
+
+## Governance
+Treat every external proposal as a proposal, not an implementation instruction. Audit source and deployed sandbox first; classify each item implemented, partially implemented, missing, superseded, or risky/inefficient. Preserve existing scene compatibility. Manual directing has priority. REC video is stage-canvas-only while operator controls remain visible/usable. No private chat access, hidden AI, or scene/asset upload is implied. These planning branches authorize no merge, deployment, or APK build.
+
+## Verified baseline and PR status
+- Production baseline for camera work: `f1fa7ded1567faf877596c56504e959f066b95e3` (`baseline/film-sandbox-production-20261209`).
+- PR #32 is merged at this baseline: Manual Performance mode records time-sampled actor transforms, rig-bone rotations, prop transforms and camera position/orientation/FOV. Directing UI stays usable; video captures the Three.js stage canvas only. JSON/timeline playback remains separate.
+- PR #33 is open, draft and unmerged: scripted camera-shot execution against declared targets, timeline evaluation/seeking, trackless Free Orbit and shot-transition preset application.
+- PR #34 is open, draft and unmerged, stacked on PR #33. Latest recorded head: `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`. Phase 1 adaptive framing exists but follow-up review/verification remains; do not mark complete yet.
+- The current Smart Visual Tracking specification is on PR #34 at `film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md`.
+
+## Full roadmap
+| Phase | Workstream | Evidence/status |
+|---|---|---|
+| 1 | Initial Three.js sandbox foundation | PR #1 merged historically; audit regressions. |
+| 2 | Mobile Workflow Studio | Existing Stage/World/Actors/Camera/Physics/Director workflows; audit current behavior. |
+| 3 | Historical scope reconstruction | Exact scope not recovered. Do not invent. |
+| 4 | World building | Existing phase branch and documented capabilities; verify merged source. |
+| 5 | Cinematography | Existing phase branch; audit camera modes/presets/lens/shake. |
+| 6 | Chaos / multitrack | Existing phase branch; recover exact track contract before extending. |
+| 7 | Director placement | Existing phase branch; audit placement and selection semantics. |
+| 8 | Cinematic staging | Existing phase branch; recover exact scope and test authored staging. |
+| 9 | Placement physics | Existing phase branch; reconcile with Phase 10 physics. |
+| 10 | Physics foundation/simulation | Phase 10 and 10A/10B/10C lineage; verify current merged state. |
+| 10R | REC reliability + universal scene-direction recording | PR #32 is the manual-performance foundation; lifecycle hardening and complete editable take workflow remain separate audit items. |
+| 11A | Hyper-realism VFX | Proposed; profile mobile rendering and avoid duplicating existing effects. |
+| 11B | Smart/Fast-Shot Director | Proposed: Ghost Mode, contextual actions, macros, linked reaction/proximity triggers. |
+| 11C | Live performance + visual NLE timeline | Proposed: structured editable takes, timeline editing and deterministic replay. |
+| 12 | Motion capture + animation cleanup | Proposed; feasibility, rig compatibility and mobile budget required. |
+| 13 | Final production pipeline | Proposed; define export/recovery deliverables after upstream stabilization. |
+
+## Smart Visual Tracking — six dedicated stages
+1. Adaptive single-subject framing (PR #34; verification in progress).
+2. Facial and rig-anchor tracking (head/face/eyes/selected supported bone).
+3. Speaker and reaction tracking (explicit authored actor/timeline cues).
+4. Multi-subject tracking (declared group bounds and compositions).
+5. Object and action tracking (explicit props and authored action cues).
+6. Predictive motion tracking (bounded velocity history, lead room and safe fallback).
+
+Tracking must use one camera-transform authority: target resolver, cached bounds/anchor provider, composition solver, bounded motion estimator, transition manager, priority/override manager and diagnostics. Introduce shared services incrementally; no premature framework rewrite. Manual director/manual performance has priority over authored camera overrides, then enabled tracking, then existing camera behavior. Test exact precedence per phase.
+
+## REC contract
+Keep Video Take and editable Direction Take distinct. Operator controls stay visible/usable; video contains only rendered 3D stage and intended scene audio. Direction data captures supported manual actor/rig/prop/camera changes, is editable and replays deterministically. JSON/timeline playback remains available. Audit duplicate starts/stops, cancellation, teardown, codec fallback, post-processing, mobile memory, preview leakage and export integrity.
+
+## Cross-phase gates
+Backward-compatible saved scenes; deterministic playback/pause/seek; safe missing-target/rig/asset fallbacks; no per-frame scene/rig-wide scans; portrait and landscape coverage; mobile performance evidence; browser, CI, formatter and export tests pass. A phase is not complete until evidence is recorded.
+
+## Branch policy
+Phase planning branches start from the production baseline. The six tracking planning branches start from PR #34's latest recorded head. These are documentation-only branches; they do not alter app code or replace existing work branches/PRs. Implementation should be sequential from reviewed predecessors. No merge or deployment without separate approval.
+
+## Phase plans
+- PHASE-01-FOUNDATION.md
+- PHASE-02-WORKFLOW-STUDIO.md
+- PHASE-03-SCOPE-UNVERIFIED.md
+- PHASE-04-WORLD-BUILDING.md
+- PHASE-05-CINEMATOGRAPHY.md
+- PHASE-06-MULTITRACK.md
+- PHASE-07-DIRECTOR-PLACEMENT.md
+- PHASE-08-CINEMATIC-STAGING.md
+- PHASE-09-PLACEMENT-PHYSICS.md
+- PHASE-10-PHYSICS.md
+- PHASE-10R-REC.md
+- PHASE-11A-VFX.md
+- PHASE-11B-SMART-DIRECTOR.md
+- PHASE-11C-PERFORMANCE-TIMELINE.md
+- PHASE-12-MOCAP.md
+- PHASE-13-PRODUCTION.md
+- SMART-VISUAL-TRACKING.md
