@@ -2606,9 +2606,10 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
     debug.updateTrackingCamera(1);
     return {
       report,
-      anchorAvailable: Boolean(anchor?.available && anchor.center),
+      anchorAvailable: Boolean(anchor?.center),
       anchorCenter: anchor?.center?.toArray?.() || null,
       cameraTarget: debug.controls.target.toArray(),
+      cameraTargetError: debug.controls.target.distanceTo(anchor.center),
       eyesAnchorAvailable: Boolean(missing?.available),
       eyesReportedAvailable: Boolean(report.eyes.available),
     };
@@ -2620,6 +2621,7 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   expect(result.anchorCenter.every(Number.isFinite)).toBe(true);
   expect(result.cameraTarget).toHaveLength(3);
   expect(result.cameraTarget.every(Number.isFinite)).toBe(true);
+  expect(result.cameraTargetError).toBeLessThan(0.1);
   if (result.eyesReportedAvailable) expect(result.eyesAnchorAvailable).toBe(true);
 });
 
