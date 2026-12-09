@@ -2255,6 +2255,14 @@ test("scene validation rejects malformed camera-shot and smart-tracking data", a
           smartTracking: { minDistance: 12, maxDistance: 4 },
         },
       ]),
+      validHighMinDistance: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { minDistance: 20 },
+        },
+      ]),
     };
   });
 
@@ -2267,6 +2275,7 @@ test("scene validation rejects malformed camera-shot and smart-tracking data", a
   expect(result.invalidDistanceOrder).toContain(
     "maxDistance must be at least",
   );
+  expect(result.validHighMinDistance).toBeNull();
 });
 
 test("missing declared camera target does not silently switch to another actor", async ({
