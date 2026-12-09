@@ -2499,10 +2499,13 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
     spine.name = "Spine";
     const head = new THREE.Bone();
     head.name = "mixamorig:Head";
+    head.position.y = 1.5;
     const leftEye = new THREE.Bone();
     leftEye.name = "LeftEye";
+    leftEye.position.x = -0.1;
     const rightEye = new THREE.Bone();
     rightEye.name = "Eye_Right";
+    rightEye.position.x = 0.1;
     const jaw = new THREE.Bone();
     jaw.name = "Jaw";
     rig.add(hips);
@@ -2514,6 +2517,9 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
     const eyes = debug.resolveRigAnchorForTest(discovered, "eyes");
     const face = debug.resolveRigAnchorForTest(discovered, "face");
     const headPosition = head.getWorldPosition(new THREE.Vector3());
+    head.position.y += 0.25;
+    rig.updateWorldMatrix(true, true);
+    const movedEyes = debug.resolveRigAnchorForTest(discovered, "eyes");
     const report = discovered.report;
     const empty = debug.discoverRigAnchorsForTest(new THREE.Group());
     return {
@@ -2524,6 +2530,7 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
       eyeRadius: eyes.radius,
       eyeCenter: eyes.center.toArray(),
       headPosition: headPosition.toArray(),
+      movedEyeCenter: movedEyes.center.toArray(),
       missingEyes: empty.report.eyes.available,
     };
   });
@@ -2534,6 +2541,7 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
   expect(result.faceAvailable).toBe(true);
   expect(result.eyeRadius).toBeGreaterThan(0);
   expect(result.eyeCenter).toEqual(result.headPosition);
+  expect(result.movedEyeCenter[1]).toBeCloseTo(result.eyeCenter[1] + 0.25, 5);
   expect(result.missingEyes).toBe(false);
 });
 
@@ -2546,6 +2554,10 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await page.locator('[data-tab="scenes"]').click();
 
+  const enabled = page.locator("#smart-tracking-enabled");
+  if (!(await enabled.isChecked()))
+    await page.locator('label[for="smart-tracking-enabled"]').click();
+  await expect(enabled).toBeChecked();
   const anchor = page.locator("#smart-tracking-anchor");
   await expect(anchor).toBeVisible();
   await expect(anchor.locator("option")).toHaveCount(4);
