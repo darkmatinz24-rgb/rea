@@ -2433,7 +2433,7 @@ function startRecording() {
         manualElapsed = 0;
         manualSampleAccumulator = 0;
         playhead = 0;
-        manualRecordingActive = true;
+        manualRecordingActive = false;
         manualPerformancePlayback = false;
       }
       count.hidden = false;
@@ -2443,6 +2443,7 @@ function startRecording() {
       }
       count.hidden = true;
       await recorder.start();
+      if (mode === "manual") manualRecordingActive = true;
       b.classList.add("recording");
       b.textContent = "■ STOP";
       if (mode === "script") play();
