@@ -116,7 +116,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
-**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Current checked head: `e1cb8df29eeb0f6e68eb03c6e99da5e7dabbc344`. CI workflow run [48354296577](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354296577) and browser smoke run [48354295234](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354295234) completed successfully. Formatter jobs were not run in that validation set. Independent code review and the documented polish observations remain outstanding; the PR is not merged.
+**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Latest documentation-only head `4a3d7026b860b6ee3604fb646ac8c5a0ab40bb13` has passing source tests and package build, but the latest CI run [48376779969](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779969) failed the roadmap formatting check. Browser smoke run [48376779932](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779932) also failed at the existing imported-prop animation assertion in `film-sandbox/tests/smoke.spec.mjs:514`; the same assertion exists on `main`. This is not yet a validated final head.
 
 **Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii follow world scale; eye discovery includes `L_Eye` / `R_Eye` aliases. No facial recognition, emotion inference, AI service, or cloud processing.
 
@@ -128,7 +128,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii account for world scale; common eye aliases include `L_Eye` and `R_Eye`.
 - Missing anchors fall back to full-body framing rather than failing the shot.
 - Review observations to verify before merge: refresh diagnostics when a shot target finishes loading after the editor is open, and ensure the unavailable-anchor status message clears when the user returns to full-body framing.
-- Current CI and browser smoke runs are green; these are review/polish observations, not claims of failing automated checks.
+- Earlier implementation-head CI and browser smoke checks passed. The latest documentation-only head has the formatting and browser-test failures recorded above; these are separate from the two non-blocking UI polish observations.
 
 ### Goal
 
@@ -162,7 +162,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** The first isolated dialogue-cue data slice is in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge. Its current head passed CI workflow run [48355300003](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355300003) and browser smoke run [48355299759](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355299759). It does not depend on Phase 2 or import PR #35 code. Camera coverage integration and authoring UI are not implemented yet.
+**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Latest head `18637c3bd734574ef9ee4e7d5ba9c1b194cb1d66` passed browser smoke run [48376846582](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846582), source tests, and package build. CI run [48376846678](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846678) failed only the roadmap formatting check. Camera coverage integration and authoring UI are not implemented yet.
 
 **Dependencies:** Shared target resolver, Phase 1 composition, and an explicit dialogue/event source. Phase 2 anchors are optional, not a prerequisite.
 
@@ -280,17 +280,17 @@ Anticipate short-term movement to preserve cinematic lead room and reduce reacti
 
 Every phase must add tests for its own behaviour and retain these regression guarantees:
 
-| Area                   | Required guarantee                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour.                                      |
-| Target authority       | Declared shot targets are not silently replaced by editor selection.                              |
-| Manual control         | Manual camera input and Director Mode remain usable and authoritative.                            |
-| REC                    | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
-| Timeline               | Playback, pause, seek, and replay produce stable authored results.                                |
-| Mobile performance     | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced.           |
-| Missing data           | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics.                 |
-| Responsive framing     | Portrait/narrow and landscape/wide viewports are covered.                                         |
-| Camera continuity      | Shot changes and target loss do not create camera fights, snapping, or oscillation.               |
+| Area | Required guarantee |
+| --- | --- |
+| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour. |
+| Target authority | Declared shot targets are not silently replaced by editor selection. |
+| Manual control | Manual camera input and Director Mode remain usable and authoritative. |
+| REC | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
+| Timeline | Playback, pause, seek, and replay produce stable authored results. |
+| Mobile performance | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced. |
+| Missing data | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics. |
+| Responsive framing | Portrait/narrow and landscape/wide viewports are covered. |
+| Camera continuity | Shot changes and target loss do not create camera fights, snapping, or oscillation. |
 
 ## Delivery sequence and branch policy
 
@@ -314,7 +314,6 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 Phase 1 adaptive single-subject framing is merged into `main`. It provides per-shot opt-in tracking, declared-target resolution, cached/throttled actor bounds, viewport/FOV-aware framing, configurable margins and distance limits, smooth following, and manual camera/manual REC priority. PR #33's camera execution foundation was included in the Phase 1 merge.
 
 The merge record supersedes older branch notes that described PR #34 as open or awaiting validation. Subsequent phases remain separate PRs and are not merged by this documentation update.
- — 2026-12-09
 
 **Current implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
