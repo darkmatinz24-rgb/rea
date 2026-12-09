@@ -320,4 +320,4 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 
 ### Decision and handoff
 
-Automated validation is green and the PR is mergeable. It is intentionally still draft/unmerged; no merge or deployment has been performed. Do not repeat the same Phase 1 review without new evidence of a defect, a failing check, or a changed requirement. Phase 2 work is tracked in [PR #35](https://github.com/darkmatinz-rgb/rea/pull/35) and is stacked on this PR.
+Automated validation is green and the PR is mergeable. It is intentionally still draft/unmerged; no merge or deployment has been performed. Do not repeat the same Phase 1 review without new evidence of a defect, a failing check, or a changed requirement. Phase 2 work is tracked in [PR #35](https://github.com/darkmatinz24-rgb/rea/pull/35) and is stacked on this PR.
