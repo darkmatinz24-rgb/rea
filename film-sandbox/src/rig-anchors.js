@@ -22,6 +22,16 @@ function chooseBone(bones, patterns) {
   return best ? { bone: best, confidence: bestScore } : null;
 }
 
+function worldScaleFactor(object, scratch) {
+  object.getWorldScale(scratch.scale);
+  return Math.max(
+    Math.abs(scratch.scale.x),
+    Math.abs(scratch.scale.y),
+    Math.abs(scratch.scale.z),
+    0.001,
+  );
+}
+
 export function discoverRigAnchors(model, bones = []) {
   const candidates = Array.isArray(bones) ? bones : [];
   const head = chooseBone(candidates, [
@@ -40,12 +50,12 @@ export function discoverRigAnchors(model, bones = []) {
     [/jaw|mandible/, 0.85],
   ]);
   const leftEye = chooseBone(candidates, [
-    [/^(lefteye|eyeleft|eyel|eyeballleft)$/, 1],
-    [/(left|_l)eye|eye(left|_l)/, 0.9],
+    [/^(lefteye|leye|eyeleft|eyel|eyeballleft|eyeballl)$/, 1],
+    [/(left|l)eye|eye(left|l)$/, 0.9],
   ]);
   const rightEye = chooseBone(candidates, [
-    [/^(righteye|eyeright|eyer|eyeballright)$/, 1],
-    [/(right|_r)eye|eye(right|_r)/, 0.9],
+    [/^(righteye|reye|eyeright|eyer|eyeballright|eyeballr)$/, 1],
+    [/(right|r)eye|eye(right|r)$/, 0.9],
   ]);
   const describe = (candidate) => ({
     available: Boolean(candidate),
@@ -100,15 +110,22 @@ export function resolveRigAnchor(anchors, kind, THREE, scratch) {
     anchors.leftEye.getWorldPosition(center);
     anchors.rightEye.getWorldPosition(scratch.otherCenter);
     center.add(scratch.otherCenter).multiplyScalar(0.5);
-    return { available: true, center, radius: ANCHOR_RADII[kind] };
+    const scale = Math.max(
+      worldScaleFactor(anchors.leftEye, scratch),
+      worldScaleFactor(anchors.rightEye, scratch),
+    );
+    return { available: true, center, radius: ANCHOR_RADII[kind] * scale };
   }
   if (!anchors.head)
     return { available: false, reason: anchors.report.head.reason };
   anchors.head.updateWorldMatrix(true, false);
   anchors.head.getWorldPosition(center);
-  return {
-    available: true,
-    center,
-    radius: ANCHOR_RADII[kind],
-  };
+  const scale = worldScaleFactor(anchors.head, scratch);
+  const radius = ANCHOR_RADII[kind] * scale;
+  // A head bone pivot is commonly at the base of the skull. Offset toward
+  // the head's local up axis so framing targets the head volume, not its neck.
+  anchors.head.getWorldQuaternion(scratch.quaternion);
+  scratch.offset.set(0, radius * 0.45, 0).applyQuaternion(scratch.quaternion);
+  center.add(scratch.offset);
+  return { available: true, center, radius };
 }
