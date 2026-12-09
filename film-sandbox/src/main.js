@@ -1747,6 +1747,35 @@ function syncSmartTrackingControls(candidate) {
   document.querySelector("#smart-tracking-enabled").checked = enabled;
   const anchorSelect = document.querySelector("#smart-tracking-anchor");
   if (anchorSelect) anchorSelect.value = config.anchor || "body";
+  const diagnostics = document.querySelector(
+    "#smart-tracking-rig-diagnostics",
+  );
+  if (diagnostics) {
+    const targetActor = entry?.target ? actors.get(entry.target) : null;
+    const report = targetActor?.smartAnchors?.report;
+    if (!entry?.target) {
+      diagnostics.textContent = "Choose a declared camera-shot target to inspect its rig.";
+    } else if (!report) {
+      diagnostics.textContent = "Rig diagnostics will appear when the shot target is loaded.";
+    } else {
+      const describe = (label, item) =>
+        label +
+        ": " +
+        (item.available
+          ? "available (" + Math.round(item.confidence * 100) + "% match)"
+          : item.reason);
+      diagnostics.textContent = [
+        describe("Head", report.head),
+        describe("Neck", report.neck),
+        describe(
+          "Face center",
+          report.eyes.available ? report.eyes : report.head,
+        ),
+        describe("Eyes", report.eyes),
+        describe("Jaw", report.jaw),
+      ].join(" · ");
+    }
+  }
   const values = {
     margin: Number(config.margin) || 1.2,
     min: Number(config.minDistance) || 2.5,
