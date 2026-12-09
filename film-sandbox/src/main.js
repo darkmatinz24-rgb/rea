@@ -3769,10 +3769,76 @@ function setCameraMode(value) {
   status.textContent = "Camera · " + labels[mode];
   return true;
 }
+const smartTrackingBoundsCache = new WeakMap();
+function smartTrackingConfig() {
+  const activeShot = scriptedCamera(playhead);
+  const value = activeShot?.smartTracking;
+  if (value === true) return {};
+  return value && typeof value === "object" && value.enabled !== false
+    ? value
+    : null;
+}
+function getSmartTrackingBounds(actor, now = performance.now()) {
+  const cached = smartTrackingBoundsCache.get(actor);
+  // Measuring a skinned hierarchy every render frame is expensive on mobile.
+  // Refresh at 5 Hz; actor root motion is still reflected in the cached center.
+  if (cached && now - cached.measuredAt < 200) {
+    const center = cached.localCenter
+      .clone()
+      .applyMatrix4(actor.model.matrixWorld);
+    return { center, radius: cached.radius };
+  }
+  actor.model.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(actor.model);
+  if (bounds.isEmpty()) {
+    const center = actor.model.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+    return { center, radius: 0.9 };
+  }
+  const worldCenter = bounds.getCenter(new THREE.Vector3());
+  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+  const localCenter = actor.model.worldToLocal(worldCenter.clone());
+  const scale = actor.model.getWorldScale(new THREE.Vector3());
+  const maxScale = Math.max(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z), 0.001);
+  const radius = Math.max(0.35, sphere.radius / maxScale);
+  smartTrackingBoundsCache.set(actor, { localCenter, radius, measuredAt: now });
+  return { center: worldCenter, radius: sphere.radius };
+}
+function updateSmartTrackingCamera(actor, config, dt) {
+  const { center, radius } = getSmartTrackingBounds(actor);
+  const fov = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(camera.fov, 24, 85));
+  const aspect = Math.max(0.1, camera.aspect || 1);
+  const verticalHalfFov = fov * 0.5;
+  const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspect);
+  const limitingHalfFov = Math.max(0.08, Math.min(verticalHalfFov, horizontalHalfFov));
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
+  const minDistance = THREE.MathUtils.clamp(Number(config.minDistance) || 2.5, 1, 30);
+  const maxDistance = THREE.MathUtils.clamp(Number(config.maxDistance) || 18, minDistance, 60);
+  const fitDistance = (radius * margin) / Math.sin(limitingHalfFov);
+  const distance = THREE.MathUtils.clamp(fitDistance, minDistance, maxDistance);
+  const direction = camera.position.clone().sub(center);
+  if (direction.lengthSq() < 0.0001) {
+    const preset = PRESETS[currentPreset] || PRESETS.wide;
+    direction.copy(v(preset.offset));
+  }
+  direction.normalize();
+  const desiredPosition = center.clone().addScaledVector(direction, distance);
+  const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
+  const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
+  camera.position.lerp(desiredPosition, alpha);
+  const currentTarget = controls.target;
+  currentTarget.lerp(center, alpha);
+  camera.lookAt(center);
+  cameraBaseQuaternion.copy(camera.quaternion);
+}
 function updateTrackingCamera(dt = 1 / 60) {
   if (trackingMode === "freeOrbit") return;
   const actor = resolveCameraActor();
   if (!actor) return;
+  const smartConfig = smartTrackingConfig();
+  if (smartConfig && !cameraOverride && !manualRecordingActive) {
+    updateSmartTrackingCamera(actor, smartConfig, dt);
+    return;
+  }
   const position = actor.model.position;
   const forward = new THREE.Vector3(0, 0, 1)
     .applyQuaternion(actor.model.quaternion)
