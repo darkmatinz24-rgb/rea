@@ -1472,7 +1472,11 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
     d.camera.updateMatrixWorld(true);
     d.controls.enabled = false;
     d.setDirectorMode(true);
-    const projected = center.clone().project(d.camera);
+    const raycaster = new d.THREE.Raycaster();
+    raycaster.setFromCamera(new d.THREE.Vector2(0, 0), d.camera);
+    const hit = raycaster.intersectObject(actor.model, true)[0];
+    if (!hit) throw new Error("The viewport ray did not hit the test actor.");
+    const projected = hit.point.clone().project(d.camera);
     const rect = d.renderer.domElement.getBoundingClientRect();
     return {
       x: rect.left + ((projected.x + 1) * rect.width) / 2,
@@ -1485,6 +1489,7 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
         projected.z >= -1 &&
         projected.z <= 1,
       boundsEmpty: bounds.isEmpty(),
+      hitMesh: hit.object.name,
     };
   });
   expect(point.visible).toBe(true);
