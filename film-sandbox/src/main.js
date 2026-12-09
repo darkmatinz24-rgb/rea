@@ -4013,6 +4013,8 @@ const smartTrackingScratch = {
   scale: new THREE.Vector3(),
   center: new THREE.Vector3(),
   otherCenter: new THREE.Vector3(),
+  offset: new THREE.Vector3(),
+  quaternion: new THREE.Quaternion(),
   direction: new THREE.Vector3(),
   desiredPosition: new THREE.Vector3(),
   rootInverse: new THREE.Matrix4(),
