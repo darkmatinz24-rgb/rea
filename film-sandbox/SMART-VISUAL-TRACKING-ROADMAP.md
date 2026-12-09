@@ -153,7 +153,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** First isolated cue-data implementation slice is implemented in open draft PR #36. Current checked head `e0eb479f524b62d931f2c52f62a36e25e7d8d709` passed CI workflow run [48355300003](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355300003) and browser smoke run [48355299759](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355299759). The source-test job was rerun and completed successfully. Camera coverage integration and authoring UI remain outstanding.
+**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Latest head `18637c3bd734574ef9ee4e7d5ba9c1b194cb1d66` passed browser smoke run [48376846582](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846582), source tests, and package build. CI run [48376846678](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846678) failed only the roadmap formatting check. Camera coverage integration and authoring UI are not implemented yet.
 
 **Baseline and dependencies:** Built directly on the Phase 1 merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. No PR #35 code is included. Phase 2 semantic anchors are optional future enhancements only after PR #35 is independently validated and reviewed. Phase 3 must work without Phase 2.
 
@@ -292,17 +292,17 @@ Anticipate short-term movement to preserve cinematic lead room and reduce reacti
 
 Every phase must add tests for its own behaviour and retain these regression guarantees:
 
-| Area                   | Required guarantee                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour.                                      |
-| Target authority       | Declared shot targets are not silently replaced by editor selection.                              |
-| Manual control         | Manual camera input and Director Mode remain usable and authoritative.                            |
-| REC                    | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
-| Timeline               | Playback, pause, seek, and replay produce stable authored results.                                |
-| Mobile performance     | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced.           |
-| Missing data           | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics.                 |
-| Responsive framing     | Portrait/narrow and landscape/wide viewports are covered.                                         |
-| Camera continuity      | Shot changes and target loss do not create camera fights, snapping, or oscillation.               |
+| Area | Required guarantee |
+| --- | --- |
+| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour. |
+| Target authority | Declared shot targets are not silently replaced by editor selection. |
+| Manual control | Manual camera input and Director Mode remain usable and authoritative. |
+| REC | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
+| Timeline | Playback, pause, seek, and replay produce stable authored results. |
+| Mobile performance | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced. |
+| Missing data | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics. |
+| Responsive framing | Portrait/narrow and landscape/wide viewports are covered. |
+| Camera continuity | Shot changes and target loss do not create camera fights, snapping, or oscillation. |
 
 ## Delivery sequence and branch policy
 
@@ -326,7 +326,6 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 Phase 1 adaptive single-subject framing is merged into `main`. It provides per-shot opt-in tracking, declared-target resolution, cached/throttled actor bounds, viewport/FOV-aware framing, configurable margins and distance limits, smooth following, and manual camera/manual REC priority. PR #33's camera execution foundation was included in the Phase 1 merge.
 
 This replaces stale notes that described PR #34 as open, draft, or awaiting validation. PR #35 and PR #36 remain independent, open draft PRs; no merge or deployment is implied.
- — 2026-12-09
 
 **Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **Checked PR head:** `49d33871be0769e2f0950d3ce512a85401806e03`  
