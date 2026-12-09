@@ -2549,6 +2549,9 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   const anchor = page.locator("#smart-tracking-anchor");
   await expect(anchor).toBeVisible();
   await expect(anchor.locator("option")).toHaveCount(4);
+  const diagnostics = page.locator("#smart-tracking-rig-diagnostics");
+  await expect(diagnostics).toBeVisible();
+  await expect(diagnostics).not.toBeEmpty();
   await anchor.selectOption("head");
   await expect(anchor).toHaveValue("head");
   await expect
