@@ -1665,8 +1665,7 @@ function syncSmartTrackingControls(candidate) {
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
   const enabled =
-    raw === true ||
-    (!!raw && typeof raw === "object" && raw.enabled !== false);
+    raw === true || (!!raw && typeof raw === "object" && raw.enabled !== false);
   document.querySelector("#smart-tracking-enabled").checked = enabled;
   const values = {
     margin: Number(config.margin) || 1.2,
@@ -1688,20 +1687,16 @@ function syncSmartTrackingControls(candidate) {
     }
   }
   const disabled = !enabled || !entry;
-  document
-    .querySelectorAll("#smart-tracking-fields input")
-    .forEach((input) => {
-      input.disabled = disabled;
-    });
+  document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
+    input.disabled = disabled;
+  });
   document.querySelector("#smart-tracking-enabled").disabled = !entry;
   shotSelect.disabled = !shots.length;
 }
 function updateSmartTrackingDraft() {
   try {
     const draft = readSceneDraft();
-    const index = Number(
-      document.querySelector("#smart-tracking-shot").value,
-    );
+    const index = Number(document.querySelector("#smart-tracking-shot").value);
     const entry = draft.cameraShots[index];
     if (!entry) throw new Error("Choose a camera shot first.");
     if (!document.querySelector("#smart-tracking-enabled").checked) {
@@ -1714,12 +1709,9 @@ function updateSmartTrackingDraft() {
         minDistance,
         Number(document.querySelector("#smart-tracking-max").value),
       );
-      document.querySelector("#smart-tracking-max").value =
-        String(maxDistance);
+      document.querySelector("#smart-tracking-max").value = String(maxDistance);
       entry.smartTracking = {
-        margin: Number(
-          document.querySelector("#smart-tracking-margin").value,
-        ),
+        margin: Number(document.querySelector("#smart-tracking-margin").value),
         minDistance,
         maxDistance,
         smoothing: Number(
@@ -3924,9 +3916,9 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
   actor.model.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(actor.model, true);
   if (bounds.isEmpty()) {
-    const center = actor.model.getWorldPosition(new THREE.Vector3()).add(
-      new THREE.Vector3(0, 1.15, 0),
-    );
+    const center = actor.model
+      .getWorldPosition(new THREE.Vector3())
+      .add(new THREE.Vector3(0, 1.15, 0));
     smartTrackingBoundsCache.set(actor, {
       localCenter: actor.model.worldToLocal(center.clone()),
       radius: 0.9,
@@ -3955,18 +3947,12 @@ function updateSmartTrackingCamera(actor, config, dt) {
   );
   const aspect = Math.max(0.1, camera.aspect || 1);
   const verticalHalfFov = fov * 0.5;
-  const horizontalHalfFov = Math.atan(
-    Math.tan(verticalHalfFov) * aspect,
-  );
+  const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspect);
   const limitingHalfFov = Math.max(
     0.08,
     Math.min(verticalHalfFov, horizontalHalfFov),
   );
-  const margin = THREE.MathUtils.clamp(
-    Number(config.margin) || 1.2,
-    1.05,
-    2.5,
-  );
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
   const minDistance = THREE.MathUtils.clamp(
     Number(config.minDistance) || 2.5,
     1,
@@ -3978,11 +3964,7 @@ function updateSmartTrackingCamera(actor, config, dt) {
     60,
   );
   const fitDistance = (radius * margin) / Math.sin(limitingHalfFov);
-  const distance = THREE.MathUtils.clamp(
-    fitDistance,
-    minDistance,
-    maxDistance,
-  );
+  const distance = THREE.MathUtils.clamp(fitDistance, minDistance, maxDistance);
   const direction = camera.position.clone().sub(center);
   if (direction.lengthSq() < 0.0001) {
     const preset = PRESETS[currentPreset] || PRESETS.wide;
@@ -3990,11 +3972,7 @@ function updateSmartTrackingCamera(actor, config, dt) {
   }
   direction.normalize();
   const desiredPosition = center.clone().addScaledVector(direction, distance);
-  const smoothing = THREE.MathUtils.clamp(
-    Number(config.smoothing) || 5,
-    1,
-    12,
-  );
+  const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
   const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
   camera.position.lerp(desiredPosition, alpha);
   const currentTarget = controls.target;
