@@ -2386,8 +2386,12 @@ function applyManualPerformanceAt(time) {
   const amount = THREE.MathUtils.clamp((time - a.time) / span, 0, 1);
   const applyObject = (object, bones, first, second) => {
     if (!object || !first || !second) return;
-    object.position.fromArray(interpolateArray(first.position, second.position, amount));
-    object.quaternion.copy(interpolateQuaternion(first.quaternion, second.quaternion, amount));
+    object.position.fromArray(
+      interpolateArray(first.position, second.position, amount),
+    );
+    object.quaternion.copy(
+      interpolateQuaternion(first.quaternion, second.quaternion, amount),
+    );
     object.scale.fromArray(interpolateArray(first.scale, second.scale, amount));
     bones.forEach((bone, index) => {
       const qa = first.bones?.[index], qb = second.bones?.[index];
@@ -2398,17 +2402,33 @@ function applyManualPerformanceAt(time) {
   const actorFramesA = new Map((a.actors || []).map((item) => [item.id, item]));
   const actorFramesB = new Map((b.actors || []).map((item) => [item.id, item]));
   for (const actor of actors.values())
-    applyObject(actor.model, actor.bones || [], actorFramesA.get(actor.def.id), actorFramesB.get(actor.def.id));
+    applyObject(
+      actor.model,
+      actor.bones || [],
+      actorFramesA.get(actor.def.id),
+      actorFramesB.get(actor.def.id),
+    );
   const propFramesA = new Map((a.props || []).map((item) => [item.id, item]));
   const propFramesB = new Map((b.props || []).map((item) => [item.id, item]));
   for (const prop of importedProps)
-    applyObject(prop.model, manualBoneNodes(prop.model), propFramesA.get(prop.id), propFramesB.get(prop.id));
+    applyObject(
+      prop.model,
+      manualBoneNodes(prop.model),
+      propFramesA.get(prop.id),
+      propFramesB.get(prop.id),
+    );
   if (a.camera && b.camera) {
-    camera.position.fromArray(interpolateArray(a.camera.position, b.camera.position, amount));
-    camera.quaternion.copy(interpolateQuaternion(a.camera.quaternion, b.camera.quaternion, amount));
+    camera.position.fromArray(
+      interpolateArray(a.camera.position, b.camera.position, amount),
+    );
+    camera.quaternion.copy(
+      interpolateQuaternion(a.camera.quaternion, b.camera.quaternion, amount),
+    );
     camera.fov = THREE.MathUtils.lerp(a.camera.fov, b.camera.fov, amount);
     camera.updateProjectionMatrix();
-    controls.target.fromArray(interpolateArray(a.camera.target, b.camera.target, amount));
+    controls.target.fromArray(
+      interpolateArray(a.camera.target, b.camera.target, amount),
+    );
   }
   return true;
 }
@@ -2447,7 +2467,10 @@ function startRecording() {
       b.classList.add("recording");
       b.textContent = "■ STOP";
       if (mode === "script") play();
-      else status.textContent = "Recording manual performance · direct the scene";
+      else {
+        status.textContent =
+          "Recording manual performance · direct the scene";
+      }
     } catch (e) {
       manualRecordingActive = false;
       document.querySelector("#countdown").hidden = true;
@@ -2461,12 +2484,16 @@ function stopRecording() {
   if (recorder.recorder?.state === "recording") {
     if (manualRecordingActive) {
       manualRecordingActive = false;
-      const finalTime = Math.max(manualElapsed, 1 / Math.max(1, shot.fps || 24));
+      const finalTime = Math.max(
+        manualElapsed,
+        1 / Math.max(1, shot.fps || 24),
+      );
       manualPerformanceFrames.push(captureManualPerformanceFrame(finalTime));
       shot.manualPerformance = manualPerformanceFrames;
       shot.duration = Math.max(Number(shot.duration) || 0, finalTime);
       updateTimeline();
-      status.textContent = "Manual performance captured · replay using Manual mode";
+      status.textContent =
+        "Manual performance captured · replay using Manual mode";
     }
     recorder.stop();
     pause();
@@ -5222,7 +5249,9 @@ function loop(now) {
     const sampleStep = 1 / Math.max(1, shot.fps || 24);
     while (manualElapsed - manualSampleAccumulator >= sampleStep) {
       manualSampleAccumulator += sampleStep;
-      manualPerformanceFrames.push(captureManualPerformanceFrame(manualSampleAccumulator));
+      manualPerformanceFrames.push(
+        captureManualPerformanceFrame(manualSampleAccumulator),
+      );
     }
     updateTimeline();
     if (manualElapsed >= 120) stopRecording();
