@@ -1491,7 +1491,12 @@ function validateSceneDraft(candidate) {
       throw new Error("Camera shot " + (index + 1) + " must be an object.");
     const start = Number(cameraShot.start);
     const end = Number(cameraShot.end);
-    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start)
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end <= start
+    )
       throw new Error(
         "Camera shot " + (index + 1) + " needs a valid start and end time.",
       );
@@ -1509,7 +1514,9 @@ function validateSceneDraft(candidate) {
       (typeof tracking !== "object" || Array.isArray(tracking))
     )
       throw new Error(
-        "Camera shot " + (index + 1) + " smartTracking must be a boolean or configuration object.",
+        "Camera shot " +
+          (index + 1) +
+          " smartTracking must be a boolean or configuration object.",
       );
     if (tracking && typeof tracking === "object") {
       if (
@@ -1528,13 +1535,21 @@ function validateSceneDraft(candidate) {
         const value = Number(tracking[key]);
         if (!Number.isFinite(value) || value < min || value > max)
           throw new Error(
-            "Smart tracking " + key + " must be between " + min + " and " + max + ".",
+            "Smart tracking " +
+              key +
+              " must be between " +
+              min +
+              " and " +
+              max +
+              ".",
           );
       }
       const minDistance = Number(tracking.minDistance ?? 2.5);
       const maxDistance = Number(tracking.maxDistance ?? 18);
       if (maxDistance < minDistance)
-        throw new Error("Smart tracking maxDistance must be at least minDistance.");
+        throw new Error(
+          "Smart tracking maxDistance must be at least minDistance.",
+        );
     }
     return { ...cameraShot, start, end };
   });
@@ -3836,15 +3851,18 @@ function resolveCameraActor(targetId = null) {
   if (preferredId) return actors.get(preferredId) || null;
   return actors.get(selected) || actors.values().next().value || null;
 }
+let cameraTargetUnavailable = false;
 function applyCamera(preset, targetId) {
   const p = PRESETS[preset] || PRESETS.wide;
   const targetActor = resolveCameraActor(targetId);
   // A missing declared target must not silently redirect the shot to another
   // actor or the world origin. Keep the previous camera pose until it resolves.
   if (!targetActor) {
+    cameraTargetUnavailable = true;
     status.textContent = "Camera target unavailable · check the active shot target";
     return false;
   }
+  cameraTargetUnavailable = false;
   const target = targetActor.model.position;
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
@@ -3943,7 +3961,8 @@ function setCameraMode(value) {
   }
   activeCameraShotKey = null;
   if (mode !== "freeOrbit") updateCamera(playhead, true);
-  status.textContent = "Camera · " + labels[mode];
+  if (!cameraTargetUnavailable)
+    status.textContent = "Camera · " + labels[mode];
   return true;
 }
 const smartTrackingBoundsCache = new WeakMap();
