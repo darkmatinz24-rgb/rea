@@ -1,4 +1,4 @@
-name: Temporary Film Sandbox Smart Tracking Formatter
+name: Temporary Film Sandbox Smart Tracking Formatter (retry on current branch head)
 
 on:
   push:
