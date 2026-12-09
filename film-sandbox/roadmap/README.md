@@ -98,3 +98,22 @@ Each link opens the planning README committed on its dedicated documentation bra
 - [SVT-4 — Multi-subject](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-4-multi-subject/film-sandbox/roadmap/tracking/README.md)
 - [SVT-5 — Object/action](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-5-object-action/film-sandbox/roadmap/tracking/README.md)
 - [SVT-6 — Predictive motion](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-6-predictive-motion/film-sandbox/roadmap/tracking/README.md)
+
+
+## Living roadmap and implementation updates
+
+This master README and each dedicated phase README are living project records, not one-time planning notes.
+
+Whenever work begins on a phase or subphase:
+1. Read its existing README and reconcile it with the original discussion and current repository implementation.
+2. Before implementation, update that phase README with the verified starting state, audit findings, scope, dependencies, risks, acceptance criteria and the specific work being undertaken.
+3. During implementation, keep the README current as decisions change, work is completed, tests run, regressions are found and follow-up work is identified.
+4. Record evidence-based status only: **Not started**, **Planning**, **Auditing**, **In progress**, **Blocked**, **Ready for review**, or **Complete**. Do not mark work complete without test/verification evidence.
+5. Update this master README with the phase status, latest verified outcome, relevant branch/PR links and any dependency or sequencing change.
+6. Preserve the original agreed scope. Any proposed scope change must be identified as a proposal and reconciled before implementation.
+
+Documentation updates belong on the relevant documentation/working branch. Do not push implementation changes to production, merge a PR, deploy, or build an APK without the user's separate explicit approval. A README update does not itself authorize any of those actions.
+
+### Work-in-progress tracking
+
+At the start of each work session, identify the exact phase/subphase being continued and its current branch/PR. Do not silently switch to another roadmap. If the user refers to a particular chat section, map that discussion to its existing phase README and work only within that scope unless the user expands it.
