@@ -3,7 +3,7 @@
 **Status:** In progress — latest regression and CI validation pending. Implementation exists in draft PR #34; not approved for merge.  
 **Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **PR:** [#34 — opt-in smart visual tracking](https://github.com/darkmatinz24-rgb/rea/pull/34)  
-**Current implementation head:** `f2bc4e48347daee0b8cc7fc836b454cc95ec8143`  
+**Current implementation head:** `d67c435160ef0e6f7f35bf3b3ef60ba1345d3d05`  
 **Dependency:** PR #33, scripted camera-shot execution, is the base of this stacked PR and remains unmerged.
 
 ## Goal and agreed scope
@@ -122,3 +122,5 @@ The 22-test browser suite passed on `8695aa3`. The new target lifecycle test and
 - `f2bc4e48347daee0b8cc7fc836b454cc95ec8143` — regression for a valid custom minDistance above the default maxDistance.
 
 Latest head `f2bc4e48347daee0b8cc7fc836b454cc95ec8143` is awaiting browser smoke and CI/format validation.
+
+- `d67c435160ef0e6f7f35bf3b3ef60ba1345d3d05` — add end-to-end browser coverage for the real camera preset buttons and manual REC control. The test verifies that a manual preset overrides smart tracking until the next shot boundary, then manual performance recording suppresses automatic tracking. Latest browser/CI runs are pending.
