@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 is in source-audit/design only on a branch reset to the Phase 1 merge commit; no Phase 3 runtime code has been started. Phase 3 implementation is gated on independent Phase 2 validation/review. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 has started independently on that same Phase 1 baseline: its first slice adds optional dialogue-cue validation and a pure deterministic timeline resolver. It does not include or depend on PR #35 rig-anchor code. Strict-validation corrections and fresh CI/browser/formatter verification are in progress; camera coverage integration and authoring UI remain outstanding. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
 
 ## Product objective
 
@@ -79,7 +79,7 @@ Expose only controls relevant to the selected shot/module. Show unavailable rig 
 
 ## Phase 1 — Adaptive single-subject framing
 
-**Status:** Implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head passed browser smoke/retarget regression tests, CI, formatting, and PR-title validation; GitHub reports it mergeable. The PR remains draft/unmerged pending the user's merge decision. Automated validation is green; do not reopen the same review loop unless a new failure or concrete regression is found.
+**Status:** Merged into `main` through [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34) at merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. The camera execution foundation previously tracked in PR #33 was included in that merge.
 
 ### Goal
 
@@ -151,7 +151,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** First isolated implementation slice committed; formatter, browser smoke, and CI validation pending.
+**Status:** First isolated cue-data implementation slice committed. Strict-validation corrections are now on the branch; fresh formatter, browser smoke, and CI validation are running for the corrected head.
 
 **Baseline and dependencies:** Built directly on the Phase 1 merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. No PR #35 code is included. Phase 2 semantic anchors are optional future enhancements only after PR #35 is independently validated and reviewed. Phase 3 must work without Phase 2.
 
@@ -168,7 +168,7 @@ The Phase 1 `main` baseline already has time-stamped scene events, one-shot even
 - Added `film-sandbox/src/dialogue-cues.js` with optional authored `dialogueCues[]` validation and pure timeline resolution.
 - Each cue has a stable unique ID, start/end, explicit `speakerActorId`, coverage type (`speaker`, `reaction`, `twoShot`, `overShoulder`), optional listener, bounded priority, and transition durations.
 - Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
-- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then cue ID ascending.
+- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; transition-in plus transition-out cannot exceed the cue interval.
 - `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
 - Resolver is exposed for tests but does not write camera transforms. Camera coverage adapter and authoring UI are not implemented yet.
 
