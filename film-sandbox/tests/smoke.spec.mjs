@@ -1316,6 +1316,106 @@ test("Phase 9 precise placement, transform persistence and actor timeline integr
   expect(restored.primitive).toBe("crate");
 });
 
+test("Viewport taps select characters and attach the scene transform gizmo", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+
+  const selected = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    actor.model.updateWorldMatrix(true, true);
+    const center = new d.THREE.Box3()
+      .setFromObject(actor.model)
+      .getCenter(new d.THREE.Vector3())
+      .project(d.camera);
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: rect.left + ((center.x + 1) * rect.width) / 2,
+      clientY: rect.top + ((1 - center.y) * rect.height) / 2,
+    });
+    return {
+      selected: d.selectedSceneObject === actor.model,
+      gizmoAttached: d.transformControls.object === actor.model,
+      gizmoVisible: d.transformControls.visible,
+      actorTarget: document.querySelector("#animation-target").value,
+      actorRowActive: document
+        .querySelector("#actor-list .actor-choice.active")
+        ?.textContent,
+    };
+  });
+  expect(selected.selected, JSON.stringify(selected)).toBe(true);
+  expect(selected.gizmoAttached, JSON.stringify(selected)).toBe(true);
+  expect(selected.gizmoVisible, JSON.stringify(selected)).toBe(true);
+  expect(selected.actorTarget).toBe("actor:hero1");
+  expect(selected.actorRowActive).toBeTruthy();
+});
+
+test("Physics drop control visibly drops a prop and zero gravity remains zero", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+  await page.locator('[data-tab="world"]').click();
+  await page.locator("#spawn-crate").click();
+  await page.locator("#stage").click({ position: { x: 400, y: 280 } });
+  await expect
+    .poll(() =>
+      page.evaluate(() => !window.__filmSandboxDebug.placementPending),
+    )
+    .toBe(true);
+  await page.locator("#physics-enabled").check({ force: true });
+  await expect(page.locator("#physics-drop-selected")).toBeEnabled();
+
+  await page.locator("#physics-gravity").fill("0");
+  await page.locator("#physics-gravity").dispatchEvent("change");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().gravity,
+      ),
+    )
+    .toBe(0);
+
+  await page.locator("#physics-gravity").fill("9.81");
+  await page.locator("#physics-gravity").dispatchEvent("change");
+  const before = await page.evaluate(
+    () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+  );
+  await page.locator("#physics-drop-selected").click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(before + 1);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+        ),
+      { timeout: 15000 },
+    )
+    .toBeLessThan(before + 1);
+});
+
 test("Phase 10A rigid-body physics drops and settles props", async ({
   page,
 }) => {
