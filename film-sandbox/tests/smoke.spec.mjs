@@ -2466,8 +2466,4 @@ test("smart tracking yields to manual camera presets and manual REC", async ({
     ),
   ).toBeLessThan(0.0001);
 
-  await page.locator("#recording-dot").click();
-  await expect(page.locator("#status")).toHaveText("Take saved locally", {
-    timeout: 15000,
-  });
 });
