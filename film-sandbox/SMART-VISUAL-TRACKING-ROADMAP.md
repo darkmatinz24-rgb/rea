@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains in draft PR #35. The targeted review corrections and test-formatting fix are applied. The prior browser run passed 27/27 before the final formatting-only commit; fresh browser and CI validation is required on the formatted head. Phases 3–6 remain roadmap-only.
+**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains isolated in draft PR #35; the corrected head has passing browser smoke, CI, and formatter checks, with final code review pending. Phase 3's first dialogue-cue data slice is being developed independently in draft PR #36 on the Phase 1 baseline; it does not include or depend on Phase 2 rig-anchor code. Phase 3 camera coverage integration and authoring UI remain outstanding.
 
 ## Product objective
 
@@ -116,7 +116,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
-**Status:** Implemented in draft PR #35; branch synchronized with merged `main`, with fresh validation pending.
+**Status:** Implemented in draft PR #35 on the merged Phase 1 baseline. The corrected head `cedb8a8a48ffa5c9cff357f2f67b31824d8b6f88` passed browser smoke, CI, and formatter checks; final independent code review remains pending.
 
 **Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii follow world scale; eye discovery includes `L_Eye` / `R_Eye` aliases. No facial recognition, emotion inference, AI service, or cloud processing.
 
@@ -162,7 +162,9 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Dependencies:** Shared target resolver, Phase 1 composition, Phase 2 anchors where available, and an explicit dialogue/event source.
+**Status:** The first isolated dialogue-cue data slice is in draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge. It does not depend on Phase 2; rig anchors are an optional future enhancement only after PR #35 is independently reviewed and merged. Camera coverage integration and authoring UI are not implemented yet.
+
+**Dependencies:** Shared target resolver, Phase 1 composition, and an explicit dialogue/event source. Phase 2 anchors are optional, not a prerequisite.
 
 ### Goal
 
