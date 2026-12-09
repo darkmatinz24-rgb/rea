@@ -24,7 +24,7 @@ jobs:
       - name: Install repository dependencies
         run: npm ci
       - name: Format only the files reported by CI
-        run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md
+        run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md film-sandbox/tests/smoke.spec.mjs
       - name: Commit formatter output
         run: |
           if git diff --quiet; then
