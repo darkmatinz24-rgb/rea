@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains in draft PR #35. The targeted review corrections are applied, and the browser smoke suite passed 27/27 on code head `378344e`; full CI validation is still running. Phases 3–6 remain roadmap-only.
+**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains in draft PR #35. The targeted review corrections and test-formatting fix are applied. The prior browser run passed 27/27 before the final formatting-only commit; fresh browser and CI validation is required on the formatted head. Phases 3–6 remain roadmap-only.
 
 ## Product objective
 
@@ -128,7 +128,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - Made semantic anchor framing radii scale-aware using the selected rig bone's world scale.
 - Added common left/right eye aliases, including `L_Eye` and `R_Eye`.
 - Replaced permissive loaded-rig assertions with required head-anchor availability, finite anchor coordinates, camera-target alignment, scale behavior, and alias coverage.
-- Browser smoke validation on code head `378344e`: **27/27 passed**. Full CI validation remains in progress; no merge or deployment is authorized by this status.
+- Browser smoke validation on code head `378344e`: **27/27 passed**. The final formatting-only commit retained the dynamic anchor-motion regression; fresh browser and CI validation is required on the formatted head. No merge or deployment is authorized by this status.
 
 ### Goal
 
