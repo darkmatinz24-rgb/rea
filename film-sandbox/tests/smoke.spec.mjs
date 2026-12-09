@@ -2306,3 +2306,55 @@ test("missing declared camera target does not silently switch to another actor",
   expect(result.status).toContain("Camera target unavailable");
   expect(result.selected).toBe("hero1");
 });
+
+test("camera tracking reports a declared target disappearing and returning", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const enemy = debug.actors.get("enemy1");
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    const previousPosition = debug.camera.position.clone();
+    const previousTarget = debug.controls.target.clone();
+    debug.actors.delete("enemy1");
+    debug.updateTrackingCamera(1);
+    const missing = {
+      cameraDelta: debug.camera.position.distanceTo(previousPosition),
+      targetDelta: debug.controls.target.distanceTo(previousTarget),
+      status: document.querySelector("#status").textContent,
+    };
+
+    debug.actors.set("enemy1", enemy);
+    debug.updateTrackingCamera(1);
+    return {
+      missing,
+      restoredStatus: document.querySelector("#status").textContent,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(result.missing.cameraDelta).toBeLessThan(0.0001);
+  expect(result.missing.targetDelta).toBeLessThan(0.0001);
+  expect(result.missing.status).toContain("Camera target unavailable");
+  expect(result.restoredStatus).toContain("Camera target restored");
+  expect(result.selected).toBe("hero1");
+});
