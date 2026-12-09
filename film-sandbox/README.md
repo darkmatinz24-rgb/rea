@@ -86,6 +86,6 @@ Smart Visual Tracking is opt-in per `cameraShots[]` entry and uses local Three.j
 4. Adjust framing margin, minimum/maximum camera distance, and follow smoothing.
 5. Select **Apply & Preview** to apply the edited scene. Save locally if you want to keep it in this browser, or export the scene JSON for backup.
 
-The controls edit only the selected camera-shot entry. The declared shot target remains authoritative; if a shot has no target, the existing camera-target resolution rules apply. Disable the switch to remove Smart Visual Tracking from that shot and restore its previous camera behavior.
+The controls edit only the selected camera-shot entry. The declared shot target remains authoritative; if a shot has no target, the existing camera-target resolution rules apply. Choose **Full body**, **Head**, **Face center**, or **Eyes** as the framing target. Candidate anchors are discovered once when a character rig is initialized; missing anchors are reported and automatically fall back to full-body framing. Disable the switch to remove Smart Visual Tracking from that shot and restore its previous camera behavior.
 
-The complete Smart Visual Tracking phase plan, shared architecture, dependencies, privacy/performance guardrails, and acceptance criteria are documented in [SMART-VISUAL-TRACKING-ROADMAP.md](./SMART-VISUAL-TRACKING-ROADMAP.md). The later phases are roadmap-only and are not implemented by this PR.
+The complete Smart Visual Tracking phase plan, shared architecture, dependencies, privacy/performance guardrails, and acceptance criteria are documented in [SMART-VISUAL-TRACKING-ROADMAP.md](./SMART-VISUAL-TRACKING-ROADMAP.md). Phase 2 rig-anchor tracking is in draft PR #35, stacked on PR #34; later phases remain roadmap-only.
