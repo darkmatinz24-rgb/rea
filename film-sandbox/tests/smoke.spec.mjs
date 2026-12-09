@@ -1890,7 +1890,6 @@ test("scripted camera shots execute their declared targets instead of editor sel
   expect(result.trackingError).toBeLessThan(0.001);
 });
 
-
 test("smart visual tracking adaptively frames and follows its declared subject", async ({
   page,
 }) => {
@@ -1959,7 +1958,6 @@ test("smart visual tracking adaptively frames and follows its declared subject",
   expect(result.movedDistance).toBeGreaterThan(result.firstRadius);
   expect(result.movedDistance).toBeLessThan(20.5);
 });
-
 
 test("smart visual tracking controls update the selected camera-shot draft", async ({
   page,
