@@ -1981,6 +1981,105 @@ test("smart visual tracking adaptively frames and follows its declared subject",
   expect(moved.distance).toBeLessThan(20.5);
 });
 
+test("smart visual tracking preserves target and manual priorities without per-frame rig traversal", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const hero = debug.actors.get("hero1");
+    const enemy = debug.actors.get("enemy1");
+    hero.mixer.stopAllAction();
+    enemy.mixer.stopAllAction();
+    debug.shot.cameraShots = [{
+      start: 0, end: 10, preset: "wide", target: "enemy1",
+      smartTracking: { margin: 1.2, minDistance: 2, maxDistance: 20, smoothing: 12 },
+    }];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    // Warm the cache, then observe the updateWorldMatrix flags on a cache hit.
+    debug.getSmartTrackingBounds("enemy1");
+    let recursiveUpdate = null;
+    const originalUpdate = enemy.model.updateWorldMatrix;
+    enemy.model.updateWorldMatrix = function (updateParents, updateChildren) {
+      recursiveUpdate = updateChildren;
+      return originalUpdate.call(this, updateParents, updateChildren);
+    };
+    debug.getSmartTrackingBounds("enemy1");
+    enemy.model.updateWorldMatrix = originalUpdate;
+
+    const beforeOverride = debug.camera.position.clone();
+    debug.setCameraOverrideActive(true);
+    debug.updateTrackingCamera(1);
+    const overrideDelta = debug.camera.position.distanceTo(beforeOverride);
+    debug.setCameraOverrideActive(false);
+
+    const beforeRecording = debug.camera.position.clone();
+    debug.setManualRecordingActive(true);
+    debug.updateTrackingCamera(1);
+    const recordingDelta = debug.camera.position.distanceTo(beforeRecording);
+    debug.setManualRecordingActive(false);
+
+    debug.updateTrackingCamera(1);
+    const bounds = debug.getSmartTrackingBounds("enemy1");
+    return {
+      selected: debug.selectedActorId,
+      declaredTarget: debug.scriptedCamera(1).target,
+      recursiveUpdate,
+      overrideDelta,
+      recordingDelta,
+      trackingTargetError: debug.controls.target.distanceTo(bounds.center),
+    };
+  });
+
+  expect(result.selected).toBe("hero1");
+  expect(result.declaredTarget).toBe("enemy1");
+  expect(result.recursiveUpdate).toBe(false);
+  expect(result.overrideDelta).toBeLessThan(0.0001);
+  expect(result.recordingDelta).toBeLessThan(0.0001);
+  expect(result.trackingTargetError).toBeLessThan(0.1);
+});
+
+test("smart visual tracking adapts framing to viewport aspect ratio and camera FOV", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const distances = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    actor.mixer.stopAllAction();
+    debug.shot.cameraShots = [{
+      start: 0, end: 10, preset: "wide", target: "hero1",
+      smartTracking: { margin: 1.25, minDistance: 1, maxDistance: 30, smoothing: 12 },
+    }];
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    const measure = (aspect, fov) => {
+      debug.camera.aspect = aspect;
+      debug.camera.fov = fov;
+      debug.camera.updateProjectionMatrix();
+      for (let i = 0; i < 8; i++) debug.updateTrackingCamera(1);
+      const bounds = debug.getSmartTrackingBounds("hero1");
+      return debug.camera.position.distanceTo(bounds.center);
+    };
+    return {
+      wide: measure(1.8, 43),
+      narrow: measure(0.45, 43),
+      narrowFov: measure(1.8, 28),
+    };
+  });
+
+  expect(distances.narrow).toBeGreaterThan(distances.wide * 1.15);
+  expect(distances.narrowFov).toBeGreaterThan(distances.wide * 1.1);
+});
+
 test("smart visual tracking controls update the selected camera-shot draft", async ({
   page,
 }) => {
