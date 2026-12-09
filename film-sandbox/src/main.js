@@ -3896,7 +3896,10 @@ function smartTrackingConfig() {
     : null;
 }
 function getSmartTrackingBounds(actor, now = performance.now()) {
-  actor.model.updateWorldMatrix(true, true);
+  // Update ancestors and the actor root, but do not recursively walk the rig
+  // on cache hits. Box3.setFromObject performs the descendant refresh only
+  // when the throttled bounds measurement below is due.
+  actor.model.updateWorldMatrix(true, false);
   const scale = actor.model.getWorldScale(new THREE.Vector3());
   const rootScale = Math.max(
     Math.abs(scale.x),
@@ -5602,6 +5605,12 @@ if (new URLSearchParams(location.search).has("test")) {
     getSmartTrackingBounds(actorId) {
       const actor = actors.get(actorId);
       return actor ? getSmartTrackingBounds(actor) : null;
+    },
+    setManualRecordingActive(value) {
+      manualRecordingActive = Boolean(value);
+    },
+    setCameraOverrideActive(value) {
+      cameraOverride = value ? { testOverride: true } : null;
     },
     applyTime,
     scriptedCamera,
