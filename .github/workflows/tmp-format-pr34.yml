@@ -1,0 +1,31 @@
+name: Temporary PR 34 formatter
+
+on:
+  push:
+    branches:
+      - work/film-sandbox-smart-visual-tracking-20261209
+    paths:
+      - .github/workflows/tmp-format-pr34.yml
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Format the two changed files
+        run: npx oxfmt film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pr34-formatted-files
+          path: |
+            film-sandbox/src/main.js
+            film-sandbox/tests/smoke.spec.mjs
+          retention-days: 1
