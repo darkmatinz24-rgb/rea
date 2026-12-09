@@ -1461,32 +1461,50 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
     const actor = d.actors.get("hero1");
     actor.model.updateWorldMatrix(true, true);
     const bounds = new d.THREE.Box3().setFromObject(actor.model);
-    const center = bounds.getCenter(new d.THREE.Vector3()).project(d.camera);
+    const center = bounds.getCenter(new d.THREE.Vector3());
+    d.camera.position.set(center.x, center.y + 2.5, center.z + 8);
+    d.camera.lookAt(center);
+    d.camera.updateMatrixWorld(true);
+    const projected = center.clone().project(d.camera);
     const rect = d.renderer.domElement.getBoundingClientRect();
     return {
-      x: rect.left + ((center.x + 1) * rect.width) / 2,
-      y: rect.top + ((1 - center.y) * rect.height) / 2,
-      visible: center.z >= -1 && center.z <= 1,
+      x: ((projected.x + 1) * rect.width) / 2,
+      y: ((1 - projected.y) * rect.height) / 2,
+      visible:
+        projected.x >= -1 &&
+        projected.x <= 1 &&
+        projected.y >= -1 &&
+        projected.y <= 1 &&
+        projected.z >= -1 &&
+        projected.z <= 1,
       boundsEmpty: bounds.isEmpty(),
+      width: rect.width,
+      height: rect.height,
     };
   });
   expect(point.visible).toBe(true);
   expect(point.boundsEmpty).toBe(false);
-  await page.mouse.click(point.x, point.y);
+  await page.locator("canvas").click({
+    position: { x: point.x, y: point.y },
+  });
 
   await expect
     .poll(() =>
       page.evaluate(() => {
         const d = window.__filmSandboxDebug;
         const actor = d.actors.get("hero1");
-        return (
-          d.selectedSceneObject === actor.model &&
-          d.transformControls.object === actor.model &&
-          d.transformControls.visible
-        );
+        return {
+          selectedActor: d.selectedSceneObject === actor.model,
+          transformAttached: d.transformControls.object === actor.model,
+          transformVisible: d.transformControls.visible,
+        };
       }),
     )
-    .toBe(true);
+    .toMatchObject({
+      selectedActor: true,
+      transformAttached: true,
+      transformVisible: true,
+    });
 
   const selected = await page.evaluate(() => ({
     actorTarget: document.querySelector("#animation-target").value,
