@@ -1,6 +1,6 @@
 # Phase 3 — Speaker and Reaction Tracking Design
 
-**Status:** Planning and source audit only. No Phase 3 runtime implementation has started.
+**Status:** Phase 3 implementation has started on an isolated branch. The first slice adds authored dialogue-cue validation and a pure deterministic timeline resolver; camera integration and authoring UI remain outstanding.
 
 **Baseline:** `main` at `581118a2a5041e58f6ab45350d032397f74af1e0` (Phase 1 / PR #34 merge).
 
@@ -52,10 +52,10 @@ Phase 3 should first use only stable Phase 1 target/framing behavior. Head/face/
 
 Preserve the established order: active manual director operation/manual performance take; explicit authored camera shot/override; enabled automatic coverage intent; existing tracking/free-orbit behavior. Define how a director override is released and how the current cue is resumed without a snap. Do not let camera-mode events and dialogue cues independently compete to write camera state.
 
-## 3. Implementation slices (not authorized to start yet)
+## 3. Implementation slices
 
-1. **Cue schema and validation:** stable IDs, interval boundaries, explicit actor references, coverage enum, transition bounds, overlap policy, and clear import errors.
-2. **Pure cue resolver:** time-based active cue selection, deterministic overlaps/gaps, invalid-target diagnostics, and seek/restart behavior.
+1. **Cue schema and validation — implemented, pending CI:** optional `dialogueCues[]` scene field; stable unique IDs; validated intervals; explicit speaker/listener actor references; coverage enum; priority and transition bounds. Existing scenes without the field remain valid.
+2. **Pure cue resolver — implemented, pending CI:** resolves directly from timeline time; gaps return `null`; interval end is exclusive; overlaps use priority descending, then latest start descending, then cue ID ascending. It does not depend on event-fire history or editor selection.
 3. **Coverage intent adapter:** translate cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
 4. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
 5. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
@@ -81,6 +81,15 @@ Preserve the established order: active manual director operation/manual performa
 - Generating dialogue, facial animation, or character performances.
 - Replacing the existing camera system with multiple competing camera controllers.
 
-## 6. Gate before implementation
+## 6. Phase 2 isolation gate
 
-Phase 3 runtime work remains paused until Phase 2 has completed its own review and validation and its supported interface is known. If Phase 2 is rejected or requires rework, Phase 3 remains on the Phase 1 baseline and does not inherit that implementation. Any future Phase 2 integration must be an explicit, separately reviewed adapter; Phase 3 must remain functional without it.
+Phase 3 work is based on the Phase 1 merge commit only. No PR #35 source files or commits are imported. The cue schema and resolver are intentionally independent of rig anchors. Phase 2 head/face/eye integration remains blocked until PR #35 independently passes validation and review; if it fails or requires rework, Phase 3 continues without it. Any later Phase 2 integration must be an explicit, separately reviewed adapter, and Phase 3 must remain functional without it.
+
+## 7. First implementation slice
+
+- Added `film-sandbox/src/dialogue-cues.js` with `validateDialogueCues()` and `resolveDialogueCue()`.
+- Integrated optional `dialogueCues[]` validation into `validateSceneDraft()`; actor IDs must exist in the scene. The field remains optional so existing scene JSON stays backward-compatible.
+- Exposed the pure resolver through the existing test/debug surface; no camera transform is changed by this slice.
+- Added unit-style Playwright assertions for interval boundaries, deterministic overlap ordering, gaps, duplicate IDs, missing speaker/listener actors, out-of-range intervals, transition bounds, and priority bounds.
+- Added browser smoke coverage proving scene validation accepts valid cues and rejects undeclared actor IDs.
+- Validation is pending on the branch; do not treat the implementation as complete until the formatter, browser smoke, and CI pass.
