@@ -108,6 +108,12 @@ test("dialogue cue validation rejects ambiguous or unsafe actor references", () 
   const shortCue = validateDialogueCues([{ ...valid, end: 0.3 }], options)[0];
   expect(shortCue.transitionIn).toBeCloseTo(0.15, 5);
   expect(shortCue.transitionOut).toBeCloseTo(0.15, 5);
+  expect(
+    validateDialogueCues(
+      [{ ...valid, end: 0.3, transitionIn: 0.1, transitionOut: 0.2 }],
+      options,
+    ),
+  ).toHaveLength(1);
 
   // A cue cannot spend more time transitioning in/out than it exists.
   expect(() =>
