@@ -24,7 +24,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Format PR 34 source and tests with repository-pinned formatter
-        run: npx oxfmt film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
+        run: npx oxfmt --write film-sandbox/src/main.js film-sandbox/tests/smoke.spec.mjs
       - name: Commit formatter output
         run: |
           git config user.name "github-actions[bot]"
