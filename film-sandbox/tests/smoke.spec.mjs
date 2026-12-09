@@ -2602,7 +2602,24 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
     const report = debug.inspectRigAnchors("hero1");
     const anchor = debug.getSmartTrackingAnchor("hero1", "head");
     const missing = debug.getSmartTrackingAnchor("hero1", "eyes");
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "hero1",
+        smartTracking: {
+          anchor: "head",
+          margin: 1.2,
+          minDistance: 1,
+          maxDistance: 30,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setPlayhead(1);
     debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
     debug.updateTrackingCamera(1);
     return {
       report,
