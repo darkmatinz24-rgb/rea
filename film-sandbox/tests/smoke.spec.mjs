@@ -2125,17 +2125,30 @@ test("smart visual tracking carries cached bounds through scale changes and fall
     actor.model.scale.setScalar(1.5);
     actor.model.updateMatrix();
     const afterScale = debug.getSmartTrackingBounds("hero1");
+    const originalParent = actor.model.parent;
+    const parent = new debug.THREE.Group();
+    parent.position.set(3, 0, 0);
+    originalParent.add(parent);
+    originalParent.remove(actor.model);
+    parent.add(actor.model);
+    parent.updateMatrix();
+    const afterParent = debug.getSmartTrackingBounds("hero1");
+    const parentCenterError = afterParent.center.distanceTo(
+      afterScale.center.clone().add(new debug.THREE.Vector3(3, 0, 0)),
+    );
     const savedChildren = [...actor.model.children];
     for (const child of savedChildren) actor.model.remove(child);
     return {
       initialRadius: initial.radius,
       scaledRadius: afterScale.radius,
+      parentCenterError,
       savedChildCount: savedChildren.length,
     };
   });
 
   expect(scaled.savedChildCount).toBeGreaterThan(0);
   expect(scaled.scaledRadius).toBeCloseTo(scaled.initialRadius * 1.5, 2);
+  expect(scaled.parentCenterError).toBeLessThan(0.001);
   await page.waitForTimeout(225);
 
   const fallback = await page.evaluate(() => {
