@@ -1825,3 +1825,67 @@ test("unified animation timeline authors and seeks character and prop clips", as
     )
     .toBeGreaterThan(0.35);
 });
+
+test("scripted camera shots execute their declared targets instead of editor selection", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const hero = debug.actors.get("hero1");
+    const enemy = debug.actors.get("enemy1");
+    debug.shot.cameraShots = [
+      { start: 0, end: 3, preset: "wide", target: "hero1" },
+      { start: 3, end: 7, preset: "close", target: "enemy1" },
+      { start: 7, end: 10, preset: "medium", target: "hero1" },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.applyTime(1, true);
+    const wideExpected = hero.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.wide.offset));
+    const wideActual = debug.camera.position.clone();
+
+    // Cross the shot boundary without changing editor selection. The camera
+    // must resolve enemy1 from the active shot, not selected === hero1.
+    debug.applyTime(4, false);
+    const closeExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.close.offset));
+    const closeActual = debug.camera.position.clone();
+    const closeLookExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.close.look));
+    debug.setPlayhead(4);
+    debug.updateTrackingCamera(1 / 60);
+    const trackingLookExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(0, 1.15, 0))
+      .sub(debug.camera.position)
+      .normalize();
+    const trackingLookActual = debug.camera.getWorldDirection(
+      new debug.THREE.Vector3(),
+    );
+    return {
+      selected: debug.selectedActorId,
+      wideError: wideActual.distanceTo(wideExpected),
+      closeError: closeActual.distanceTo(closeExpected),
+      targetError: debug.controls.target.distanceTo(closeLookExpected),
+      trackingError: trackingLookActual.distanceTo(trackingLookExpected),
+      activeShotTarget: debug.scriptedCamera(4).target,
+    };
+  });
+
+  expect(result.selected).toBe("hero1");
+  expect(result.activeShotTarget).toBe("enemy1");
+  expect(result.wideError).toBeLessThan(0.001);
+  expect(result.closeError).toBeLessThan(0.001);
+  expect(result.targetError).toBeLessThan(0.001);
+  expect(result.trackingError).toBeLessThan(0.001);
+});

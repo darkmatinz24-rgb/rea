@@ -912,7 +912,8 @@ let shot,
   manualElapsed = 0,
   manualSampleAccumulator = 0,
   cameraFovOverride = null,
-  scriptedShake = null;
+  scriptedShake = null,
+  activeCameraShotKey = null;
 const PRESETS = {
   wide: { offset: [0, 4.4, 12], look: [0, 1, 0], fov: 43 },
   medium: { offset: [0, 3, 7], look: [0, 1.1, 0], fov: 39 },
@@ -1042,7 +1043,7 @@ async function load() {
   const initialShotCamera = scriptedCamera(0);
   applyCamera(
     initialShotCamera.preset,
-    selected || initialShotCamera.target || shot.camera.target,
+    initialShotCamera.target || shot.camera.target || selected,
   );
   setCameraMode("freeOrbit");
   const modeButton = document.querySelector("#director-mode-toggle");
@@ -1434,7 +1435,12 @@ function refreshActorList() {
       actorBox
         .querySelectorAll(".actor-choice")
         .forEach((x) => x.classList.toggle("active", x === b));
-      if (trackingMode !== "freeOrbit") applyCamera(currentPreset, selected);
+      if (
+        trackingMode !== "freeOrbit" &&
+        !scriptedCamera(playhead)?.target &&
+        !shot.camera?.target
+      )
+        applyCamera(currentPreset, selected);
       drawAnimations();
       syncIKInspector();
       renderAttachmentControls();
@@ -3634,17 +3640,34 @@ function transformAt(def, t) {
   return v(a.pos || def.spawn.pos).lerp(v(b.pos || a.pos || def.spawn.pos), u);
 }
 function scriptedCamera(t) {
+  const shots = Array.isArray(shot?.cameraShots)
+    ? shot.cameraShots.filter(
+        (item) =>
+          item &&
+          Number.isFinite(Number(item.start)) &&
+          Number.isFinite(Number(item.end)) &&
+          Number(item.end) > Number(item.start),
+      )
+    : [];
   return (
-    shot.cameraShots.find((s) => t >= s.start && t < s.end) ||
-    shot.cameraShots.at(-1)
+    shots.find((item) => t >= Number(item.start) && t < Number(item.end)) ||
+    shots.at(-1) || {
+      preset: shot?.camera?.preset || currentPreset || "wide",
+      target: shot?.camera?.target || null,
+    }
   );
+}
+function resolveCameraActor(targetId = null) {
+  const preferredId =
+    targetId || scriptedCamera(playhead)?.target || shot?.camera?.target;
+  if (preferredId) {
+    return actors.get(preferredId) || actors.values().next().value;
+  }
+  return actors.get(selected) || actors.values().next().value;
 }
 function applyCamera(preset, targetId) {
   const p = PRESETS[preset] || PRESETS.wide;
-  const targetActor =
-    actors.get(targetId || "hero1") ||
-    actors.get(selected) ||
-    actors.values().next().value;
+  const targetActor = resolveCameraActor(targetId);
   const target = targetActor?.model.position || new THREE.Vector3();
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
@@ -3657,16 +3680,26 @@ function applyCamera(preset, targetId) {
   if (controls.enabled) controls.update();
   currentPreset = preset;
 }
-function updateCamera(t) {
+function updateCamera(t, force = false) {
   const s = scriptedCamera(t);
-  applyPropAnimationTracks(t);
-  applyAssetAnimationTracks(t);
+  const shotKey = [
+    s.start ?? "default",
+    s.end ?? "default",
+    s.preset || "wide",
+    s.target || shot?.camera?.target || "",
+  ].join(":");
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  if (!cameraOverride && trackingMode !== "freeOrbit")
-    applyCamera(s.preset, selected || s.target || shot.camera.target);
+  if (!cameraOverride && trackingMode !== "freeOrbit") {
+    if (force || shotKey !== activeCameraShotKey) {
+      currentPreset = s.preset || currentPreset || "wide";
+      activeCameraShotKey = shotKey;
+      const targetId = s.target || shot?.camera?.target || null;
+      applyCamera(currentPreset, targetId);
+    }
+  }
 }
 let cameraOverrideAt = Infinity;
 const cameraBaseQuaternion = new THREE.Quaternion();
@@ -3731,12 +3764,14 @@ function setCameraMode(value) {
     freeLook = true;
     controls.enabled = !transformDragging;
   }
+  activeCameraShotKey = null;
+  if (mode !== "freeOrbit") updateCamera(playhead, true);
   status.textContent = "Camera · " + labels[mode];
   return true;
 }
 function updateTrackingCamera(dt = 1 / 60) {
   if (trackingMode === "freeOrbit") return;
-  const actor = actors.get(selected) || actors.values().next().value;
+  const actor = resolveCameraActor();
   if (!actor) return;
   const position = actor.model.position;
   const forward = new THREE.Vector3(0, 0, 1)
@@ -3745,12 +3780,15 @@ function updateTrackingCamera(dt = 1 / 60) {
     .normalize();
   const target = position.clone().add(new THREE.Vector3(0, 1.15, 0));
   if (trackingMode === "chase" || trackingMode === "side") {
+    const preset = PRESETS[currentPreset] || PRESETS.wide;
+    const presetDistance = Math.max(2, Math.abs(preset.offset[2] || 6));
+    const presetHeight = Math.max(0.8, Math.abs(preset.offset[1] || 2.2));
     const desired = new THREE.Vector3();
     if (trackingMode === "chase") {
       desired
         .copy(position)
-        .addScaledVector(forward, -6)
-        .add(new THREE.Vector3(0, 2.7, 0));
+        .addScaledVector(forward, -presetDistance * 0.5)
+        .add(new THREE.Vector3(0, presetHeight * 0.61, 0));
     } else {
       const right = new THREE.Vector3(1, 0, 0)
         .applyQuaternion(actor.model.quaternion)
@@ -3758,9 +3796,9 @@ function updateTrackingCamera(dt = 1 / 60) {
         .normalize();
       desired
         .copy(position)
-        .addScaledVector(right, 5.5)
-        .addScaledVector(forward, -0.75)
-        .add(new THREE.Vector3(0, 2.2, 0));
+        .addScaledVector(right, presetDistance * 0.46)
+        .addScaledVector(forward, -presetDistance * 0.0625)
+        .add(new THREE.Vector3(0, presetHeight * 0.5, 0));
     }
     camera.position.lerp(desired, 1 - Math.exp(-Math.max(0, dt) * 4.5));
   }
@@ -4745,9 +4783,10 @@ function applyTime(t, force = false) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  const s = scriptedCamera(t);
-  // Free Orbit is intentionally trackless: timeline updates must not move or
-  // re-aim the camera. Camera presets remain available as explicit user actions.
+  // Scripted camera shots are evaluated at the same timeline time as actor
+  // transforms. Free Orbit remains intentionally trackless; selecting a
+  // tracking mode enables the shot's declared preset and target.
+  updateCamera(t, force);
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
 }
 function applyPropAnimationTracks(time) {
@@ -5337,6 +5376,18 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    applyTime,
+    scriptedCamera,
+    cameraPresets: PRESETS,
+    setSelectedActor(id) {
+      if (actors.has(id)) selected = id;
+    },
+    setPlayhead(time) {
+      playhead = Math.max(0, Number(time) || 0);
+    },
+    get selectedActorId() {
+      return selected;
+    },
     tryMoveActor(actorId, delta) {
       return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
     },
