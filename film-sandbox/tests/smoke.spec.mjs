@@ -1386,6 +1386,32 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
       { timeout: 15000 },
     )
     .toBeLessThan(before - 1);
+  await expect(page.locator("#physics-drop-selected")).toBeEnabled();
+  const groundedY = await page.evaluate(
+    () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+  );
+  await page.locator("#physics-drop-selected").click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(groundedY + 1);
+
+  await page.locator("#physics-gravity").fill("0");
+  await page.locator("#physics-gravity").dispatchEvent("change");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().gravity,
+      ),
+    )
+    .toBe(0);
+  await page.locator("#physics-gravity").fill("9.81");
+  await page.locator("#physics-gravity").dispatchEvent("change");
   await page.waitForTimeout(2500);
   const settled = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -1418,6 +1444,78 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
     )
     .toBeCloseTo(1, 2);
   expect(pageErrors).toEqual([]);
+});
+
+test("Viewport taps select characters and synchronize the actor inspector", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+
+  const point = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    actor.model.updateWorldMatrix(true, true);
+    const bounds = new d.THREE.Box3().setFromObject(actor.model);
+    const center = bounds.getCenter(new d.THREE.Vector3());
+    d.camera.position.set(center.x, center.y + 2.5, center.z + 8);
+    d.camera.lookAt(center);
+    d.camera.updateMatrixWorld(true);
+    const projected = center.clone().project(d.camera);
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    return {
+      x: ((projected.x + 1) * rect.width) / 2,
+      y: ((1 - projected.y) * rect.height) / 2,
+      visible:
+        projected.x >= -1 &&
+        projected.x <= 1 &&
+        projected.y >= -1 &&
+        projected.y <= 1 &&
+        projected.z >= -1 &&
+        projected.z <= 1,
+      boundsEmpty: bounds.isEmpty(),
+      width: rect.width,
+      height: rect.height,
+    };
+  });
+  expect(point.visible).toBe(true);
+  expect(point.boundsEmpty).toBe(false);
+  await page.locator("canvas").click({
+    position: { x: point.x, y: point.y },
+  });
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const d = window.__filmSandboxDebug;
+        const actor = d.actors.get("hero1");
+        return {
+          selectedActor: d.selectedSceneObject === actor.model,
+          transformAttached: d.transformControls.object === actor.model,
+          transformVisible: d.transformControls.visible,
+        };
+      }),
+    )
+    .toMatchObject({
+      selectedActor: true,
+      transformAttached: true,
+      transformVisible: true,
+    });
+
+  const selected = await page.evaluate(() => ({
+    actorTarget: document.querySelector("#animation-target").value,
+    activeActorCount: document.querySelectorAll(
+      "#actor-list .actor-choice.active",
+    ).length,
+    selectedLabel: document.querySelector("#selected-object-label").textContent,
+  }));
+  expect(selected.actorTarget).toBe("actor:hero1");
+  expect(selected.activeActorCount).toBe(1);
+  expect(selected.selectedLabel).toContain("Character selected");
 });
 
 test("Character Pose & Surface Placement exposes rig controls and aligns character roots to surface normals", async ({
