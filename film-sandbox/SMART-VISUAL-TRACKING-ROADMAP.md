@@ -289,3 +289,34 @@ Every phase must add tests for its own behaviour and retain these regression gua
 ## Explicit non-goals for this roadmap
 
 This roadmap does not authorize Smart Director, automatic shot selection, general-purpose scene understanding, motion capture, lip-sync, facial performance generation, camera obstacle avoidance, or automatic editing. Those may be evaluated separately after the tracking foundation is stable.
+
+## PR #34 implementation and validation log — 2026-12-09
+
+**Current implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
+**PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
+**Latest formatted implementation head before this log update:** `bd7a1e5d19ac9177567dbff81583e6461b6c8dda`
+
+### Implemented
+
+- Per-shot smart tracking configuration and imported camera-shot validation.
+- Declared-target resolution and safeguards against silently selecting another actor.
+- Visible target-unavailable and target-restored diagnostics.
+- Adaptive framing based on actor bounds, camera FOV and viewport aspect ratio.
+- A throttled bounds cache with reusable matrices, vectors and scratch geometry to reduce per-frame allocations.
+- Manual camera preset and manual performance REC priority over automatic tracking.
+- Regression coverage for target disappearance/recovery, distance validation, manual camera priority and manual REC priority.
+
+### Validation evidence
+
+- Browser smoke on head `e57ed8bb291d5e478d75fe0b317dd0f3c8a07571`: **24/24 passed** (run [48308648985](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648985)). This includes the actual UI test for manual camera presets and manual REC.
+- The preceding browser run had one adaptive-bounds assertion failure (23/24 passed); the subsequent complete rerun passed 24/24 without a code change. Treat this as a potential timing-sensitive test until another run confirms stability.
+- The Phase 8 formatter workflow completed successfully and committed formatting as `bd7a1e5d19ac9177567dbff81583e6461b6c8dda` (run [48308648899](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648899)).
+- The CI and browser workflows triggered by the formatter bot's commit were marked `action_required`; a new PR-head run is required to validate the formatted head.
+
+### Remaining acceptance work
+
+1. Confirm a second consecutive browser pass on the formatted head, especially the 5 Hz cached-bounds movement assertion.
+2. Confirm CI/static checks on the formatted head.
+3. Complete Android portrait/landscape performance profiling; this has not been performed in CI.
+4. Only then mark Phase 1 ready for review. Do not merge or deploy as part of this phase without explicit authorization.
+
