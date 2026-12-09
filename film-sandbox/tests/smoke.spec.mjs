@@ -1,4 +1,94 @@
 import { test, expect } from "@playwright/test";
+import {
+  validateDialogueCues,
+  resolveDialogueCue,
+} from "../src/dialogue-cues.js";
+
+
+test("dialogue cues validate explicit actors and resolve deterministically", () => {
+  const cues = validateDialogueCues(
+    [
+      {
+        id: "speaker-a",
+        start: 0,
+        end: 4,
+        speakerActorId: "hero1",
+        coverage: "speaker",
+      },
+      {
+        id: "reaction-b",
+        start: 2,
+        end: 5,
+        speakerActorId: "hero1",
+        listenerActorId: "enemy1",
+        coverage: "reaction",
+        priority: 2,
+      },
+      {
+        id: "reaction-c",
+        start: 2,
+        end: 5,
+        speakerActorId: "enemy1",
+        listenerActorId: "hero1",
+        coverage: "reaction",
+        priority: 2,
+      },
+    ],
+    { duration: 10, actorIds: ["hero1", "enemy1"] },
+  );
+
+  expect(resolveDialogueCue(cues, 1)?.id).toBe("speaker-a");
+  // Same priority and start time use stable cue ID as the final tie-break.
+  expect(resolveDialogueCue(cues, 2)?.id).toBe("reaction-b");
+  // Cue intervals are start-inclusive and end-exclusive.
+  expect(resolveDialogueCue(cues, 4)?.id).toBe("reaction-b");
+  expect(resolveDialogueCue(cues, 5)).toBeNull();
+  expect(resolveDialogueCue(cues, 8)).toBeNull();
+  expect(resolveDialogueCue(cues, 2)).toEqual(
+    resolveDialogueCue([...cues].reverse(), 2),
+  );
+});
+
+test("dialogue cue validation rejects ambiguous or unsafe actor references", () => {
+  const valid = {
+    id: "speaker",
+    start: 0,
+    end: 2,
+    speakerActorId: "hero1",
+    coverage: "speaker",
+  };
+  const options = { duration: 10, actorIds: ["hero1", "enemy1"] };
+
+  expect(() =>
+    validateDialogueCues([{ ...valid, speakerActorId: "selected" }], options),
+  ).toThrow(/missing speaker actor/);
+  expect(() =>
+    validateDialogueCues(
+      [
+        valid,
+        {
+          ...valid,
+          id: "reaction",
+          coverage: "reaction",
+          listenerActorId: "missing",
+        },
+      ],
+      options,
+    ),
+  ).toThrow(/requires a valid listener actor/);
+  expect(() =>
+    validateDialogueCues([valid, valid], options),
+  ).toThrow(/duplicated/);
+  expect(() =>
+    validateDialogueCues([{ ...valid, end: 11 }], options),
+  ).toThrow(/within the scene duration/);
+  expect(() =>
+    validateDialogueCues([{ ...valid, transitionIn: 4 }], options),
+  ).toThrow(/transition durations/);
+  expect(() =>
+    validateDialogueCues([{ ...valid, priority: 101 }], options),
+  ).toThrow(/priority/);
+});
 
 function minimalGlb() {
   const positions = Buffer.alloc(68);
