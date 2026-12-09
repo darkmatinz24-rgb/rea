@@ -799,7 +799,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#rec").click();
   await expect(page.locator("#rec")).toHaveText(/STOP/, { timeout: 15000 });
   await expect(page.locator("#recording-dot")).toBeVisible();
-  await expect(page.locator(".bottom-nav")).toBeHidden();
+  await expect(page.locator("#rec-mode")).toBeVisible();
+  await expect(page.locator("#rec-mode")).toBeEnabled();
+  await expect(page.locator(".bottom-nav")).toBeVisible();
+  await expect(page.locator("#director")).not.toHaveCSS("pointer-events", "none");
   await expect
     .poll(async () => page.evaluate(() => window.__recordedTrackKinds), {
       timeout: 5000,
