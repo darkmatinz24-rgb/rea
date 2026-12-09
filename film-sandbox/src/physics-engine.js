@@ -243,6 +243,21 @@ export async function createPhysicsSystem() {
     return true;
   }
 
+  function dropProp(id, height = 3) {
+    const record = bodies.get(id);
+    if (!record || record.settings.type === "fixed") return false;
+    const current = record.body.translation();
+    record.body.setTranslation(
+      { x: current.x, y: current.y + clamp(height, 0.5, 20), z: current.z },
+      true,
+    );
+    record.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    record.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    record.body.wakeUp();
+    record.savedSleeping = false;
+    return true;
+  }
+
   function resetProp(id) {
     const record = bodies.get(id);
     if (!record) return false;
@@ -327,6 +342,7 @@ export async function createPhysicsSystem() {
     updateProp,
     updateSettings,
     resetProp,
+    dropProp,
     setEnvironment,
     setGravity,
     setEnabled,

@@ -1386,6 +1386,32 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
       { timeout: 15000 },
     )
     .toBeLessThan(before - 1);
+  await expect(page.locator("#physics-drop-selected")).toBeEnabled();
+  const groundedY = await page.evaluate(
+    () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+  );
+  await page.locator("#physics-drop-selected").click();
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => window.__filmSandboxDebug.importedProps.at(-1).model.position.y,
+        ),
+      { timeout: 10000 },
+    )
+    .toBeGreaterThan(groundedY + 1);
+
+  await page.locator("#physics-gravity").fill("0");
+  await page.locator("#physics-gravity").dispatchEvent("change");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().gravity,
+      ),
+    )
+    .toBe(0);
+  await page.locator("#physics-gravity").fill("9.81");
+  await page.locator("#physics-gravity").dispatchEvent("change");
   await page.waitForTimeout(2500);
   const settled = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
@@ -1418,6 +1444,86 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
     )
     .toBeCloseTo(1, 2);
   expect(pageErrors).toEqual([]);
+});
+
+test("Viewport taps select characters and synchronize the actor inspector", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#director-mode-toggle").click();
+
+  const point = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    actor.model.updateWorldMatrix(true, true);
+    let targetMesh = null;
+    actor.model.traverse((node) => {
+      if (!targetMesh && node.isMesh && node.visible) targetMesh = node;
+    });
+    if (!targetMesh) throw new Error("The test actor has no visible mesh.");
+    const bounds = new d.THREE.Box3().setFromObject(targetMesh);
+    const center = bounds.getCenter(new d.THREE.Vector3());
+    d.camera.position.set(center.x, center.y + 2, center.z + 7);
+    d.camera.lookAt(center);
+    d.camera.updateMatrixWorld(true);
+    d.controls.enabled = false;
+    d.setDirectorMode(true);
+    const raycaster = new d.THREE.Raycaster();
+    raycaster.setFromCamera(new d.THREE.Vector2(0, 0), d.camera);
+    const hit = raycaster.intersectObject(actor.model, true)[0];
+    if (!hit) throw new Error("The viewport ray did not hit the test actor.");
+    const projected = hit.point.clone().project(d.camera);
+    const rect = d.renderer.domElement.getBoundingClientRect();
+    return {
+      x: rect.left + ((projected.x + 1) * rect.width) / 2,
+      y: rect.top + ((1 - projected.y) * rect.height) / 2,
+      visible:
+        projected.x >= -1 &&
+        projected.x <= 1 &&
+        projected.y >= -1 &&
+        projected.y <= 1 &&
+        projected.z >= -1 &&
+        projected.z <= 1,
+      boundsEmpty: bounds.isEmpty(),
+      hitMesh: hit.object.name,
+    };
+  });
+  expect(point.visible).toBe(true);
+  expect(point.boundsEmpty).toBe(false);
+  await page.mouse.click(point.x, point.y);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const d = window.__filmSandboxDebug;
+        const actor = d.actors.get("hero1");
+        return {
+          selectedActor: d.selectedSceneObject === actor.model,
+          transformAttached: d.transformControls.object === actor.model,
+          transformVisible: d.transformControls.visible,
+        };
+      }),
+    )
+    .toMatchObject({
+      selectedActor: true,
+      transformAttached: true,
+      transformVisible: true,
+    });
+
+  const selected = await page.evaluate(() => ({
+    actorTarget: document.querySelector("#animation-target").value,
+    activeActorCount: document.querySelectorAll(
+      "#actor-list .actor-choice.active",
+    ).length,
+    selectedLabel: document.querySelector("#selected-object-label").textContent,
+  }));
+  expect(selected.actorTarget).toBe("actor:hero1");
+  expect(selected.activeActorCount).toBe(1);
+  expect(selected.selectedLabel).toContain("Character selected");
 });
 
 test("Character Pose & Surface Placement exposes rig controls and aligns character roots to surface normals", async ({

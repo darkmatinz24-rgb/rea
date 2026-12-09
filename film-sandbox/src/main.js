@@ -497,6 +497,9 @@ function syncPhysicsInspector() {
   }
   const reset = document.querySelector("#physics-reset-selected");
   if (reset) reset.disabled = !prop || !physicsEnabled;
+  const drop = document.querySelector("#physics-drop-selected");
+  if (drop)
+    drop.disabled = !prop || !physicsEnabled || prop.physics?.type === "fixed";
   const statusLabel = document.querySelector("#physics-status");
   if (statusLabel) {
     statusLabel.textContent = !physicsEnabled
@@ -514,9 +517,9 @@ async function setPhysicsEnabled(enabled) {
   try {
     if (enabled) {
       const system = await ensurePhysicsSystem();
-      system.setGravity(
-        Number(document.querySelector("#physics-gravity")?.value) || 9.81,
-      );
+      const gravityInput = document.querySelector("#physics-gravity");
+      const gravityValue = Number(gravityInput?.value);
+      system.setGravity(Number.isFinite(gravityValue) ? gravityValue : 9.81);
       system.setEnvironment(environmentMeshes, !!environmentRoot);
       physicsEnabled = true;
       for (const prop of importedProps) registerPhysicsProp(prop);
@@ -1095,6 +1098,26 @@ function syncIKGizmo() {
     transformControls.visible = true;
   }
 }
+function selectActorFromScene(actor, id) {
+  if (!actor || !id) return;
+  selected = id;
+  animationTargetKey = "actor:" + id;
+  setSelectedSceneObject(actor.model, "Character");
+  refreshActorList();
+  // Preserve the shot's declared camera target; selecting an actor in the
+  // viewport must not silently replace an authored camera subject.
+  if (
+    trackingMode !== "freeOrbit" &&
+    !scriptedCamera(playhead)?.target &&
+    !shot.camera?.target
+  )
+    applyCamera(currentPreset, selected);
+  drawAnimations();
+  syncIKInspector();
+  renderAttachmentControls();
+  pingActor(actor);
+}
+
 function setSelectedSceneObject(object, kind = null) {
   selectedSceneObject = object || null;
   selectedSceneKind = kind;
@@ -1323,8 +1346,7 @@ function raycastStage(event) {
             .normalize()
         : new THREE.Vector3(0, 1, 0);
       if (alignCharacterToSurface(actor, hit.point, normal)) {
-        selected = actor.def.id;
-        setSelectedSceneObject(actor.model, "Character");
+        selectActorFromScene(actor, actor.def.id);
         showToast("Character aligned to the selected surface.");
       } else showToast("Could not align this character to that surface.");
       surfaceAlignmentPending = null;
@@ -1365,9 +1387,6 @@ function raycastStage(event) {
           { time: shot.duration, pos: pending.object.position.toArray() },
         ];
         persistActorTransform(pending.actor);
-        selected = pending.actor.def.id;
-        refreshActorList();
-        drawAnimations();
       } else if (pending.prop) {
         ensurePropCollision(pending.prop, true);
         registerPhysicsProp(pending.prop);
@@ -1393,7 +1412,9 @@ function raycastStage(event) {
         }
       }
 
-      setSelectedSceneObject(pending.object, pending.kind);
+      if (pending.actor)
+        selectActorFromScene(pending.actor, pending.actor.def.id);
+      else setSelectedSceneObject(pending.object, pending.kind);
       status.textContent = "Asset placed";
     }
     return;
@@ -1404,8 +1425,8 @@ function raycastStage(event) {
     if (hit.object === floor || hit.object === grid) continue;
     const found = getSceneObjectFromHit(hit.object);
     if (found) {
-      if (found.actor) selected = found.id;
-      setSelectedSceneObject(found.object, found.kind);
+      if (found.actor) selectActorFromScene(found.actor, found.id);
+      else setSelectedSceneObject(found.object, found.kind);
       return;
     }
   }
@@ -1428,24 +1449,7 @@ function refreshActorList() {
     b.className = "actor-choice" + (id === selected ? " active" : "");
     b.textContent =
       a.def.label || (id === "hero1" ? "Hero" : id === "enemy1" ? "Enemy" : id);
-    b.onclick = () => {
-      selected = id;
-      animationTargetKey = "actor:" + id;
-      setSelectedSceneObject(a.model, "Character");
-      actorBox
-        .querySelectorAll(".actor-choice")
-        .forEach((x) => x.classList.toggle("active", x === b));
-      if (
-        trackingMode !== "freeOrbit" &&
-        !scriptedCamera(playhead)?.target &&
-        !shot.camera?.target
-      )
-        applyCamera(currentPreset, selected);
-      drawAnimations();
-      syncIKInspector();
-      renderAttachmentControls();
-      pingActor(a);
-    };
+    b.onclick = () => selectActorFromScene(a, id);
     const remove = document.createElement("button");
     remove.className = "actor-remove";
     remove.type = "button";
@@ -2187,8 +2191,9 @@ function buildUI() {
   document.querySelector("#physics-enabled").onchange = (event) =>
     void setPhysicsEnabled(event.target.checked);
   document.querySelector("#physics-gravity").onchange = (event) => {
+    const parsed = Number(event.target.value);
     const gravity = THREE.MathUtils.clamp(
-      Number(event.target.value) || 9.81,
+      Number.isFinite(parsed) ? parsed : 9.81,
       0,
       30,
     );
@@ -2208,6 +2213,12 @@ function buildUI() {
   document.querySelector("#physics-reset-selected").onclick = () => {
     const prop = selectedPhysicsProp();
     if (prop) physicsSystem?.resetProp(prop.id);
+  };
+  document.querySelector("#physics-drop-selected").onclick = () => {
+    const prop = selectedPhysicsProp();
+    if (!prop || !physicsEnabled || prop.physics?.type === "fixed") return;
+    if (physicsSystem?.dropProp(prop.id, 3))
+      showToast("Dropped " + prop.name + " from 3 metres.");
   };
   document.querySelector("#delete-selected").onclick = () =>
     void deleteSelectedSceneObject();
