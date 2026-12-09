@@ -806,7 +806,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await expect(page.locator("#panel-actors")).toBeVisible();
 
   await expect(page.locator(".bottom-nav")).toBeVisible();
-  await expect(page.locator("#director")).not.toHaveCSS("pointer-events", "none");
+  await expect(page.locator("#workflow-drawer")).not.toHaveCSS("pointer-events", "none");
   await expect
     .poll(async () => page.evaluate(() => window.__recordedTrackKinds), {
       timeout: 5000,
@@ -820,7 +820,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   });
   await expect(page.locator(".bottom-nav")).toBeVisible();
   await expect(page.locator("#take-list .take")).toHaveCount(1);
-  expect(await page.evaluate(() => window.__filmSandboxDebug.shot.manualPerformance?.length || 0)).toBeGreaterThan(1);
+  expect(
+    await page.evaluate(
+      () => window.__filmSandboxDebug.shot.manualPerformance?.length || 0,
+    ),
+  ).toBeGreaterThan(1);
 
   const take = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
