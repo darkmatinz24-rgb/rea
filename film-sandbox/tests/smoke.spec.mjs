@@ -1957,7 +1957,9 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     const trackingBounds = debug.getSmartTrackingBounds("hero1");
     return {
       targetError: debug.controls.target.distanceTo(center),
-      trackingCenterError: debug.controls.target.distanceTo(trackingBounds.center),
+      trackingCenterError: debug.controls.target.distanceTo(
+        trackingBounds.center,
+      ),
       trackingBoundsError: trackingBounds.center.distanceTo(center),
       distance: debug.camera.position.distanceTo(center),
       centerX: center.x,
