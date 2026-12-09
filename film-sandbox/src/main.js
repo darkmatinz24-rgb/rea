@@ -1636,6 +1636,82 @@ function syncSceneEventControls() {
   targetSelect.onchange = syncClips;
   syncClips();
 }
+function syncSmartTrackingControls(candidate) {
+  const shotSelect = document.querySelector("#smart-tracking-shot");
+  const shots = Array.isArray(candidate.cameraShots) ? candidate.cameraShots : [];
+  const previous = Number(shotSelect.value);
+  shotSelect.replaceChildren();
+  shots.forEach((item, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent =
+      "Shot " +
+      (index + 1) +
+      " · " +
+      Number(item.start || 0).toFixed(1) +
+      "–" +
+      Number(item.end || 0).toFixed(1) +
+      "s";
+    shotSelect.append(option);
+  });
+  const index = Number.isInteger(previous) && previous >= 0 && previous < shots.length ? previous : 0;
+  if (shots.length) shotSelect.value = String(index);
+  const entry = shots[index];
+  const raw = entry?.smartTracking;
+  const config = raw && typeof raw === "object" ? raw : {};
+  const enabled = raw === true || (!!raw && typeof raw === "object" && raw.enabled !== false);
+  document.querySelector("#smart-tracking-enabled").checked = enabled;
+  const values = {
+    margin: Number(config.margin) || 1.2,
+    min: Number(config.minDistance) || 2.5,
+    max: Number(config.maxDistance) || 18,
+    smoothing: Number(config.smoothing) || 5,
+  };
+  for (const [key, value] of Object.entries(values)) {
+    const input = document.querySelector("#smart-tracking-" + key);
+    if (input) input.value = String(value);
+    const output = document.querySelector("#smart-tracking-" + key + "-value");
+    if (output) {
+      output.textContent =
+        key === "margin" ? value.toFixed(2) + "×" :
+        key === "min" || key === "max" ? value.toFixed(1) + " m" :
+        value.toFixed(1).replace(/\.0$/, "");
+    }
+  }
+  const disabled = !enabled || !entry;
+  document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
+    input.disabled = disabled;
+  });
+  document.querySelector("#smart-tracking-enabled").disabled = !entry;
+  shotSelect.disabled = !shots.length;
+}
+function updateSmartTrackingDraft() {
+  try {
+    const draft = readSceneDraft();
+    const index = Number(document.querySelector("#smart-tracking-shot").value);
+    const entry = draft.cameraShots[index];
+    if (!entry) throw new Error("Choose a camera shot first.");
+    if (!document.querySelector("#smart-tracking-enabled").checked) {
+      delete entry.smartTracking;
+    } else {
+      const minDistance = Number(document.querySelector("#smart-tracking-min").value);
+      const maxDistance = Math.max(minDistance, Number(document.querySelector("#smart-tracking-max").value));
+      document.querySelector("#smart-tracking-max").value = String(maxDistance);
+      entry.smartTracking = {
+        margin: Number(document.querySelector("#smart-tracking-margin").value),
+        minDistance,
+        maxDistance,
+        smoothing: Number(document.querySelector("#smart-tracking-smoothing").value),
+      };
+    }
+    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    renderSceneEventList(draft);
+    syncSmartTrackingControls(draft);
+    status.textContent = "Smart tracking settings updated · apply to preview";
+  } catch (error) {
+    showToast("Smart tracking could not be updated: " + error.message);
+  }
+}
 function writeSceneDraft(candidate) {
   document.querySelector("#scene-name").value =
     candidate.name || "Untitled Scene";
@@ -1648,6 +1724,7 @@ function writeSceneDraft(candidate) {
     2,
   );
   renderSceneEventList(candidate);
+  syncSmartTrackingControls(candidate);
 }
 function activateScene(candidate) {
   shot = validateSceneDraft(candidate);
@@ -1705,6 +1782,23 @@ function initSceneEditor() {
   };
   const sceneEventType = document.querySelector("#scene-event-type");
   sceneEventType.onchange = syncSceneEventControls;
+  document.querySelector("#smart-tracking-shot").onchange = () => {
+    try {
+      syncSmartTrackingControls(readSceneDraft());
+    } catch (error) {
+      showToast("Could not read camera shots: " + error.message);
+    }
+  };
+  document.querySelector("#smart-tracking-enabled").onchange = updateSmartTrackingDraft;
+  document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
+    input.oninput = () => {
+      const min = document.querySelector("#smart-tracking-min");
+      const max = document.querySelector("#smart-tracking-max");
+      if (input === min && Number(max.value) < Number(min.value)) max.value = min.value;
+      if (input === max && Number(max.value) < Number(min.value)) max.value = min.value;
+      updateSmartTrackingDraft();
+    };
+  });
   syncSceneEventControls();
   document.querySelector("#scene-add-event").onclick = () => {
     try {
@@ -1853,6 +1947,7 @@ function initSceneEditor() {
     try {
       const draft = readSceneDraft();
       renderSceneEventList(draft);
+      syncSmartTrackingControls(draft);
     } catch {
       document.querySelector("#scene-event-list").textContent =
         "JSON has errors — correct it before applying.";
