@@ -1825,3 +1825,658 @@ test("unified animation timeline authors and seeks character and prop clips", as
     )
     .toBeGreaterThan(0.35);
 });
+
+test("scripted camera shots execute their declared targets instead of editor selection", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const hero = debug.actors.get("hero1");
+    const enemy = debug.actors.get("enemy1");
+    debug.shot.cameraShots = [
+      { start: 0, end: 3, preset: "wide", target: "hero1" },
+      { start: 3, end: 7, preset: "close", target: "enemy1" },
+      { start: 7, end: 10, preset: "medium", target: "hero1" },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    // Isolate the tracking controller from Director Mode orbit controls.
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    const wideExpected = hero.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.wide.offset));
+    const wideActual = debug.camera.position.clone();
+
+    // Cross the shot boundary without changing editor selection. The camera
+    // must resolve enemy1 from the active shot, not selected === hero1.
+    debug.applyTime(4, false);
+    const closeExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.close.offset));
+    const closeActual = debug.camera.position.clone();
+    const closeLookExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(...debug.cameraPresets.close.look));
+    debug.setPlayhead(4);
+    debug.updateTrackingCamera(1 / 60);
+    const trackingLookExpected = enemy.model.position
+      .clone()
+      .add(new debug.THREE.Vector3(0, 1.15, 0))
+      .sub(debug.camera.position)
+      .normalize();
+    const trackingLookActual = debug.camera.getWorldDirection(
+      new debug.THREE.Vector3(),
+    );
+    return {
+      selected: debug.selectedActorId,
+      wideError: wideActual.distanceTo(wideExpected),
+      closeError: closeActual.distanceTo(closeExpected),
+      targetError: debug.controls.target.distanceTo(closeLookExpected),
+      trackingError: trackingLookActual.distanceTo(trackingLookExpected),
+      activeShotTarget: debug.scriptedCamera(4).target,
+    };
+  });
+
+  expect(result.selected).toBe("hero1");
+  expect(result.activeShotTarget).toBe("enemy1");
+  expect(result.wideError).toBeLessThan(0.001);
+  expect(result.closeError).toBeLessThan(0.001);
+  expect(result.targetError).toBeLessThan(0.001);
+  expect(result.trackingError).toBeLessThan(0.001);
+});
+
+test("smart visual tracking adaptively frames and follows its declared subject", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const initial = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    // Freeze the test subject so the 5 Hz bounds refresh is not affected by
+    // an independently advancing animation pose.
+    actor.mixer.stopAllAction();
+    actor.model.updateWorldMatrix(true, true);
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "hero1",
+        smartTracking: {
+          margin: 1.25,
+          minDistance: 2,
+          maxDistance: 20,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+    debug.updateTrackingCamera(1);
+
+    const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+    const center = bounds.getCenter(new debug.THREE.Vector3());
+    const sphere = bounds.getBoundingSphere(new debug.THREE.Sphere());
+    const distance = debug.camera.position.distanceTo(center);
+    const targetError = debug.controls.target.distanceTo(center);
+
+    actor.model.position.x += 3;
+    actor.model.updateWorldMatrix(true, true);
+    return {
+      radius: sphere.radius,
+      distance,
+      targetError,
+      centerX: center.x,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  // Bounds refresh at 5 Hz. Poll the actual tracking update until the next
+  // cache refresh has occurred; a fixed sleep can land just before its deadline.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const debug = window.__filmSandboxDebug;
+          const actor = debug.actors.get("hero1");
+          debug.updateTrackingCamera(1);
+          const bounds = new debug.THREE.Box3().setFromObject(
+            actor.model,
+            true,
+          );
+          const center = bounds.getCenter(new debug.THREE.Vector3());
+          return debug
+            .getSmartTrackingBounds("hero1")
+            .center.distanceTo(center);
+        }),
+      { timeout: 1500, intervals: [50, 100, 150] },
+    )
+    .toBeLessThan(0.05);
+
+  const moved = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    debug.updateTrackingCamera(1);
+    const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+    const center = bounds.getCenter(new debug.THREE.Vector3());
+    const trackingBounds = debug.getSmartTrackingBounds("hero1");
+    return {
+      targetError: debug.controls.target.distanceTo(center),
+      trackingCenterError: debug.controls.target.distanceTo(
+        trackingBounds.center,
+      ),
+      trackingBoundsError: trackingBounds.center.distanceTo(center),
+      distance: debug.camera.position.distanceTo(center),
+      centerX: center.x,
+      trackingCenterX: trackingBounds.center.x,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(initial.selected).toBe("hero1");
+  expect(initial.radius).toBeGreaterThan(0.1);
+  expect(initial.distance).toBeGreaterThan(initial.radius);
+  expect(initial.distance).toBeLessThan(20.5);
+  expect(initial.targetError).toBeLessThan(0.05);
+  expect(moved.selected).toBe("hero1");
+  expect(moved.centerX - initial.centerX).toBeGreaterThan(2.5);
+  expect(moved.trackingBoundsError).toBeLessThan(0.05);
+  expect(moved.trackingCenterError).toBeLessThan(0.05);
+  expect(moved.distance).toBeGreaterThan(initial.radius);
+  expect(moved.distance).toBeLessThan(20.5);
+});
+
+test("smart visual tracking preserves target and manual priorities without per-frame rig traversal", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const hero = debug.actors.get("hero1");
+    const enemy = debug.actors.get("enemy1");
+    hero.mixer.stopAllAction();
+    enemy.mixer.stopAllAction();
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "enemy1",
+        smartTracking: {
+          margin: 1.2,
+          minDistance: 2,
+          maxDistance: 20,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    // Warm the cache, then observe the updateWorldMatrix flags on a cache hit.
+    debug.getSmartTrackingBounds("enemy1");
+    let recursiveUpdate = null;
+    const originalUpdate = enemy.model.updateWorldMatrix;
+    enemy.model.updateWorldMatrix = function (updateParents, updateChildren) {
+      recursiveUpdate = updateChildren;
+      return originalUpdate.call(this, updateParents, updateChildren);
+    };
+    debug.getSmartTrackingBounds("enemy1");
+    enemy.model.updateWorldMatrix = originalUpdate;
+
+    const beforeOverride = debug.camera.position.clone();
+    debug.setCameraOverrideActive(true);
+    debug.updateTrackingCamera(1);
+    const overrideDelta = debug.camera.position.distanceTo(beforeOverride);
+    debug.setCameraOverrideActive(false);
+
+    const beforeRecording = debug.camera.position.clone();
+    debug.setManualRecordingActive(true);
+    debug.updateTrackingCamera(1);
+    const recordingDelta = debug.camera.position.distanceTo(beforeRecording);
+    debug.setManualRecordingActive(false);
+
+    debug.updateTrackingCamera(1);
+    const bounds = debug.getSmartTrackingBounds("enemy1");
+    return {
+      selected: debug.selectedActorId,
+      declaredTarget: debug.scriptedCamera(1).target,
+      recursiveUpdate,
+      overrideDelta,
+      recordingDelta,
+      trackingTargetError: debug.controls.target.distanceTo(bounds.center),
+    };
+  });
+
+  expect(result.selected).toBe("hero1");
+  expect(result.declaredTarget).toBe("enemy1");
+  expect(result.recursiveUpdate).toBe(false);
+  expect(result.overrideDelta).toBeLessThan(0.0001);
+  expect(result.recordingDelta).toBeLessThan(0.0001);
+  expect(result.trackingTargetError).toBeLessThan(0.1);
+});
+
+test("smart visual tracking adapts framing to viewport aspect ratio and camera FOV", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const distances = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    actor.mixer.stopAllAction();
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "hero1",
+        smartTracking: {
+          margin: 1.25,
+          minDistance: 1,
+          maxDistance: 30,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    const measure = (aspect, fov) => {
+      debug.camera.aspect = aspect;
+      debug.camera.fov = fov;
+      debug.camera.updateProjectionMatrix();
+      for (let i = 0; i < 8; i++) debug.updateTrackingCamera(1);
+      const bounds = debug.getSmartTrackingBounds("hero1");
+      return debug.camera.position.distanceTo(bounds.center);
+    };
+    return {
+      wide: measure(1.8, 43),
+      narrow: measure(0.45, 43),
+      narrowFov: measure(1.8, 28),
+    };
+  });
+
+  expect(distances.narrow).toBeGreaterThan(distances.wide * 1.15);
+  expect(distances.narrowFov).toBeGreaterThan(distances.wide * 1.1);
+});
+
+test("smart visual tracking carries cached bounds through scale changes and falls back for empty geometry", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const scaled = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    actor.mixer.stopAllAction();
+    const initial = debug.getSmartTrackingBounds("hero1");
+    actor.model.scale.setScalar(1.5);
+    actor.model.updateMatrix();
+    const afterScale = debug.getSmartTrackingBounds("hero1");
+    const originalParent = actor.model.parent;
+    const parent = new debug.THREE.Group();
+    parent.position.set(3, 0, 0);
+    originalParent.add(parent);
+    originalParent.remove(actor.model);
+    parent.add(actor.model);
+    parent.updateMatrix();
+    const afterParent = debug.getSmartTrackingBounds("hero1");
+    const parentCenterError = afterParent.center.distanceTo(
+      afterScale.center.clone().add(new debug.THREE.Vector3(3, 0, 0)),
+    );
+    const savedChildren = [...actor.model.children];
+    for (const child of savedChildren) actor.model.remove(child);
+    return {
+      initialRadius: initial.radius,
+      scaledRadius: afterScale.radius,
+      parentCenterError,
+      savedChildCount: savedChildren.length,
+    };
+  });
+
+  expect(scaled.savedChildCount).toBeGreaterThan(0);
+  expect(scaled.scaledRadius).toBeCloseTo(scaled.initialRadius * 1.5, 2);
+  expect(scaled.parentCenterError).toBeLessThan(0.001);
+  await page.waitForTimeout(225);
+
+  const fallback = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    const bounds = debug.getSmartTrackingBounds("hero1");
+    const rootPosition = actor.model.getWorldPosition(
+      new debug.THREE.Vector3(),
+    );
+    return {
+      radius: bounds.radius,
+      centerError: bounds.center.distanceTo(
+        rootPosition.add(new debug.THREE.Vector3(0, 1.15, 0)),
+      ),
+    };
+  });
+
+  expect(fallback.radius).toBeCloseTo(0.9, 5);
+  expect(fallback.centerError).toBeLessThan(0.001);
+});
+
+test("smart visual tracking controls update the selected camera-shot draft", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="scenes"]').click();
+
+  const shotSelect = page.locator("#smart-tracking-shot");
+  const enabled = page.locator("#smart-tracking-enabled");
+  await expect(shotSelect).toBeVisible();
+  await expect(shotSelect.locator("option")).toHaveCount(3);
+  await page.locator('label[for="smart-tracking-enabled"]').click();
+  await expect(enabled).toBeChecked();
+
+  const margin = page.locator("#smart-tracking-margin");
+  await margin.evaluate((element) => {
+    element.value = "1.6";
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  let config = await page.locator("#scene-json").evaluate((element) => {
+    const scene = JSON.parse(element.value);
+    return scene.cameraShots[0].smartTracking;
+  });
+  expect(config.margin).toBe(1.6);
+  expect(config.minDistance).toBe(2.5);
+  expect(config.maxDistance).toBe(18);
+
+  await page.locator('label[for="smart-tracking-enabled"]').click();
+  await expect(enabled).not.toBeChecked();
+  config = await page.locator("#scene-json").evaluate((element) => {
+    const scene = JSON.parse(element.value);
+    return scene.cameraShots[0].smartTracking;
+  });
+  expect(config).toBeUndefined();
+});
+
+test("scene validation rejects malformed camera-shot and smart-tracking data", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const base = structuredClone(debug.shot);
+    const check = (cameraShots) => {
+      try {
+        debug.validateSceneDraft({ ...structuredClone(base), cameraShots });
+        return null;
+      } catch (error) {
+        return error.message;
+      }
+    };
+    return {
+      nullShot: check([null]),
+      invalidRange: check([{ start: 4, end: 2, target: "hero1" }]),
+      invalidTrackingType: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: "enabled",
+        },
+      ]),
+      invalidMargin: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { margin: 99 },
+        },
+      ]),
+      invalidDistanceOrder: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { minDistance: 12, maxDistance: 4 },
+        },
+      ]),
+      validHighMinDistance: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { minDistance: 20 },
+        },
+      ]),
+    };
+  });
+
+  expect(result.nullShot).toContain("must be an object");
+  expect(result.invalidRange).toContain("valid start and end");
+  expect(result.invalidTrackingType).toContain(
+    "boolean or configuration object",
+  );
+  expect(result.invalidMargin).toContain("margin must be between");
+  expect(result.invalidDistanceOrder).toContain("maxDistance must be at least");
+  expect(result.validHighMinDistance).toBeNull();
+});
+
+test("missing declared camera target does not silently switch to another actor", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "actor-that-does-not-exist",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    const before = debug.camera.position.clone();
+    debug.setCameraMode("lookAt");
+    debug.setPlayhead(1);
+    debug.updateTrackingCamera(1);
+    return {
+      resolved: debug.resolveCameraActor(),
+      cameraDelta: debug.camera.position.distanceTo(before),
+      status: document.querySelector("#status").textContent,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(result.resolved).toBeNull();
+  expect(result.cameraDelta).toBeLessThan(0.0001);
+  expect(result.status).toContain("Camera target unavailable");
+  expect(result.selected).toBe("hero1");
+});
+
+test("camera tracking reports a declared target disappearing and returning", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const enemy = debug.actors.get("enemy1");
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+
+    const previousPosition = debug.camera.position.clone();
+    const previousTarget = debug.controls.target.clone();
+    debug.actors.delete("enemy1");
+    debug.updateTrackingCamera(1);
+    const missing = {
+      cameraDelta: debug.camera.position.distanceTo(previousPosition),
+      targetDelta: debug.controls.target.distanceTo(previousTarget),
+      status: document.querySelector("#status").textContent,
+    };
+
+    debug.actors.set("enemy1", enemy);
+    debug.updateTrackingCamera(1);
+    return {
+      missing,
+      restoredStatus: document.querySelector("#status").textContent,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(result.missing.cameraDelta).toBeLessThan(0.0001);
+  expect(result.missing.targetDelta).toBeLessThan(0.0001);
+  expect(result.missing.status).toContain("Camera target unavailable");
+  expect(result.restoredStatus).toContain("Camera target restored");
+  expect(result.selected).toBe("hero1");
+});
+
+test("smart tracking yields to manual camera presets and manual REC", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const debug = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 1,
+        preset: "wide",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+      {
+        start: 1,
+        end: 10,
+        preset: "medium",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.setPlayhead(0.5);
+    debug.applyTime(0.5, true);
+    debug.updateTrackingCamera(1);
+    return {
+      cameraBeforePreset: debug.camera.position.toArray(),
+      selected: debug.selectedActorId,
+    };
+  });
+  expect(debug.selected).toBe("hero1");
+
+  await page.locator('.bottom-nav button[data-tab="camera"]').click();
+  await expect(page.locator("#panel-camera")).toBeVisible();
+  await page.locator('[data-camera="close"]').click();
+
+  const presetPosition = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  await page.evaluate(() => {
+    window.__filmSandboxDebug.updateTrackingCamera(1);
+  });
+  const afterTracking = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...presetPosition.map((value, index) => value - afterTracking[index]),
+    ),
+  ).toBeLessThan(0.0001);
+
+  await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.setPlayhead(1);
+    debug.applyTime(1, true);
+    debug.updateTrackingCamera(1);
+  });
+  const afterShotBoundary = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...presetPosition.map((value, index) => value - afterShotBoundary[index]),
+    ),
+  ).toBeGreaterThan(0.05);
+
+  await page.locator('.bottom-nav button[data-tab="director"]').click();
+  await expect(page.locator("#rec-mode")).toHaveValue("manual");
+  await page.locator("#rec").click();
+  await expect(page.locator("#rec")).toHaveText(/STOP/, {
+    timeout: 15000,
+  });
+  const beforeManualRecUpdate = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  await page.evaluate(() => {
+    window.__filmSandboxDebug.updateTrackingCamera(1);
+  });
+  const duringManualRec = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...beforeManualRecUpdate.map(
+        (value, index) => value - duringManualRec[index],
+      ),
+    ),
+  ).toBeLessThan(0.0001);
+});
