@@ -74,11 +74,9 @@ The simulation uses one shared time scale for character locomotion and Rapier ri
 
 Animated skinned-character collision bounds are refreshed from the evaluated pose while an animation is running or manual IK targets are active. This keeps the existing swept-AABB movement resolver aligned with the current character pose rather than only the bind-pose bounds.
 
-
 ## Smart Visual Tracking
 
 Smart Visual Tracking is opt-in per `cameraShots[]` entry and uses local Three.js geometry only; it does not call an AI service or upload scene data. The declared shot target remains authoritative. The camera fits the subject's cached world bounds to the current vertical/horizontal field of view, applies configurable framing margin and distance limits, and eases camera motion to reduce abrupt changes. Bounds are refreshed at 5 Hz to limit per-frame work on mobile devices. Manual camera preset overrides and manual performance recording take precedence. Director Mode remains manual; automatic tracking runs in Simulation Mode when a tracking camera mode is active.
-
 
 ### Configure Smart Visual Tracking in the editor
 
