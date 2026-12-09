@@ -2367,3 +2367,107 @@ test("camera tracking reports a declared target disappearing and returning", asy
   expect(result.restoredStatus).toContain("Camera target restored");
   expect(result.selected).toBe("hero1");
 });
+
+test("smart tracking yields to manual camera presets and manual REC", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const debug = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 1,
+        preset: "wide",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+      {
+        start: 1,
+        end: 10,
+        preset: "medium",
+        target: "enemy1",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.setPlayhead(0.5);
+    debug.applyTime(0.5, true);
+    debug.updateTrackingCamera(1);
+    return {
+      cameraBeforePreset: debug.camera.position.toArray(),
+      selected: debug.selectedActorId,
+    };
+  });
+  expect(debug.selected).toBe("hero1");
+
+  await page.locator('.bottom-nav button[data-tab="camera"]').click();
+  await expect(page.locator("#panel-camera")).toBeVisible();
+  await page.locator('[data-camera="close"]').click();
+
+  const presetPosition = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  await page.evaluate(() => {
+    window.__filmSandboxDebug.updateTrackingCamera(1);
+  });
+  const afterTracking = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...presetPosition.map((value, index) => value - afterTracking[index]),
+    ),
+  ).toBeLessThan(0.0001);
+
+  await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.setPlayhead(1);
+    debug.applyTime(1, true);
+    debug.updateTrackingCamera(1);
+  });
+  const afterShotBoundary = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...presetPosition.map(
+        (value, index) => value - afterShotBoundary[index],
+      ),
+    ),
+  ).toBeGreaterThan(0.05);
+
+  await page.locator('.bottom-nav button[data-tab="director"]').click();
+  await expect(page.locator("#rec-mode")).toHaveValue("manual");
+  await page.locator("#rec").click();
+  await expect(page.locator("#rec")).toHaveText(/STOP/, {
+    timeout: 15000,
+  });
+  const beforeManualRecUpdate = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  await page.evaluate(() => {
+    window.__filmSandboxDebug.updateTrackingCamera(1);
+  });
+  const duringManualRec = await page.evaluate(() =>
+    window.__filmSandboxDebug.camera.position.toArray(),
+  );
+  expect(
+    Math.hypot(
+      ...beforeManualRecUpdate.map(
+        (value, index) => value - duringManualRec[index],
+      ),
+    ),
+  ).toBeLessThan(0.0001);
+
+  await page.locator("#recording-dot").click();
+  await expect(page.locator("#status")).toHaveText("Take saved locally", {
+    timeout: 15000,
+  });
+});
