@@ -2622,7 +2622,8 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   expect(result.cameraTarget).toHaveLength(3);
   expect(result.cameraTarget.every(Number.isFinite)).toBe(true);
   expect(result.cameraTargetError).toBeLessThan(0.1);
-  if (result.eyesReportedAvailable) expect(result.eyesAnchorAvailable).toBe(true);
+  if (result.eyesReportedAvailable)
+    expect(result.eyesAnchorAvailable).toBe(true);
 });
 
 test("unavailable requested rig anchor falls back to Phase 1 full-body framing", async ({
