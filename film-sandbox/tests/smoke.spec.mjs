@@ -1446,7 +1446,7 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
   expect(pageErrors).toEqual([]);
 });
 
-test("Viewport raycast selects characters and synchronizes the actor inspector", async ({
+test("Viewport taps select characters and synchronize the actor inspector", async ({
   page,
 }) => {
   await page.goto("http://127.0.0.1:4173/?test=1", {
@@ -1494,15 +1494,7 @@ test("Viewport raycast selects characters and synchronizes the actor inspector",
   });
   expect(point.visible).toBe(true);
   expect(point.boundsEmpty).toBe(false);
-  await page.evaluate(({ x, y }) => {
-    const d = window.__filmSandboxDebug;
-    d.raycastStage({
-      target: d.renderer.domElement,
-      button: 0,
-      clientX: x,
-      clientY: y,
-    });
-  }, point);
+  await page.mouse.click(point.x, point.y);
 
   await expect
     .poll(() =>
