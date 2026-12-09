@@ -83,3 +83,16 @@ Keep one explicitly declared actor framed using its world bounds, the active cam
 5. Update this README and the master roadmap with final evidence. Only then classify Phase 1 as ready for review or complete.
 
 No merge, deployment or APK build is authorized by this plan.
+
+## Implementation update — 9 December 2026
+
+Two targeted hardening changes have now been committed to the PR #34 implementation branch:
+
+- `e7b6730cb9069be15339a092afdae8054f46a5b0` — validate each camera-shot record and the supported `smartTracking` configuration shape/ranges; prevent an unresolved declared target from silently falling through to another actor or the world origin; preserve the current camera pose until the target resolves.
+- `dfe83870e7db90502acf8cb3ca7b9ff274dc80c8` — add regression tests for malformed shot/tracking configuration and missing declared targets.
+
+**Latest PR head:** `dfe83870e7db90502acf8cb3ca7b9ff274dc80c8`.
+
+**Verification currently running on this head:** Film Sandbox browser smoke and CI. The preceding head `825d9e1` had passing browser smoke, required CI, portable tests and all 12 test shards; those results do not replace validation of the new head.
+
+**Current status:** In progress. Do not mark complete until the new workflow runs pass, the remaining cache-allocation/animated-bounds review is completed, and Android portrait/landscape profiling evidence is recorded.
