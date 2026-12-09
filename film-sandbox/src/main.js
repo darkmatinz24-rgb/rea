@@ -1526,7 +1526,9 @@ function validateSceneDraft(candidate) {
         tracking.anchor !== undefined &&
         !["body", "head", "face", "eyes"].includes(tracking.anchor)
       )
-        throw new Error("Smart tracking anchor must be body, head, face, or eyes.");
+        throw new Error(
+          "Smart tracking anchor must be body, head, face, or eyes.",
+        );
       const limits = {
         margin: [1.05, 2.5],
         minDistance: [1, 30],
@@ -4070,15 +4072,23 @@ function updateSmartTrackingCamera(actor, config, dt) {
   const anchorResult =
     requestedAnchor === "body"
       ? null
-      : resolveRigAnchor(actor.smartAnchors, requestedAnchor, THREE, smartTrackingScratch);
+      : resolveRigAnchor(
+          actor.smartAnchors,
+          requestedAnchor,
+          THREE,
+          smartTrackingScratch,
+        );
   const usingAnchor = Boolean(anchorResult?.available);
   const { center, radius } = usingAnchor
     ? anchorResult
     : getSmartTrackingBounds(actor);
   if (requestedAnchor !== "body" && !usingAnchor) {
     const fallbackMessage =
-      "Rig anchor unavailable · using full-body framing (" + requestedAnchor + ")";
-    if (status.textContent !== fallbackMessage) status.textContent = fallbackMessage;
+      "Rig anchor unavailable · using full-body framing (" +
+      requestedAnchor +
+      ")";
+    if (status.textContent !== fallbackMessage)
+      status.textContent = fallbackMessage;
   }
   const fov = THREE.MathUtils.degToRad(
     THREE.MathUtils.clamp(camera.fov, 24, 85),
@@ -5793,7 +5803,9 @@ if (new URLSearchParams(location.search).has("test")) {
     validateSceneDraft,
     discoverRigAnchorsForTest(model) {
       const bones = [];
-      model.traverse((node) => { if (node.isBone) bones.push(node); });
+      model.traverse((node) => {
+        if (node.isBone) bones.push(node);
+      });
       return discoverRigAnchors(model, bones);
     },
     resolveRigAnchorForTest(anchors, kind) {

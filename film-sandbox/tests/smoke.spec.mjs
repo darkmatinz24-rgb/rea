@@ -2463,7 +2463,6 @@ test("smart tracking yields to manual camera presets and manual REC", async ({
   ).toBeLessThan(0.0001);
 });
 
-
 test("rig-anchor discovery is one-time, semantic, and reports missing candidates", async ({
   page,
 }) => {
@@ -2562,7 +2561,6 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   expect(result.missingEyes || result.report.eyes.available).toBe(true);
 });
 
-
 test("unavailable requested rig anchor falls back to Phase 1 full-body framing", async ({
   page,
 }) => {
@@ -2575,7 +2573,9 @@ test("unavailable requested rig anchor falls back to Phase 1 full-body framing",
     const debug = window.__filmSandboxDebug;
     const actor = debug.actors.get("hero1");
     actor.mixer.stopAllAction();
-    actor.smartAnchors = debug.discoverRigAnchorsForTest(new debug.THREE.Group());
+    actor.smartAnchors = debug.discoverRigAnchorsForTest(
+      new debug.THREE.Group(),
+    );
     debug.shot.cameraShots = [
       {
         start: 0,
