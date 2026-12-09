@@ -2561,3 +2561,49 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
   );
   expect(result.missingEyes || result.report.eyes.available).toBe(true);
 });
+
+
+test("unavailable requested rig anchor falls back to Phase 1 full-body framing", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    actor.mixer.stopAllAction();
+    actor.smartAnchors = debug.discoverRigAnchorsForTest(new debug.THREE.Group());
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "hero1",
+        smartTracking: {
+          anchor: "eyes",
+          margin: 1.2,
+          minDistance: 1,
+          maxDistance: 30,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.setPlayhead(1);
+    debug.applyTime(1, true);
+    debug.updateTrackingCamera(1);
+    const bounds = debug.getSmartTrackingBounds("hero1");
+    return {
+      targetError: debug.controls.target.distanceTo(bounds.center),
+      status: document.querySelector("#status").textContent,
+    };
+  });
+
+  expect(result.targetError).toBeLessThan(0.1);
+  expect(result.status).toContain("Rig anchor unavailable");
+});
