@@ -3931,7 +3931,10 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
     radius = 0.9;
   } else {
     center = bounds.getCenter(new THREE.Vector3());
-    radius = Math.max(0.35, bounds.getBoundingSphere(new THREE.Sphere()).radius);
+    radius = Math.max(
+      0.35,
+      bounds.getBoundingSphere(new THREE.Sphere()).radius,
+    );
   }
   smartTrackingBoundsCache.set(actor, {
     worldCenter: center.clone(),
