@@ -5382,6 +5382,9 @@ if (new URLSearchParams(location.search).has("test")) {
     setSelectedActor(id) {
       if (actors.has(id)) selected = id;
     },
+    setPlayhead(time) {
+      playhead = Math.max(0, Number(time) || 0);
+    },
     get selectedActorId() {
       return selected;
     },
