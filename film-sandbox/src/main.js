@@ -1638,7 +1638,9 @@ function syncSceneEventControls() {
 }
 function syncSmartTrackingControls(candidate) {
   const shotSelect = document.querySelector("#smart-tracking-shot");
-  const shots = Array.isArray(candidate.cameraShots) ? candidate.cameraShots : [];
+  const shots = Array.isArray(candidate.cameraShots)
+    ? candidate.cameraShots
+    : [];
   const previous = Number(shotSelect.value);
   shotSelect.replaceChildren();
   shots.forEach((item, index) => {
@@ -1654,12 +1656,17 @@ function syncSmartTrackingControls(candidate) {
       "s";
     shotSelect.append(option);
   });
-  const index = Number.isInteger(previous) && previous >= 0 && previous < shots.length ? previous : 0;
+  const index =
+    Number.isInteger(previous) && previous >= 0 && previous < shots.length
+      ? previous
+      : 0;
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
-  const enabled = raw === true || (!!raw && typeof raw === "object" && raw.enabled !== false);
+  const enabled =
+    raw === true ||
+    (!!raw && typeof raw === "object" && raw.enabled !== false);
   document.querySelector("#smart-tracking-enabled").checked = enabled;
   const values = {
     margin: Number(config.margin) || 1.2,
@@ -1673,38 +1680,58 @@ function syncSmartTrackingControls(candidate) {
     const output = document.querySelector("#smart-tracking-" + key + "-value");
     if (output) {
       output.textContent =
-        key === "margin" ? value.toFixed(2) + "×" :
-        key === "min" || key === "max" ? value.toFixed(1) + " m" :
-        value.toFixed(1).replace(/\.0$/, "");
+        key === "margin"
+          ? value.toFixed(2) + "×"
+          : key === "min" || key === "max"
+            ? value.toFixed(1) + " m"
+            : value.toFixed(1).replace(/\.0$/, "");
     }
   }
   const disabled = !enabled || !entry;
-  document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
-    input.disabled = disabled;
-  });
+  document
+    .querySelectorAll("#smart-tracking-fields input")
+    .forEach((input) => {
+      input.disabled = disabled;
+    });
   document.querySelector("#smart-tracking-enabled").disabled = !entry;
   shotSelect.disabled = !shots.length;
 }
 function updateSmartTrackingDraft() {
   try {
     const draft = readSceneDraft();
-    const index = Number(document.querySelector("#smart-tracking-shot").value);
+    const index = Number(
+      document.querySelector("#smart-tracking-shot").value,
+    );
     const entry = draft.cameraShots[index];
     if (!entry) throw new Error("Choose a camera shot first.");
     if (!document.querySelector("#smart-tracking-enabled").checked) {
       delete entry.smartTracking;
     } else {
-      const minDistance = Number(document.querySelector("#smart-tracking-min").value);
-      const maxDistance = Math.max(minDistance, Number(document.querySelector("#smart-tracking-max").value));
-      document.querySelector("#smart-tracking-max").value = String(maxDistance);
+      const minDistance = Number(
+        document.querySelector("#smart-tracking-min").value,
+      );
+      const maxDistance = Math.max(
+        minDistance,
+        Number(document.querySelector("#smart-tracking-max").value),
+      );
+      document.querySelector("#smart-tracking-max").value =
+        String(maxDistance);
       entry.smartTracking = {
-        margin: Number(document.querySelector("#smart-tracking-margin").value),
+        margin: Number(
+          document.querySelector("#smart-tracking-margin").value,
+        ),
         minDistance,
         maxDistance,
-        smoothing: Number(document.querySelector("#smart-tracking-smoothing").value),
+        smoothing: Number(
+          document.querySelector("#smart-tracking-smoothing").value,
+        ),
       };
     }
-    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    document.querySelector("#scene-json").value = JSON.stringify(
+      draft,
+      null,
+      2,
+    );
     renderSceneEventList(draft);
     syncSmartTrackingControls(draft);
     status.textContent = "Smart tracking settings updated · apply to preview";
@@ -3908,23 +3935,51 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
   const sphere = bounds.getBoundingSphere(new THREE.Sphere());
   const localCenter = actor.model.worldToLocal(worldCenter.clone());
   const scale = actor.model.getWorldScale(new THREE.Vector3());
-  const maxScale = Math.max(Math.abs(scale.x), Math.abs(scale.y), Math.abs(scale.z), 0.001);
+  const maxScale = Math.max(
+    Math.abs(scale.x),
+    Math.abs(scale.y),
+    Math.abs(scale.z),
+    0.001,
+  );
   const radius = Math.max(0.35, sphere.radius / maxScale);
   smartTrackingBoundsCache.set(actor, { localCenter, radius, measuredAt: now });
   return { center: worldCenter, radius: sphere.radius };
 }
 function updateSmartTrackingCamera(actor, config, dt) {
   const { center, radius } = getSmartTrackingBounds(actor);
-  const fov = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(camera.fov, 24, 85));
+  const fov = THREE.MathUtils.degToRad(
+    THREE.MathUtils.clamp(camera.fov, 24, 85),
+  );
   const aspect = Math.max(0.1, camera.aspect || 1);
   const verticalHalfFov = fov * 0.5;
-  const horizontalHalfFov = Math.atan(Math.tan(verticalHalfFov) * aspect);
-  const limitingHalfFov = Math.max(0.08, Math.min(verticalHalfFov, horizontalHalfFov));
-  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
-  const minDistance = THREE.MathUtils.clamp(Number(config.minDistance) || 2.5, 1, 30);
-  const maxDistance = THREE.MathUtils.clamp(Number(config.maxDistance) || 18, minDistance, 60);
+  const horizontalHalfFov = Math.atan(
+    Math.tan(verticalHalfFov) * aspect,
+  );
+  const limitingHalfFov = Math.max(
+    0.08,
+    Math.min(verticalHalfFov, horizontalHalfFov),
+  );
+  const margin = THREE.MathUtils.clamp(
+    Number(config.margin) || 1.2,
+    1.05,
+    2.5,
+  );
+  const minDistance = THREE.MathUtils.clamp(
+    Number(config.minDistance) || 2.5,
+    1,
+    30,
+  );
+  const maxDistance = THREE.MathUtils.clamp(
+    Number(config.maxDistance) || 18,
+    minDistance,
+    60,
+  );
   const fitDistance = (radius * margin) / Math.sin(limitingHalfFov);
-  const distance = THREE.MathUtils.clamp(fitDistance, minDistance, maxDistance);
+  const distance = THREE.MathUtils.clamp(
+    fitDistance,
+    minDistance,
+    maxDistance,
+  );
   const direction = camera.position.clone().sub(center);
   if (direction.lengthSq() < 0.0001) {
     const preset = PRESETS[currentPreset] || PRESETS.wide;
@@ -3932,7 +3987,11 @@ function updateSmartTrackingCamera(actor, config, dt) {
   }
   direction.normalize();
   const desiredPosition = center.clone().addScaledVector(direction, distance);
-  const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
+  const smoothing = THREE.MathUtils.clamp(
+    Number(config.smoothing) || 5,
+    1,
+    12,
+  );
   const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
   camera.position.lerp(desiredPosition, alpha);
   const currentTarget = controls.target;
