@@ -4975,10 +4975,13 @@ ikTransformControls.addEventListener("objectChange", () => {
   if (!ikGizmoRequested || !directorMode || !actor?.ikTargets?.[key]) return;
   actor.ikTargets[key] = ikTargetProxy.position.toArray();
   applyManualIKTargets(actor);
-  ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector, index) => {
-    const input = document.querySelector(selector);
-    if (input) input.value = ikTargetProxy.position.getComponent(index).toFixed(3);
-  });
+  ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach(
+    (selector, index) => {
+      const input = document.querySelector(selector);
+      if (input)
+        input.value = ikTargetProxy.position.getComponent(index).toFixed(3);
+    },
+  );
 });
 ikTransformControls.addEventListener("mouseUp", () => {
   const actor = actorForPoseEditor();
