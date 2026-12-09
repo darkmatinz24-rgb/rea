@@ -548,15 +548,6 @@ input[type="range"] {
   box-shadow: 0 0 18px #ff334b66;
   animation: pulse 1s infinite;
 }
-#director.recording .workflow-ui {
-  display: none !important;
-}
-#director.recording {
-  pointer-events: none;
-}
-#director.recording #recording-dot {
-  pointer-events: auto;
-}
 @keyframes pulse {
   50% {
     opacity: 0.55;
