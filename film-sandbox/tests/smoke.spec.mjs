@@ -1484,9 +1484,22 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
   });
   expect(point.visible).toBe(true);
   expect(point.boundsEmpty).toBe(false);
-  await page.locator("canvas").click({
-    position: { x: point.x, y: point.y },
-  });
+  await page.evaluate(({ x, y }) => {
+    const canvas = window.__filmSandboxDebug.renderer.domElement;
+    const pointer = (type) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: "mouse",
+          button: 0,
+          clientX: canvas.getBoundingClientRect().left + x,
+          clientY: canvas.getBoundingClientRect().top + y,
+        }),
+      );
+    pointer("pointerdown");
+    pointer("pointerup");
+  }, point);
 
   await expect
     .poll(() =>
