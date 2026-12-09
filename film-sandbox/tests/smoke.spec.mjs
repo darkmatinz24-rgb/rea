@@ -2208,3 +2208,98 @@ test("smart visual tracking controls update the selected camera-shot draft", asy
   });
   expect(config).toBeUndefined();
 });
+
+
+test("scene validation rejects malformed camera-shot and smart-tracking data", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const base = structuredClone(debug.shot);
+    const check = (cameraShots) => {
+      try {
+        debug.validateSceneDraft({ ...structuredClone(base), cameraShots });
+        return null;
+      } catch (error) {
+        return error.message;
+      }
+    };
+    return {
+      nullShot: check([null]),
+      invalidRange: check([{ start: 4, end: 2, target: "hero1" }]),
+      invalidTrackingType: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: "enabled",
+        },
+      ]),
+      invalidMargin: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { margin: 99 },
+        },
+      ]),
+      invalidDistanceOrder: check([
+        {
+          start: 0,
+          end: 10,
+          target: "hero1",
+          smartTracking: { minDistance: 12, maxDistance: 4 },
+        },
+      ]),
+    };
+  });
+
+  expect(result.nullShot).toContain("must be an object");
+  expect(result.invalidRange).toContain("valid start and end");
+  expect(result.invalidTrackingType).toContain("boolean or configuration object");
+  expect(result.invalidMargin).toContain("margin must be between");
+  expect(result.invalidDistanceOrder).toContain("maxDistance must be at least");
+});
+
+test("missing declared camera target does not silently switch to another actor", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        target: "actor-that-does-not-exist",
+        smartTracking: { margin: 1.2 },
+      },
+    ];
+    debug.setSelectedActor("hero1");
+    const before = debug.camera.position.clone();
+    debug.setCameraMode("lookAt");
+    debug.setPlayhead(1);
+    debug.updateTrackingCamera(1);
+    return {
+      resolved: debug.resolveCameraActor(),
+      cameraDelta: debug.camera.position.distanceTo(before),
+      status: document.querySelector("#status").textContent,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(result.resolved).toBeNull();
+  expect(result.cameraDelta).toBeLessThan(0.0001);
+  expect(result.status).toContain("Camera target unavailable");
+  expect(result.selected).toBe("hero1");
+});
