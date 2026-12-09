@@ -4,7 +4,7 @@
 
 **Baseline:** `main` at `581118a2a5041e58f6ab45350d032397f74af1e0` (Phase 1 / PR #34 merge).
 
-**Isolation rule:** This design is based on the merged Phase 1 baseline only. It does not import, copy, cherry-pick, or depend on code from unmerged PR #35. The Phase 3 working branch was reset to the Phase 1 `main` commit before this document was added. Phase 2 anchor integration is optional and blocked until PR #35 is independently validated, reviewed, and merged.
+**Isolation rule:** This design is based on the merged Phase 1 baseline only. It does not import, copy, cherry-pick, or depend on code from PR #35. The Phase 3 cue schema and resolver work without Phase 2 anchors. Any later rig-anchor adapter is optional and must wait until PR #35 is independently validated, reviewed, and merged.
 
 ## 1. Source audit — what exists on the Phase 1 baseline
 
@@ -54,8 +54,8 @@ Preserve the established order: active manual director operation/manual performa
 
 ## 3. Implementation slices
 
-1. **Cue schema and validation — implemented, pending CI:** optional `dialogueCues[]` scene field; stable unique IDs; validated intervals; explicit speaker/listener actor references; coverage enum; priority and transition bounds. Existing scenes without the field remain valid.
-2. **Pure cue resolver — implemented, pending CI:** resolves directly from timeline time; gaps return `null`; interval end is exclusive; overlaps use priority descending, then latest start descending, then cue ID ascending. It does not depend on event-fire history or editor selection.
+1. **Cue schema and validation — implemented:** optional `dialogueCues[]` scene field; stable unique IDs; strict numeric timestamps/priorities/transitions; explicit string speaker/listener actor references; coverage enum; transition windows cannot exceed the cue interval. Existing scenes without the field remain valid.
+2. **Pure cue resolver — implemented:** resolves directly from timeline time; gaps return `null`; interval end is exclusive; overlaps use priority descending, then latest start descending, then a locale-independent code-point cue-ID comparison. It does not depend on event-fire history or editor selection.
 3. **Coverage intent adapter:** translate cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
 4. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
 5. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
@@ -92,4 +92,5 @@ Phase 3 work is based on the Phase 1 merge commit only. No PR #35 source files o
 - Exposed the pure resolver through the existing test/debug surface; no camera transform is changed by this slice.
 - Added unit-style Playwright assertions for interval boundaries, deterministic overlap ordering, gaps, duplicate IDs, missing speaker/listener actors, out-of-range intervals, transition bounds, and priority bounds.
 - Added browser smoke coverage proving scene validation accepts valid cues and rejects undeclared actor IDs.
-- Validation is pending on the branch; do not treat the implementation as complete until the formatter, browser smoke, and CI pass.
+- Review corrections now reject coercible non-numeric values, malformed listener IDs, and transition windows longer than the cue itself; overlap tie-breaking no longer depends on runtime locale.
+- Automated validation passed on the previous implementation head. The correction commit must receive fresh formatter, browser smoke, and CI checks before this slice is considered validated.
