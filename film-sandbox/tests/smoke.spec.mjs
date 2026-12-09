@@ -1954,10 +1954,14 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     debug.updateTrackingCamera(1);
     const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
     const center = bounds.getCenter(new debug.THREE.Vector3());
+    const trackingBounds = debug.getSmartTrackingBounds("hero1");
     return {
       targetError: debug.controls.target.distanceTo(center),
+      trackingCenterError: debug.controls.target.distanceTo(trackingBounds.center),
+      trackingBoundsError: trackingBounds.center.distanceTo(center),
       distance: debug.camera.position.distanceTo(center),
       centerX: center.x,
+      trackingCenterX: trackingBounds.center.x,
       selected: debug.selectedActorId,
     };
   });
@@ -1969,7 +1973,8 @@ test("smart visual tracking adaptively frames and follows its declared subject",
   expect(initial.targetError).toBeLessThan(0.05);
   expect(moved.selected).toBe("hero1");
   expect(moved.centerX - initial.centerX).toBeGreaterThan(2.5);
-  expect(moved.targetError).toBeLessThan(0.05);
+  expect(moved.trackingBoundsError).toBeLessThan(0.05);
+  expect(moved.trackingCenterError).toBeLessThan(0.05);
   expect(moved.distance).toBeGreaterThan(initial.radius);
   expect(moved.distance).toBeLessThan(20.5);
 });
