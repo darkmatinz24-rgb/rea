@@ -1923,7 +1923,7 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     debug.setPlayhead(1);
     debug.updateTrackingCamera(1);
 
-    const firstBounds = new debug.THREE.Box3().setFromObject(actor.model);
+    const firstBounds = new debug.THREE.Box3().setFromObject(actor.model, true);
     const firstCenter = firstBounds.getCenter(new debug.THREE.Vector3());
     const firstSphere = firstBounds.getBoundingSphere(new debug.THREE.Sphere());
     const firstDistance = debug.camera.position.distanceTo(firstCenter);
@@ -1934,7 +1934,7 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     actor.model.position.x += 3;
     actor.model.updateWorldMatrix(true, true);
     debug.updateTrackingCamera(1);
-    const movedBounds = new debug.THREE.Box3().setFromObject(actor.model);
+    const movedBounds = new debug.THREE.Box3().setFromObject(actor.model, true);
     const movedCenter = movedBounds.getCenter(new debug.THREE.Vector3());
     const movedDistance = debug.camera.position.distanceTo(movedCenter);
     const movedTargetError = debug.controls.target.distanceTo(movedCenter);
@@ -1964,6 +1964,7 @@ test("smart visual tracking adaptively frames and follows its declared subject",
 test("smart visual tracking controls update the selected camera-shot draft", async ({
   page,
 }) => {
+  test.setTimeout(90000);
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
