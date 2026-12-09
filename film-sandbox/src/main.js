@@ -5594,6 +5594,10 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    getSmartTrackingBounds(actorId) {
+      const actor = actors.get(actorId);
+      return actor ? getSmartTrackingBounds(actor) : null;
+    },
     applyTime,
     scriptedCamera,
     cameraPresets: PRESETS,
