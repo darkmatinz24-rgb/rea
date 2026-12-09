@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 is implemented in open draft PR #35; its implementation head passed CI (including all 12 test shards) and browser smoke, and the current documentation update requires fresh docs-only validation. Phase 3's deterministic dialogue-cue foundation is implemented in open draft PR #36, based directly on Phase 1 and independent of PR #35; its implementation head also passed CI (including all 12 test shards) and browser smoke, and the current documentation update requires fresh docs-only validation. Camera coverage integration and authoring UI remain unimplemented. Both PRs remain open, draft, and unmerged.
+**Status (2026-12-09):** Phase 1 is merged via PR #34 (`581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 facial and rig-anchor tracking is merged via PR #35 (`a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`). Phase 3 dialogue-cue schema and deterministic resolver are being reconciled onto the current `main` baseline in `work/film-sandbox-speaker-reaction-reconcile-20261209`; fresh validation is pending. Camera coverage integration and authoring UI remain future work.
 
 ## Product objective
 
@@ -115,19 +115,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
-**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Implementation head `a33c234be90b37981984ea8a5f0911299df7e225` passed CI run [48379977255](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379977255), including package build, static checks, source tests, Windows native controls, and all 12 test shards; browser smoke run [48379976997](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379976997) passed. Jobs excluded by change classification were skipped, not failed. The current documentation-only status update requires fresh validation.
-
-**Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii follow world scale; eye discovery includes `L_Eye` / `R_Eye` aliases. No facial recognition, emotion inference, AI service, or cloud processing.
-
-**Dependency:** Phase 1 framing foundation and shared target/anchor contract.
-
-### Implementation and review notes — 2026-12-09
-
-- Rig anchors are discovered once during actor setup; runtime tracking resolves only the selected anchor and its ancestor chain.
-- Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii account for world scale; common eye aliases include `L_Eye` and `R_Eye`.
-- Missing anchors fall back to full-body framing rather than failing the shot.
-- Review observations to verify before merge: refresh diagnostics when a shot target finishes loading after the editor is open, and ensure the unavailable-anchor status message clears when the user returns to full-body framing.
-- Earlier implementation-head CI and browser smoke checks passed. The latest documentation-only head has the formatting and browser-test failures recorded above; these are separate from the two non-blocking UI polish observations.
+**Status:** Implemented and merged into `main` via PR #35 at `a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`. The merged implementation includes one-time semantic anchor discovery, editor diagnostics, selectable body/head/face/eyes framing, selected-anchor sampling, scale-aware framing, and full-body fallback for unavailable anchors.
 
 ### Goal
 
@@ -161,34 +149,55 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Implementation head `46fffdf7bcb00bb959111048343ed4a82e77422e` passed CI run [48379555186](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379555186), including package build, static checks, source tests, Windows native controls, and all 12 test shards; browser smoke run [48379555187](https://github.com/darkmatinz24-rgb/rea/actions/runs/48379555187) passed. Jobs excluded by change classification were skipped, not failed. Camera coverage integration and authoring UI remain unimplemented. The current documentation-only status update requires fresh validation.
+**Status:** Cue schema, strict validation, and the pure deterministic resolver are being reconciled onto the merged Phase 1 + Phase 2 `main` baseline in [the reconciliation branch](https://github.com/darkmatinz24-rgb/rea/tree/work/film-sandbox-speaker-reaction-reconcile-20261209). The Phase 3 implementation remains independent of Phase 2 anchor APIs. Fresh CI and browser validation are pending on the reconciled head.
 
-**Dependencies:** Shared target resolver, Phase 1 composition, and an explicit dialogue/event source. Phase 2 anchors are optional, not a prerequisite.
+**Baseline and dependencies:** Current `main` includes merged Phase 1 and Phase 2. Dialogue cues use explicit actor IDs and do not require rig-anchor data; Phase 2 remains an optional later camera-coverage enhancement.
 
 ### Goal
 
-Coordinate dialogue coverage through authored speaker and reaction cues.
+Coordinate dialogue coverage through explicit speaker and listener/reaction cues authored in the scene timeline.
 
-### Capabilities
+### Existing baseline audit
 
-- Allow scripts or scene timelines to identify the active speaker by actor ID.
-- Support authored listener/reaction cues with explicit target actor and timing.
-- Provide shot intents such as speaker close-up, listener reaction, two-shot, and over-the-shoulder.
-- Blend between cues with configurable transition duration.
-- Allow director-authored overrides and deterministic fallback when an event is missing or invalid.
-- Preserve timing during timeline seeking, pause/resume, and recording.
+The Phase 1 `main` baseline already has time-stamped scene events, one-shot event dispatch, actor animation actions, camera-shot intervals, and camera presets. It did **not** have semantic speaker identity, listener/reaction cues, a dialogue coverage resolver, or a deterministic cue-transition contract. Existing actor-action and camera-target helpers can fall back to the editor-selected actor; Phase 3 must not use that fallback for authored speaker/listener identity. One-shot event dispatch is not a source of truth for active cues during arbitrary timeline seeking.
 
-### Event-source policy
+### Implemented slice 1 — cue schema and pure resolver
 
-The first implementation should consume explicit scene/timeline events. It must not require microphone access, speech recognition, chat access, or AI inference. Any later audio-driven speaker detection would be a separate opt-in feature with its own privacy, latency, and consent review.
+- Added `film-sandbox/src/dialogue-cues.js` with optional authored `dialogueCues[]` validation and pure timeline resolution.
+- Each cue has a stable unique ID, start/end, explicit `speakerActorId`, coverage type (`speaker`, `reaction`, `twoShot`, `overShoulder`), optional listener, bounded priority, and transition durations.
+- Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
+- Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; listener IDs must be non-empty strings; default fades scale down for short cues, while explicit transition-in plus transition-out cannot exceed the cue interval.
+- `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
+- Resolver is exposed for tests but does not write camera transforms. Camera coverage adapter and authoring UI are not implemented yet.
+
+### Remaining implementation slices
+
+1. **Coverage intent adapter:** translate the resolved cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
+2. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
+3. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
+4. **Regression and device validation:** browser tests plus mobile performance and recording-boundary checks.
 
 ### Acceptance criteria
 
-- A scripted dialogue sequence can alternate speaker and reaction shots reproducibly.
-- Missing speaker IDs do not crash or unexpectedly select the editor's actor.
-- Cue transitions do not fight with the shared camera controller.
-- Scrubbing and replay reproduce the same authored shot sequence.
-- Manual operation and REC remain authoritative.
+- Scripted dialogue alternates speaker and reaction coverage using explicit actor IDs.
+- Two-shot/over-shoulder coverage uses explicitly authored subjects.
+- The same timeline timestamp resolves identically after cold start, seek, restart, pause/resume, and replay.
+- Overlapping/gapped cues and missing/deleted actors have deterministic, visible fallback behavior.
+- Transitions are continuous and use one camera-transform authority.
+- Manual camera operation, Director Mode, manual performance recording/playback, and REC capture boundaries remain unchanged.
+- Existing scenes without dialogue cues retain prior behavior.
+- No microphone, speech recognition, chat access, AI inference, cloud processing, or scene-data upload.
+- Mobile performance remains bounded; no per-frame full-scene hierarchy scans.
+
+### Out of scope
+
+- Audio-driven speaker detection, microphone access, or speech recognition.
+- Emotion/identity inference, private chat access, AI/cloud processing.
+- Automatic dialogue generation or facial performance generation.
+
+### Phase 2 isolation gate
+
+Phase 3 cue validation and resolution do not call or depend on Phase 2 rig-anchor APIs. The reconciliation branch starts from current `main`, which includes the separately merged Phase 2 implementation, but the dialogue-cue module remains independent. Any future use of rig anchors for camera coverage must be an explicit adapter with separate regression coverage.
 
 ## Phase 4 — Multi-subject tracking
 
