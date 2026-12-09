@@ -2272,9 +2272,7 @@ test("scene validation rejects malformed camera-shot and smart-tracking data", a
     "boolean or configuration object",
   );
   expect(result.invalidMargin).toContain("margin must be between");
-  expect(result.invalidDistanceOrder).toContain(
-    "maxDistance must be at least",
-  );
+  expect(result.invalidDistanceOrder).toContain("maxDistance must be at least");
   expect(result.validHighMinDistance).toBeNull();
 });
 
@@ -2437,9 +2435,7 @@ test("smart tracking yields to manual camera presets and manual REC", async ({
   );
   expect(
     Math.hypot(
-      ...presetPosition.map(
-        (value, index) => value - afterShotBoundary[index],
-      ),
+      ...presetPosition.map((value, index) => value - afterShotBoundary[index]),
     ),
   ).toBeGreaterThan(0.05);
 
@@ -2465,5 +2461,4 @@ test("smart tracking yields to manual camera presets and manual REC", async ({
       ),
     ),
   ).toBeLessThan(0.0001);
-
 });

@@ -3858,7 +3858,8 @@ function applyCamera(preset, targetId) {
   // actor or the world origin. Keep the previous camera pose until it resolves.
   if (!targetActor) {
     cameraTargetUnavailable = true;
-    status.textContent = "Camera target unavailable · check the active shot target";
+    status.textContent =
+      "Camera target unavailable · check the active shot target";
     return false;
   }
   cameraTargetUnavailable = false;
