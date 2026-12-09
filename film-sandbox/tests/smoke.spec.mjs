@@ -1826,7 +1826,6 @@ test("unified animation timeline authors and seeks character and prop clips", as
     .toBeGreaterThan(0.35);
 });
 
-
 test("scripted camera shots execute their declared targets instead of editor selection", async ({
   page,
 }) => {
