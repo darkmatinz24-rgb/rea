@@ -2563,7 +2563,10 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
   expect(result.scaledEyeRadius).toBeCloseTo(result.eyeRadius * 2, 5);
   expect(result.headCenter[1]).toBeGreaterThan(result.headPosition[1]);
   expect(result.eyeCenter).toEqual(result.headPosition);
-  expect(result.movedEyeCenter[1]).toBeCloseTo(result.eyeCenter[1] * 2 + 0.5, 5);
+  expect(result.movedEyeCenter[1]).toBeCloseTo(
+    result.eyeCenter[1] * 2 + 0.5,
+    5,
+  );
   expect(result.missingEyes).toBe(false);
   expect(result.aliasesDetected).toBe(true);
 });
