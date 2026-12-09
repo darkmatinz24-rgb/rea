@@ -2209,7 +2209,6 @@ test("smart visual tracking controls update the selected camera-shot draft", asy
   expect(config).toBeUndefined();
 });
 
-
 test("scene validation rejects malformed camera-shot and smart-tracking data", async ({
   page,
 }) => {
