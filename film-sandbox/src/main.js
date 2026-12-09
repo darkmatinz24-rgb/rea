@@ -912,7 +912,8 @@ let shot,
   manualElapsed = 0,
   manualSampleAccumulator = 0,
   cameraFovOverride = null,
-  scriptedShake = null;
+  scriptedShake = null,
+  activeCameraShotKey = null;
 const PRESETS = {
   wide: { offset: [0, 4.4, 12], look: [0, 1, 0], fov: 43 },
   medium: { offset: [0, 3, 7], look: [0, 1.1, 0], fov: 39 },
@@ -3679,15 +3680,25 @@ function applyCamera(preset, targetId) {
   if (controls.enabled) controls.update();
   currentPreset = preset;
 }
-function updateCamera(t) {
+function updateCamera(t, force = false) {
   const s = scriptedCamera(t);
+  const shotKey = [
+    s.start ?? "default",
+    s.end ?? "default",
+    s.preset || "wide",
+    s.target || shot?.camera?.target || "",
+  ].join(":");
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
   if (!cameraOverride && trackingMode !== "freeOrbit") {
-    const targetId = s.target || shot?.camera?.target || null;
-    applyCamera(s.preset || currentPreset, targetId);
+    if (force || shotKey !== activeCameraShotKey) {
+      currentPreset = s.preset || currentPreset || "wide";
+      activeCameraShotKey = shotKey;
+      const targetId = s.target || shot?.camera?.target || null;
+      applyCamera(currentPreset, targetId);
+    }
   }
 }
 let cameraOverrideAt = Infinity;
@@ -3753,6 +3764,8 @@ function setCameraMode(value) {
     freeLook = true;
     controls.enabled = !transformDragging;
   }
+  activeCameraShotKey = null;
+  if (mode !== "freeOrbit") updateCamera(playhead, true);
   status.textContent = "Camera · " + labels[mode];
   return true;
 }
@@ -3767,12 +3780,15 @@ function updateTrackingCamera(dt = 1 / 60) {
     .normalize();
   const target = position.clone().add(new THREE.Vector3(0, 1.15, 0));
   if (trackingMode === "chase" || trackingMode === "side") {
+    const preset = PRESETS[currentPreset] || PRESETS.wide;
+    const presetDistance = Math.max(2, Math.abs(preset.offset[2] || 6));
+    const presetHeight = Math.max(0.8, Math.abs(preset.offset[1] || 2.2));
     const desired = new THREE.Vector3();
     if (trackingMode === "chase") {
       desired
         .copy(position)
-        .addScaledVector(forward, -6)
-        .add(new THREE.Vector3(0, 2.7, 0));
+        .addScaledVector(forward, -presetDistance * 0.5)
+        .add(new THREE.Vector3(0, presetHeight * 0.61, 0));
     } else {
       const right = new THREE.Vector3(1, 0, 0)
         .applyQuaternion(actor.model.quaternion)
@@ -3780,9 +3796,9 @@ function updateTrackingCamera(dt = 1 / 60) {
         .normalize();
       desired
         .copy(position)
-        .addScaledVector(right, 5.5)
-        .addScaledVector(forward, -0.75)
-        .add(new THREE.Vector3(0, 2.2, 0));
+        .addScaledVector(right, presetDistance * 0.46)
+        .addScaledVector(forward, -presetDistance * 0.0625)
+        .add(new THREE.Vector3(0, presetHeight * 0.5, 0));
     }
     camera.position.lerp(desired, 1 - Math.exp(-Math.max(0, dt) * 4.5));
   }
@@ -4770,7 +4786,7 @@ function applyTime(t, force = false) {
   // Scripted camera shots are evaluated at the same timeline time as actor
   // transforms. Free Orbit remains intentionally trackless; selecting a
   // tracking mode enables the shot's declared preset and target.
-  updateCamera(t);
+  updateCamera(t, force);
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
 }
 function applyPropAnimationTracks(time) {
