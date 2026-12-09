@@ -1058,15 +1058,14 @@ function syncIKGizmo() {
     target.length === 3 &&
     target.every(Number.isFinite)
   );
+  const visible = ikGizmoRequested && directorMode && available;
   const toggle = document.querySelector("#ik-viewport-toggle");
   if (toggle) {
     toggle.disabled = !available;
-    toggle.textContent = ikGizmoRequested
+    toggle.textContent = visible
       ? "Hide Viewport Gizmo"
       : "Show Viewport Gizmo";
   }
-
-  const visible = ikGizmoRequested && directorMode && available;
   if (visible) {
     ikTargetProxy.position.fromArray(target);
     ikTargetProxy.visible = true;
@@ -2064,8 +2063,12 @@ function buildUI() {
     const actor = actorForPoseEditor();
     const key = document.querySelector("#ik-target-limb")?.value;
     if (!actor?.ikTargets?.[key] || !ikChainFor(actor, key)) return;
-    if (!directorMode) setDirectorMode(true);
-    ikGizmoRequested = !ikGizmoRequested;
+    if (!directorMode) {
+      setDirectorMode(true);
+      ikGizmoRequested = true;
+    } else {
+      ikGizmoRequested = !ikGizmoRequested;
+    }
     syncIKInspector();
   };
   ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector) => {
@@ -4993,6 +4996,10 @@ ikTransformControls.addEventListener("mouseUp", () => {
 let stagePointerStart = null;
 canvas.addEventListener("pointerdown", (event) => {
   if (event.target === canvas) {
+    if (ikTransformControls.axis) {
+      stagePointerStart = null;
+      return;
+    }
     stagePointerStart = {
       x: event.clientX,
       y: event.clientY,
