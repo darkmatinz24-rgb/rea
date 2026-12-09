@@ -54,7 +54,7 @@ Preserve the established order: active manual director operation/manual performa
 
 ## 3. Implementation slices
 
-1. **Cue schema and validation — implemented:** optional `dialogueCues[]` scene field; stable unique IDs; strict numeric timestamps/priorities/transitions; explicit string speaker/listener actor references; coverage enum; transition windows cannot exceed the cue interval. Existing scenes without the field remain valid.
+1. **Cue schema and validation — implemented:** optional `dialogueCues[]` scene field; stable unique IDs; strict numeric timestamps/priorities/transitions; explicit non-empty string speaker/listener actor references; coverage enum; default fades scale down for short cues, while explicitly authored transition windows cannot exceed the cue interval. Existing scenes without the field remain valid.
 2. **Pure cue resolver — implemented:** resolves directly from timeline time; gaps return `null`; interval end is exclusive; overlaps use priority descending, then latest start descending, then a locale-independent code-point cue-ID comparison. It does not depend on event-fire history or editor selection.
 3. **Coverage intent adapter:** translate cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
 4. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
@@ -92,5 +92,5 @@ Phase 3 work is based on the Phase 1 merge commit only. No PR #35 source files o
 - Exposed the pure resolver through the existing test/debug surface; no camera transform is changed by this slice.
 - Added unit-style Playwright assertions for interval boundaries, deterministic overlap ordering, gaps, duplicate IDs, missing speaker/listener actors, out-of-range intervals, transition bounds, and priority bounds.
 - Added browser smoke coverage proving scene validation accepts valid cues and rejects undeclared actor IDs.
-- Review corrections now reject coercible non-numeric values, malformed listener IDs, and transition windows longer than the cue itself; overlap tie-breaking no longer depends on runtime locale.
-- Automated validation passed on the previous implementation head. The correction commit must receive fresh formatter, browser smoke, and CI checks before this slice is considered validated.
+- Review corrections reject coercible non-numeric values and empty/malformed listener IDs; short cues receive proportionally shorter default fades, explicit fades cannot exceed the cue interval, and overlap tie-breaking does not depend on runtime locale.
+- The strict-validation correction head passed formatter, browser smoke, and CI. The subsequent short-cue/default-fade refinement requires its own fresh checks before the slice is considered fully validated.
