@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status:** Roadmap / design specification. Phase 1 implementation is in draft PR #34. Browser smoke passed 23/23 on an earlier implementation head. The latest end-to-end manual camera/REC test initially exposed a test-only assumption about browser media export (empty WebM in headless CI); the test now checks manual REC priority without asserting export success. Validation of the revised test and final CI is pending. Later phases are not implemented or authorized by this document.
+**Status:** Active implementation roadmap. Phase 1 is in draft PR #34 and its latest browser/CI validation is running. Phase 2 is in draft PR #35, stacked on the current PR #34 head. PR #35 adds cached semantic rig-anchor discovery and shot-level anchor selection without changing PR #34. Phases 3–6 remain roadmap-only.
 
 ## Product objective
 
@@ -116,6 +116,10 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
+**Status:** In progress in draft PR #35, stacked on PR #34.
+
+**Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics for head, neck, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. No facial recognition, emotion inference, AI service, or cloud processing.
+
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
 ### Goal
@@ -141,7 +145,8 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ### Acceptance criteria
 
-- Works with at least the supported rig fixtures and reports unsupported/missing anchors clearly.
+- Works with supported rig fixtures and reports unsupported/missing anchors clearly.
+- Anchor discovery runs once at rig initialization; runtime sampling touches only the selected anchor and its ancestor chain.
 - Head/face/eye anchor remains stable during common animation and head movement.
 - Fallback to Phase 1 actor framing is seamless when an anchor is unavailable.
 - No per-frame full-rig scan on mobile.
