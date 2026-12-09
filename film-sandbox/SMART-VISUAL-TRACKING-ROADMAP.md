@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head has passing browser smoke/retarget regression tests, CI (including all 12 test shards that ran), formatter, and PR-title checks. GitHub reports the PR as **mergeable**. It remains a draft and unmerged; merge/deployment still requires explicit authorization. Automated validation is green, so Phase 1 is not being sent through another repetitive review cycle. Phase 2 is tracked separately in [PR #35](https://github.com/darkmatinz24-rgb/rea/pull/35), stacked on PR #34. Later phases remain roadmap items.
+**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains in draft PR #35, now synchronized with the merged `main` base; fresh validation is running after the branch update. Phases 3–6 remain roadmap-only.
 
 ## Product objective
 
@@ -79,7 +79,7 @@ Expose only controls relevant to the selected shot/module. Show unavailable rig 
 
 ## Phase 1 — Adaptive single-subject framing
 
-**Status:** Implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head passed browser smoke/retarget regression tests, CI, formatting, and PR-title validation; GitHub reports it mergeable. The PR remains draft/unmerged pending the user's merge decision. Automated validation is green; do not reopen the same review loop unless a new failure or concrete regression is found.
+**Status:** Implemented and merged into `main` via PR #34. The merged Phase 1 implementation includes cached/throttled bounds measurement, target-priority handling, manual override/REC priority, viewport/FOV adaptation, and regression coverage.
 
 ### Goal
 
@@ -108,15 +108,17 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - The browser regression suite covers normal movement, target priority, viewport changes, manual override, and editor control interaction.
 - All relevant CI, browser, and formatting checks pass.
 
-### Validation status
+### Remaining review items
 
-- Browser smoke and retarget regression tests passed on the checked PR head.
-- CI passed, including source tests, static checks, package build, and all 12 test shards that ran.
-- Phase 8 formatter and PR-title checks passed.
-- GitHub reports PR #34 as mergeable. It remains draft and unmerged; this is a mergeability status, not a record of a formal review approval.
-- No additional review cycle is planned absent a new failing check, a concrete defect, or a changed requirement.
+- Avoid recursively updating the complete actor hierarchy on every tracking frame; cache hits should update only the actor root/ancestors, with descendant matrices refreshed during the throttled bounds measurement.
+- Add direct regression coverage for declared-target authority when a different actor is selected, manual camera override and manual REC priority, viewport/FOV adaptation, and safe fallback/transform edge cases.
+- Re-run the browser suite and required CI checks on the final PR head. The earlier target-error and editor-click failures were resolved and are no longer current blockers.
 
 ## Phase 2 — Facial and rig-anchor tracking
+
+**Status:** Implemented in draft PR #35; branch synchronized with merged `main`, with fresh validation pending.
+
+**Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. No facial recognition, emotion inference, AI service, or cloud processing.
 
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
@@ -143,7 +145,8 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ### Acceptance criteria
 
-- Works with at least the supported rig fixtures and reports unsupported/missing anchors clearly.
+- Works with supported rig fixtures and reports unsupported/missing anchors clearly.
+- Anchor discovery runs once at rig initialization; runtime sampling touches only the selected anchor and its ancestor chain.
 - Head/face/eye anchor remains stable during common animation and head movement.
 - Fallback to Phase 1 actor framing is seamless when an anchor is unavailable.
 - No per-frame full-rig scan on mobile.
@@ -294,30 +297,31 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 
 ## PR #34 implementation and validation log — 2026-12-09
 
-**Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
-**Checked PR head:** `49d33871be0769e2f0950d3ce512a85401806e03`  
+**Current implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
-**PR state:** Open, draft, unmerged; GitHub reports mergeable.
+**Latest formatted implementation head before this log update:** `bd7a1e5d19ac9177567dbff81583e6461b6c8dda`
 
 ### Implemented
 
-- Per-shot Smart Visual Tracking configuration and imported camera-shot validation.
+- Per-shot smart tracking configuration and imported camera-shot validation.
 - Declared-target resolution and safeguards against silently selecting another actor.
 - Visible target-unavailable and target-restored diagnostics.
-- Adaptive framing based on actor bounds, camera FOV, and viewport aspect ratio.
-- Throttled bounds cache with reusable matrices, vectors, and scratch geometry.
+- Adaptive framing based on actor bounds, camera FOV and viewport aspect ratio.
+- A throttled bounds cache with reusable matrices, vectors and scratch geometry to reduce per-frame allocations.
 - Manual camera preset and manual performance REC priority over automatic tracking.
-- Regression coverage for target disappearance/recovery, distance validation, manual camera priority, and manual REC priority.
+- Regression coverage for target disappearance/recovery, distance validation, manual camera priority and manual REC priority.
 
-### Verified checks on the checked PR head
+### Validation evidence
 
-- Browser smoke and retarget regression tests: **passed**.
-- CI: **passed**, including source tests, static checks, package build, and all 12 test shards that ran.
-- Phase 8 formatter: **passed**.
-- PR title check: **passed**.
-- Unrelated CI jobs skipped by change classification are not failures.
-- GitHub mergeability: **true**.
+- Browser smoke on head `e57ed8bb291d5e478d75fe0b317dd0f3c8a07571`: **24/24 passed** (run [48308648985](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648985)). This includes the actual UI test for manual camera presets and manual REC.
+- The preceding browser run had one adaptive-bounds assertion failure (23/24 passed); the subsequent complete rerun passed 24/24 without a code change. Treat this as a potential timing-sensitive test until another run confirms stability.
+- The adaptive-bounds regression now polls for the 5 Hz cache refresh instead of using a fixed sleep.
+- The Phase 8 formatter workflow completed successfully and committed formatting as `bd7a1e5d19ac9177567dbff81583e6461b6c8dda` (run [48308648899](https://github.com/darkmatinz24-rgb/rea/actions/runs/48308648899)).
+- The CI and browser workflows triggered by the formatter bot's commit were marked `action_required`; a new PR-head run is required to validate the formatted head.
 
-### Decision and handoff
+### Remaining acceptance work
 
-Automated validation is green and the PR is mergeable. It is intentionally still draft/unmerged; no merge or deployment has been performed. Do not repeat the same Phase 1 review without new evidence of a defect, a failing check, or a changed requirement. Phase 2 work is tracked in [PR #35](https://github.com/darkmatinz24-rgb/rea/pull/35) and is stacked on this PR.
+1. Confirm a second consecutive browser pass on the formatted head, especially the 5 Hz cached-bounds movement assertion.
+2. Confirm CI/static checks on the formatted head.
+3. Complete Android portrait/landscape performance profiling; this has not been performed in CI.
+4. Only then mark Phase 1 ready for review. Do not merge or deploy as part of this phase without explicit authorization.
