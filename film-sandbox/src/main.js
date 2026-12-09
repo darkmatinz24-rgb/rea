@@ -1500,10 +1500,7 @@ function validateSceneDraft(candidate) {
       throw new Error(
         "Camera shot " + (index + 1) + " needs a valid start and end time.",
       );
-    if (
-      cameraShot.target != null &&
-      typeof cameraShot.target !== "string"
-    )
+    if (cameraShot.target != null && typeof cameraShot.target !== "string")
       throw new Error(
         "Camera shot " + (index + 1) + " target must be an actor ID.",
       );
@@ -3961,8 +3958,7 @@ function setCameraMode(value) {
   }
   activeCameraShotKey = null;
   if (mode !== "freeOrbit") updateCamera(playhead, true);
-  if (!cameraTargetUnavailable)
-    status.textContent = "Camera · " + labels[mode];
+  if (!cameraTargetUnavailable) status.textContent = "Camera · " + labels[mode];
   return true;
 }
 const smartTrackingBoundsCache = new WeakMap();
