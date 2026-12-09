@@ -1981,9 +1981,9 @@ test("smart visual tracking adaptively frames and follows its declared subject",
   expect(moved.distance).toBeLessThan(20.5);
 });
 
-test(
-  "smart visual tracking preserves target and manual priorities without per-frame rig traversal",
-  async ({ page }) => {
+test("smart visual tracking preserves target and manual priorities without per-frame rig traversal", async ({
+  page,
+}) => {
     await page.goto("http://127.0.0.1:4173/?test=1", {
       waitUntil: "domcontentloaded",
     });
@@ -2060,12 +2060,11 @@ test(
     expect(result.overrideDelta).toBeLessThan(0.0001);
     expect(result.recordingDelta).toBeLessThan(0.0001);
     expect(result.trackingTargetError).toBeLessThan(0.1);
-  },
-);
+});
 
-test(
-  "smart visual tracking adapts framing to viewport aspect ratio and camera FOV",
-  async ({ page }) => {
+test("smart visual tracking adapts framing to viewport aspect ratio and camera FOV", async ({
+  page,
+}) => {
     await page.goto("http://127.0.0.1:4173/?test=1", {
       waitUntil: "domcontentloaded",
     });
@@ -2111,12 +2110,11 @@ test(
 
     expect(distances.narrow).toBeGreaterThan(distances.wide * 1.15);
     expect(distances.narrowFov).toBeGreaterThan(distances.wide * 1.1);
-  },
-);
+});
 
-test(
-  "smart visual tracking carries cached bounds through scale changes and falls back for empty geometry",
-  async ({ page }) => {
+test("smart visual tracking carries cached bounds through scale changes and falls back for empty geometry", async ({
+  page,
+}) => {
     test.setTimeout(90000);
     await page.goto("http://127.0.0.1:4173/?test=1", {
       waitUntil: "domcontentloaded",
@@ -2161,8 +2159,7 @@ test(
 
     expect(fallback.radius).toBeCloseTo(0.9, 5);
     expect(fallback.centerError).toBeLessThan(0.001);
-  },
-);
+});
 
 test("smart visual tracking controls update the selected camera-shot draft", async ({
   page,
