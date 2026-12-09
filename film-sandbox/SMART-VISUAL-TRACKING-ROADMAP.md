@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is implemented in [PR #34](https://github.com/darkmatinz24-rgb/rea/pull/34). The latest checked PR head has passing browser smoke/retarget regression tests, CI (including all 12 test shards that ran), formatter, and PR-title checks. GitHub reports the PR as **mergeable**. It remains a draft and unmerged; merge/deployment still requires explicit authorization. Automated validation is green, so Phase 1 is not being sent through another repetitive review cycle. Phase 2 is tracked separately in [PR #35](https://github.com/darkmatinz24-rgb/rea/pull/35), stacked on PR #34. Later phases remain roadmap items.
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 is in source-audit/design only on a branch reset to the Phase 1 merge commit; no Phase 3 runtime code has been started. Phase 3 implementation is gated on independent Phase 2 validation/review. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
 
 ## Product objective
 
@@ -151,32 +151,47 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Dependencies:** Shared target resolver, Phase 1 composition, Phase 2 anchors where available, and an explicit dialogue/event source.
+**Status:** Planning/source audit only. Runtime implementation is paused; do not build on unmerged PR #35.
+
+**Dependencies:** Merged Phase 1 camera/target behavior; explicit authored dialogue/event data. Phase 2 semantic anchors are optional enhancements only after PR #35 is independently validated, reviewed, and merged. Phase 3 must work without Phase 2.
 
 ### Goal
 
-Coordinate dialogue coverage through authored speaker and reaction cues.
+Coordinate dialogue coverage through explicit speaker and listener/reaction cues authored in the scene timeline.
 
-### Capabilities
+### Existing baseline audit
 
-- Allow scripts or scene timelines to identify the active speaker by actor ID.
-- Support authored listener/reaction cues with explicit target actor and timing.
-- Provide shot intents such as speaker close-up, listener reaction, two-shot, and over-the-shoulder.
-- Blend between cues with configurable transition duration.
-- Allow director-authored overrides and deterministic fallback when an event is missing or invalid.
-- Preserve timing during timeline seeking, pause/resume, and recording.
+The Phase 1 `main` baseline already has time-stamped scene events, one-shot event dispatch, actor animation actions, camera-shot intervals, and camera presets. It does **not** yet have semantic speaker identity, listener/reaction cues, a dialogue coverage resolver, or a dedicated deterministic cue-transition contract. Existing actor-action and camera-target helpers can fall back to the editor-selected actor; Phase 3 must not reuse that fallback for authored speaker/listener identity. One-shot event dispatch is also insufficient as the source of truth for active cues during arbitrary timeline seeking.
 
-### Event-source policy
+### Proposed design
 
-The first implementation should consume explicit scene/timeline events. It must not require microphone access, speech recognition, chat access, or AI inference. Any later audio-driven speaker detection would be a separate opt-in feature with its own privacy, latency, and consent review.
+- Add a validated dialogue-cue track with stable cue IDs, start/end times, explicit `speakerActorId`, optional explicit `listenerActorId`, coverage intent (`speaker`, `reaction`, `twoShot`, `overShoulder`), and bounded transition settings.
+- Resolve the active cue as a pure function of timeline time. Define deterministic overlap, gap, invalid-target, and fallback behavior; never infer targets from editor selection.
+- Emit declarative shot intent to the shared camera authority. Do not allow cue modules to mutate camera transforms independently or compete with camera-mode events.
+- Initially use merged Phase 1 framing only. Add Phase 2 head/face/eye anchors later only through a validated public interface; never import PR #35 code directly.
+- Preserve manual director operation, manual performance REC/playback, and scene-only capture priority.
 
 ### Acceptance criteria
 
-- A scripted dialogue sequence can alternate speaker and reaction shots reproducibly.
-- Missing speaker IDs do not crash or unexpectedly select the editor's actor.
-- Cue transitions do not fight with the shared camera controller.
-- Scrubbing and replay reproduce the same authored shot sequence.
-- Manual operation and REC remain authoritative.
+- Scripted dialogue alternates speaker and reaction coverage using explicit actor IDs.
+- Two-shot/over-shoulder coverage uses explicitly authored subjects.
+- The same timeline time resolves identically after cold start, seek, restart, pause/resume, and replay.
+- Overlapping/gapped cues and missing/deleted actors have deterministic, visible fallback behavior.
+- Transitions are continuous and use one camera-transform authority.
+- Manual camera operation, Director Mode, manual performance recording/playback, and REC capture boundaries remain unchanged.
+- Existing scenes without dialogue cues retain prior behavior.
+- No microphone, speech recognition, chat access, AI inference, cloud processing, or scene-data upload.
+- Mobile performance remains bounded; no per-frame full-scene hierarchy scans.
+
+### Out of scope
+
+- Audio-driven speaker detection, microphone access, or speech recognition.
+- Emotion/identity inference, private chat access, AI/cloud processing.
+- Automatic dialogue generation or facial performance generation.
+
+### Implementation gate
+
+Phase 3 runtime implementation remains paused until Phase 2 has independently passed review and validation and its supported interface is established. If Phase 2 fails review or requires rework, Phase 3 stays on the Phase 1 baseline and does not inherit that code. The full source audit and implementation design are in [SPEAKER-REACTION-TRACKING-DESIGN.md](SPEAKER-REACTION-TRACKING-DESIGN.md).
 
 ## Phase 4 — Multi-subject tracking
 
