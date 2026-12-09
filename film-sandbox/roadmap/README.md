@@ -69,3 +69,32 @@ Phase planning branches start from the production baseline. The six tracking pla
 - PHASE-12-MOCAP.md
 - PHASE-13-PRODUCTION.md
 - SMART-VISUAL-TRACKING.md
+
+## Direct branch plans
+Each link opens the planning README committed on its dedicated documentation branch:
+
+### Main roadmap phases
+- [Phase 1 — Foundation](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-01-foundation/film-sandbox/roadmap/README.md)
+- [Phase 2 — Workflow Studio](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-02-workflow-studio/film-sandbox/roadmap/README.md)
+- [Phase 3 — Scope unverified](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-03-scope-unverified/film-sandbox/roadmap/README.md)
+- [Phase 4 — World building](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-04-world-building/film-sandbox/roadmap/README.md)
+- [Phase 5 — Cinematography](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-05-cinematography/film-sandbox/roadmap/README.md)
+- [Phase 6 — Multitrack](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-06-multitrack/film-sandbox/roadmap/README.md)
+- [Phase 7 — Director placement](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-07-director-placement/film-sandbox/roadmap/README.md)
+- [Phase 8 — Cinematic staging](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-08-cinematic-staging/film-sandbox/roadmap/README.md)
+- [Phase 9 — Placement physics](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-09-placement-physics/film-sandbox/roadmap/README.md)
+- [Phase 10 — Physics](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-10-physics/film-sandbox/roadmap/README.md)
+- [Phase 10R — REC](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-10r-rec/film-sandbox/roadmap/README.md)
+- [Phase 11A — VFX](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-11a-vfx/film-sandbox/roadmap/README.md)
+- [Phase 11B — Smart Director](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-11b-smart-director/film-sandbox/roadmap/README.md)
+- [Phase 11C — Performance timeline](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-11c-performance-timeline/film-sandbox/roadmap/README.md)
+- [Phase 12 — Motion capture](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-12-mocap/film-sandbox/roadmap/README.md)
+- [Phase 13 — Production](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-phase-13-production/film-sandbox/roadmap/README.md)
+
+### Smart Visual Tracking subphases
+- [SVT-1 — Adaptive framing](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-1-adaptive-framing/film-sandbox/roadmap/tracking/README.md)
+- [SVT-2 — Facial/rig anchors](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-2-facial-anchors/film-sandbox/roadmap/tracking/README.md)
+- [SVT-3 — Speaker/reaction](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-3-speaker-reaction/film-sandbox/roadmap/tracking/README.md)
+- [SVT-4 — Multi-subject](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-4-multi-subject/film-sandbox/roadmap/tracking/README.md)
+- [SVT-5 — Object/action](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-5-object-action/film-sandbox/roadmap/tracking/README.md)
+- [SVT-6 — Predictive motion](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-6-predictive-motion/film-sandbox/roadmap/tracking/README.md)
