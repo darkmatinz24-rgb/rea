@@ -5809,7 +5809,15 @@ if (new URLSearchParams(location.search).has("test")) {
       return discoverRigAnchors(model, bones);
     },
     resolveRigAnchorForTest(anchors, kind) {
-      return resolveRigAnchor(anchors, kind, THREE, smartTrackingScratch);
+      const result = resolveRigAnchor(
+        anchors,
+        kind,
+        THREE,
+        smartTrackingScratch,
+      );
+      return result.available
+        ? { ...result, center: result.center.clone() }
+        : result;
     },
     cameraPresets: PRESETS,
     setSelectedActor(id) {
