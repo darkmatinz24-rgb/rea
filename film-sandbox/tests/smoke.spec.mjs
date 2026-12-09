@@ -2019,10 +2019,7 @@ test("smart visual tracking preserves target and manual priorities without per-f
     debug.getSmartTrackingBounds("enemy1");
     let recursiveUpdate = null;
     const originalUpdate = enemy.model.updateWorldMatrix;
-    enemy.model.updateWorldMatrix = function (
-      updateParents,
-      updateChildren,
-    ) {
+    enemy.model.updateWorldMatrix = function (updateParents, updateChildren) {
       recursiveUpdate = updateChildren;
       return originalUpdate.call(this, updateParents, updateChildren);
     };
@@ -2038,8 +2035,7 @@ test("smart visual tracking preserves target and manual priorities without per-f
     const beforeRecording = debug.camera.position.clone();
     debug.setManualRecordingActive(true);
     debug.updateTrackingCamera(1);
-    const recordingDelta =
-      debug.camera.position.distanceTo(beforeRecording);
+    const recordingDelta = debug.camera.position.distanceTo(beforeRecording);
     debug.setManualRecordingActive(false);
 
     debug.updateTrackingCamera(1);
