@@ -1042,7 +1042,7 @@ async function load() {
   const initialShotCamera = scriptedCamera(0);
   applyCamera(
     initialShotCamera.preset,
-    selected || initialShotCamera.target || shot.camera.target,
+    initialShotCamera.target || shot.camera.target || selected,
   );
   setCameraMode("freeOrbit");
   const modeButton = document.querySelector("#director-mode-toggle");
@@ -1434,7 +1434,12 @@ function refreshActorList() {
       actorBox
         .querySelectorAll(".actor-choice")
         .forEach((x) => x.classList.toggle("active", x === b));
-      if (trackingMode !== "freeOrbit") applyCamera(currentPreset, selected);
+      if (
+        trackingMode !== "freeOrbit" &&
+        !scriptedCamera(playhead)?.target &&
+        !shot.camera?.target
+      )
+        applyCamera(currentPreset, selected);
       drawAnimations();
       syncIKInspector();
       renderAttachmentControls();
@@ -3634,17 +3639,34 @@ function transformAt(def, t) {
   return v(a.pos || def.spawn.pos).lerp(v(b.pos || a.pos || def.spawn.pos), u);
 }
 function scriptedCamera(t) {
+  const shots = Array.isArray(shot?.cameraShots)
+    ? shot.cameraShots.filter(
+        (item) =>
+          item &&
+          Number.isFinite(Number(item.start)) &&
+          Number.isFinite(Number(item.end)) &&
+          Number(item.end) > Number(item.start),
+      )
+    : [];
   return (
-    shot.cameraShots.find((s) => t >= s.start && t < s.end) ||
-    shot.cameraShots.at(-1)
+    shots.find((item) => t >= Number(item.start) && t < Number(item.end)) ||
+    shots.at(-1) || {
+      preset: shot?.camera?.preset || currentPreset || "wide",
+      target: shot?.camera?.target || null,
+    }
   );
+}
+function resolveCameraActor(targetId = null) {
+  const preferredId =
+    targetId || scriptedCamera(playhead)?.target || shot?.camera?.target;
+  if (preferredId) {
+    return actors.get(preferredId) || actors.values().next().value;
+  }
+  return actors.get(selected) || actors.values().next().value;
 }
 function applyCamera(preset, targetId) {
   const p = PRESETS[preset] || PRESETS.wide;
-  const targetActor =
-    actors.get(targetId || "hero1") ||
-    actors.get(selected) ||
-    actors.values().next().value;
+  const targetActor = resolveCameraActor(targetId);
   const target = targetActor?.model.position || new THREE.Vector3();
   camera.position.copy(target).add(v(p.offset));
   camera.lookAt(target.clone().add(v(p.look)));
@@ -3659,14 +3681,14 @@ function applyCamera(preset, targetId) {
 }
 function updateCamera(t) {
   const s = scriptedCamera(t);
-  applyPropAnimationTracks(t);
-  applyAssetAnimationTracks(t);
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  if (!cameraOverride && trackingMode !== "freeOrbit")
-    applyCamera(s.preset, selected || s.target || shot.camera.target);
+  if (!cameraOverride && trackingMode !== "freeOrbit") {
+    const targetId = s.target || shot?.camera?.target || null;
+    applyCamera(s.preset || currentPreset, targetId);
+  }
 }
 let cameraOverrideAt = Infinity;
 const cameraBaseQuaternion = new THREE.Quaternion();
@@ -3736,7 +3758,7 @@ function setCameraMode(value) {
 }
 function updateTrackingCamera(dt = 1 / 60) {
   if (trackingMode === "freeOrbit") return;
-  const actor = actors.get(selected) || actors.values().next().value;
+  const actor = resolveCameraActor();
   if (!actor) return;
   const position = actor.model.position;
   const forward = new THREE.Vector3(0, 0, 1)
@@ -4745,9 +4767,10 @@ function applyTime(t, force = false) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
-  const s = scriptedCamera(t);
-  // Free Orbit is intentionally trackless: timeline updates must not move or
-  // re-aim the camera. Camera presets remain available as explicit user actions.
+  // Scripted camera shots are evaluated at the same timeline time as actor
+  // transforms. Free Orbit remains intentionally trackless; selecting a
+  // tracking mode enables the shot's declared preset and target.
+  updateCamera(t);
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
 }
 function applyPropAnimationTracks(time) {
@@ -5337,6 +5360,15 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    applyTime,
+    scriptedCamera,
+    cameraPresets: PRESETS,
+    setSelectedActor(id) {
+      if (actors.has(id)) selected = id;
+    },
+    get selectedActorId() {
+      return selected;
+    },
     tryMoveActor(actorId, delta) {
       return tryMoveActor(actors.get(actorId), new THREE.Vector3(...delta));
     },
