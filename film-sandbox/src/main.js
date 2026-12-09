@@ -44,6 +44,29 @@ transformControls.setSize(0.9);
 scene.add(transformControls);
 transformControls.enabled = false;
 transformControls.visible = false;
+const ikTargetProxy = new THREE.Object3D();
+ikTargetProxy.name = "IK Target";
+const ikTargetMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(0.075, 14, 10),
+  new THREE.MeshBasicMaterial({
+    color: 0x54e0bd,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.95,
+  }),
+);
+ikTargetMarker.renderOrder = 1001;
+ikTargetProxy.add(ikTargetMarker);
+ikTargetProxy.visible = false;
+scene.add(ikTargetProxy);
+const ikTransformControls = new TransformControls(camera, renderer.domElement);
+ikTransformControls.setMode("translate");
+ikTransformControls.setSpace("world");
+ikTransformControls.setSize(1.1);
+ikTransformControls.enabled = false;
+ikTransformControls.visible = false;
+scene.add(ikTransformControls);
+let ikGizmoRequested = false;
 let selectedSceneObject = null;
 let selectedSceneKind = null;
 let selectionHelper = null;
@@ -1024,6 +1047,48 @@ async function load() {
   void renderTakes();
   status.textContent = "Ready · Shot 01";
 }
+function syncIKGizmo() {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#ik-target-limb")?.value;
+  const chain = ikChainFor(actor, key);
+  const target = actor?.ikTargets?.[key];
+  const available = !!(
+    chain &&
+    Array.isArray(target) &&
+    target.length === 3 &&
+    target.every(Number.isFinite)
+  );
+  const toggle = document.querySelector("#ik-viewport-toggle");
+  if (toggle) {
+    toggle.disabled = !available;
+    toggle.textContent = ikGizmoRequested
+      ? "Hide Viewport Gizmo"
+      : "Show Viewport Gizmo";
+  }
+
+  const visible = ikGizmoRequested && directorMode && available;
+  if (visible) {
+    ikTargetProxy.position.fromArray(target);
+    ikTargetProxy.visible = true;
+    ikTransformControls.attach(ikTargetProxy);
+    ikTransformControls.enabled = true;
+    ikTransformControls.visible = true;
+    transformControls.detach();
+    transformControls.enabled = false;
+    transformControls.visible = false;
+    return;
+  }
+
+  ikTransformControls.detach();
+  ikTransformControls.enabled = false;
+  ikTransformControls.visible = false;
+  ikTargetProxy.visible = false;
+  if (directorMode && selectedSceneObject) {
+    transformControls.attach(selectedSceneObject);
+    transformControls.enabled = true;
+    transformControls.visible = true;
+  }
+}
 function setSelectedSceneObject(object, kind = null) {
   selectedSceneObject = object || null;
   selectedSceneKind = kind;
@@ -1072,6 +1137,7 @@ function setSelectedSceneObject(object, kind = null) {
   if (remove) {
     remove.disabled = !selectedSceneObject && kind !== "Background";
   }
+  syncIKGizmo();
 }
 function getSceneObjectFromHit(object) {
   let node = object;
@@ -1225,6 +1291,7 @@ function setDirectorMode(enabled) {
     status.textContent = "Simulation Mode · playback ready";
     play();
   }
+  syncIKGizmo();
 }
 function raycastStage(event) {
   if (event.target !== canvas || event.button !== 0 || transformDragging)
@@ -1993,6 +2060,14 @@ function buildUI() {
     clearPoseKeyframes();
   document.querySelector("#ik-target-limb").onchange = syncIKInspector;
   document.querySelector("#ik-enable-target").onclick = toggleSelectedIKTarget;
+  document.querySelector("#ik-viewport-toggle").onclick = () => {
+    const actor = actorForPoseEditor();
+    const key = document.querySelector("#ik-target-limb")?.value;
+    if (!actor?.ikTargets?.[key] || !ikChainFor(actor, key)) return;
+    if (!directorMode) setDirectorMode(true);
+    ikGizmoRequested = !ikGizmoRequested;
+    syncIKInspector();
+  };
   ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector) => {
     document
       .querySelector(selector)
@@ -3994,8 +4069,9 @@ function syncIKInspector() {
   document.querySelector("#ik-target-status").textContent = !chain
     ? "This character does not expose this limb's required bones."
     : enabled
-      ? "Target active · edit world-space coordinates"
+      ? "Target active · edit world-space coordinates or drag the viewport gizmo"
       : "Target inactive · enable to control this limb";
+  syncIKGizmo();
 }
 function updateSelectedIKTarget() {
   const actor = actorForPoseEditor();
@@ -4004,6 +4080,7 @@ function updateSelectedIKTarget() {
   actor.ikTargets[key] = ["#ik-target-x", "#ik-target-y", "#ik-target-z"].map(
     (selector) => Number(document.querySelector(selector).value) || 0,
   );
+  syncIKInspector();
   persistActorTransform(actor);
 }
 function toggleSelectedIKTarget() {
@@ -4885,6 +4962,30 @@ transformControls.addEventListener("objectChange", () => {
   }
 });
 transformControls.addEventListener("mouseUp", persistSelectedTransform);
+ikTransformControls.addEventListener("dragging-changed", (event) => {
+  transformDragging = event.value;
+  controls.enabled = directorMode && !event.value;
+});
+ikTransformControls.addEventListener("mouseDown", () => {
+  stagePointerStart = null;
+});
+ikTransformControls.addEventListener("objectChange", () => {
+  const actor = actorForPoseEditor();
+  const key = document.querySelector("#ik-target-limb")?.value;
+  if (!ikGizmoRequested || !directorMode || !actor?.ikTargets?.[key]) return;
+  actor.ikTargets[key] = ikTargetProxy.position.toArray();
+  applyManualIKTargets(actor);
+  ["#ik-target-x", "#ik-target-y", "#ik-target-z"].forEach((selector, index) => {
+    const input = document.querySelector(selector);
+    if (input) input.value = ikTargetProxy.position.getComponent(index).toFixed(3);
+  });
+});
+ikTransformControls.addEventListener("mouseUp", () => {
+  const actor = actorForPoseEditor();
+  if (!actor) return;
+  persistActorTransform(actor);
+  syncIKInspector();
+});
 
 let stagePointerStart = null;
 canvas.addEventListener("pointerdown", (event) => {
@@ -5141,6 +5242,13 @@ if (new URLSearchParams(location.search).has("test")) {
     get transformControls() {
       return transformControls;
     },
+    get ikTransformControls() {
+      return ikTransformControls;
+    },
+    get ikTargetProxy() {
+      return ikTargetProxy;
+    },
+    syncIKGizmo,
     ensurePropCollision,
     get importedProps() {
       return importedProps;
