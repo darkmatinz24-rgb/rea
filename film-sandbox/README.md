@@ -47,7 +47,7 @@ In Director Mode, enable **Align characters to surface** in the World panel befo
 
 The Actors panel's **Character Pose** section detects bones in the selected character's GLB skeleton. Choose a joint and edit its local X/Y/Z rotation offsets in degrees. Reset a single joint or the complete pose, then use **Save Character Pose** to persist it. Use **Add Pose Keyframe** at the current timeline position to animate between authored poses; joint offsets interpolate between saved keys while existing animation clips continue to play beneath them.
 
-The **IK Targets** controls expose compatible left/right hand and foot end-effectors. Enable a target to capture the current limb position, then edit its world-space X/Y/Z coordinates to move the hand or foot while a two-bone solver adjusts the connected joints. Targets persist with the actor transform. Automatic foot-grounding IK remains active when no manual foot target is enabled. Characters without a usable skeleton remain placeable and can still be surface-aligned, but skeletal and IK controls are disabled.
+The **IK Targets** controls expose compatible left/right hand and foot end-effectors. Enable a target to capture the current limb position, then edit its world-space X/Y/Z coordinates or choose **Show Viewport Gizmo** to drag the X/Y/Z handles directly in Director Mode. The gizmo moves the selected hand or foot target while a two-bone solver adjusts the connected joints. Targets persist with the actor transform. Automatic foot-grounding IK remains active when no manual foot target is enabled. Characters without a usable skeleton remain placeable and can still be surface-aligned, but skeletal and IK controls are disabled.
 
 Custom-character poses and transforms are stored with the character's IndexedDB asset record. Default cast pose and transform overrides are stored in this browser's local storage. These saves are device-local and are not synced between browsers.
 
@@ -65,7 +65,7 @@ Animation setup persistence stores each character/prop's active clip, playback p
 
 The unified animation timeline supports multiple character and prop tracks, including overlapping events on different targets. For a given target, the most recent track event at or before the playhead controls its active clip. Existing actor shot clips and legacy propAction events remain compatible.
 
-**Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Legacy propAction events remain supported for existing scenes; new assetAnimation events author both character and prop clips on the unified scene timeline. The draggable viewport IK gizmo remains separate follow-up work.
+**Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Legacy propAction events remain supported for existing scenes; new assetAnimation events author both character and prop clips on the unified scene timeline.
 
 ## Animation, locomotion, and physics synchronization
 
