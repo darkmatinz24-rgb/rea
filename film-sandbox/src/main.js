@@ -1747,16 +1747,16 @@ function syncSmartTrackingControls(candidate) {
   document.querySelector("#smart-tracking-enabled").checked = enabled;
   const anchorSelect = document.querySelector("#smart-tracking-anchor");
   if (anchorSelect) anchorSelect.value = config.anchor || "body";
-  const diagnostics = document.querySelector(
-    "#smart-tracking-rig-diagnostics",
-  );
+  const diagnostics = document.querySelector("#smart-tracking-rig-diagnostics");
   if (diagnostics) {
     const targetActor = entry?.target ? actors.get(entry.target) : null;
     const report = targetActor?.smartAnchors?.report;
     if (!entry?.target) {
-      diagnostics.textContent = "Choose a declared camera-shot target to inspect its rig.";
+      diagnostics.textContent =
+        "Choose a declared camera-shot target to inspect its rig.";
     } else if (!report) {
-      diagnostics.textContent = "Rig diagnostics will appear when the shot target is loaded.";
+      diagnostics.textContent =
+        "Rig diagnostics will appear when the shot target is loaded.";
     } else {
       const describe = (label, item) =>
         label +
