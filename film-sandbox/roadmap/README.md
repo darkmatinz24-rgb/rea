@@ -9,7 +9,7 @@ Treat every external proposal as a proposal, not an implementation instruction. 
 - Production baseline for camera work: `f1fa7ded1567faf877596c56504e959f066b95e3` (`baseline/film-sandbox-production-20261209`).
 - PR #32 is merged at this baseline: Manual Performance mode records time-sampled actor transforms, rig-bone rotations, prop transforms and camera position/orientation/FOV. Directing UI stays usable; video captures the Three.js stage canvas only. JSON/timeline playback remains separate.
 - PR #33 is open, draft and unmerged: scripted camera-shot execution against declared targets, timeline evaluation/seeking, trackless Free Orbit and shot-transition preset application.
-- PR #34 is open, draft and unmerged, stacked on PR #33. Latest recorded head: `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`. Phase 1 adaptive framing exists but follow-up review/verification remains; do not mark complete yet.
+- PR #34 is open, draft and unmerged, stacked on PR #33. Latest audited head: `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`. Browser smoke, required CI, portable tests and all 12 test shards passed on this head. Phase 1 remains **Auditing / follow-up required**: malformed camera-shot validation, missing-target fallback inherited from PR #33, cache allocation review, end-to-end manual override coverage and Android device profiling remain outstanding. See the [SVT Phase 1 audit README](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-1-adaptive-framing/film-sandbox/roadmap/tracking/README.md).
 - The current Smart Visual Tracking specification is on PR #34 at `film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md`.
 
 ## Full roadmap
@@ -117,3 +117,23 @@ Documentation updates belong on the relevant documentation/working branch. Do no
 ### Work-in-progress tracking
 
 At the start of each work session, identify the exact phase/subphase being continued and its current branch/PR. Do not silently switch to another roadmap. If the user refers to a particular chat section, map that discussion to its existing phase README and work only within that scope unless the user expands it.
+
+
+## Current work session — PR #34 / Smart Visual Tracking Phase 1
+
+**Status:** Auditing / follow-up required · **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34) · **Head:** `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`.
+
+Verified on the audited head:
+- Browser smoke workflow passed.
+- Required CI and portable tests passed.
+- All 12 test shards passed.
+- No PR review submissions or inline review threads were present at audit time.
+
+Remaining before Phase 1 can be considered complete:
+- Validate individual camera-shot records and `smartTracking` configuration in imported scene JSON.
+- Prevent a missing declared target from silently resolving to an arbitrary first actor (coordinate with stacked PR #33).
+- Review cache-path temporary allocations and measure performance on Android.
+- Add end-to-end manual preset override coverage and animated/skinned target lifecycle tests.
+- Re-run all checks after any fixes and update the evidence.
+
+PR #34 remains a draft and is not authorized for merge. No deployment or APK build is authorized.
