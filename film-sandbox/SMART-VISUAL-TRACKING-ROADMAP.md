@@ -113,7 +113,6 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - Phase 1 implementation is merged through PR #34; see the merge record at the end of this document.
 - The old Phase 1 review checklist below is historical and is not a current list of outstanding PR #34 blockers.
 
-
 ## Phase 2 — Facial and rig-anchor tracking
 
 **Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Previously checked documentation head `4a3d7026b860b6ee3604fb646ac8c5a0ab40bb13` passed source tests and package build, but CI run [48376779969](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779969) failed the roadmap formatting check. Browser smoke run [48376779932](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779932) failed at the imported-prop animation assertion in `film-sandbox/tests/smoke.spec.mjs:514`; the same assertion exists on `main`. The current branch head includes further documentation corrections and awaits fresh validation.
