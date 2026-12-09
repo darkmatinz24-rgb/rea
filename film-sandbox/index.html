@@ -219,6 +219,14 @@
               <i aria-hidden="true"></i>
             </label>
             <div id="smart-tracking-fields">
+              <label class="field-label" for="smart-tracking-anchor">FRAMING TARGET</label>
+              <select id="smart-tracking-anchor" class="studio-select">
+                <option value="body">Full body</option>
+                <option value="head">Head</option>
+                <option value="face">Face center</option>
+                <option value="eyes">Eyes</option>
+              </select>
+              <small class="hint-text">Head and face anchors are discovered from the character rig. Missing anchors fall back to full-body framing.</small>
               <div class="range-head">
                 <strong>FRAMING MARGIN</strong>
                 <output id="smart-tracking-margin-value">1.20×</output>
