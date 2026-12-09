@@ -100,6 +100,18 @@ test("dialogue cue validation rejects ambiguous or unsafe actor references", () 
     expect(() => validateDialogueCues([malformed], options)).toThrow();
   }
 
+  expect(() =>
+    validateDialogueCues([{ ...valid, listenerActorId: "" }], options),
+  ).toThrow(/listener actor ID must be non-empty/);
+
+  // Default fades scale down for short cues; explicit fades remain validated.
+  const shortCue = validateDialogueCues(
+    [{ ...valid, end: 0.3 }],
+    options,
+  )[0];
+  expect(shortCue.transitionIn).toBeCloseTo(0.15, 5);
+  expect(shortCue.transitionOut).toBeCloseTo(0.15, 5);
+
   // A cue cannot spend more time transitioning in/out than it exists.
   expect(() =>
     validateDialogueCues(
