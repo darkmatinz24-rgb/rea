@@ -30,8 +30,8 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
     if (ids.has(id)) fail('ID "' + id + '" is duplicated.');
     ids.add(id);
 
-    const start = Number(cue.start);
-    const end = Number(cue.end);
+    const start = cue.start;
+    const end = cue.end;
     if (
       !Number.isFinite(start) ||
       !Number.isFinite(end) ||
@@ -49,7 +49,11 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
       fail('"' + id + '" references a missing speaker actor.');
 
     const listenerActorId =
-      cue.listenerActorId == null ? null : String(cue.listenerActorId).trim();
+      cue.listenerActorId == null
+        ? null
+        : typeof cue.listenerActorId === "string"
+          ? cue.listenerActorId.trim()
+          : fail('"' + id + '" listener actor ID must be a string.');
     if (
       LISTENER_COVERAGE_TYPES.has(cue.coverage) &&
       (!listenerActorId || !knownActors.has(listenerActorId))
@@ -67,12 +71,14 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
     )
       fail('"' + id + '" has an invalid listener actor reference.');
 
-    const priority = cue.priority === undefined ? 0 : Number(cue.priority);
+    const priority = cue.priority === undefined ? 0 : cue.priority;
     if (!Number.isInteger(priority) || priority < 0 || priority > 100)
       fail('"' + id + '" priority must be an integer from 0 to 100.');
 
-    const transitionIn = Number(cue.transitionIn ?? 0.25);
-    const transitionOut = Number(cue.transitionOut ?? 0.25);
+    const transitionIn =
+      cue.transitionIn === undefined ? 0.25 : cue.transitionIn;
+    const transitionOut =
+      cue.transitionOut === undefined ? 0.25 : cue.transitionOut;
     if (
       !Number.isFinite(transitionIn) ||
       !Number.isFinite(transitionOut) ||
@@ -84,6 +90,8 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
       fail(
         '"' + id + '" transition durations must be between 0 and 3 seconds.',
       );
+    if (transitionIn + transitionOut > end - start)
+      fail('"' + id + '" transition durations cannot exceed the cue interval.');
 
     return {
       ...cue,
@@ -113,7 +121,7 @@ export function resolveDialogueCue(cues, time) {
         (a, b) =>
           b.priority - a.priority ||
           b.start - a.start ||
-          a.id.localeCompare(b.id),
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       )[0] || null
   );
 }
