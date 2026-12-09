@@ -292,17 +292,17 @@ Anticipate short-term movement to preserve cinematic lead room and reduce reacti
 
 Every phase must add tests for its own behaviour and retain these regression guarantees:
 
-| Area | Required guarantee |
-| --- | --- |
-| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour. |
-| Target authority | Declared shot targets are not silently replaced by editor selection. |
-| Manual control | Manual camera input and Director Mode remain usable and authoritative. |
-| REC | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
-| Timeline | Playback, pause, seek, and replay produce stable authored results. |
-| Mobile performance | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced. |
-| Missing data | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics. |
-| Responsive framing | Portrait/narrow and landscape/wide viewports are covered. |
-| Camera continuity | Shot changes and target loss do not create camera fights, snapping, or oscillation. |
+| Area                   | Required guarantee                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| Backward compatibility | Scenes without Smart Visual Tracking retain prior behaviour.                                      |
+| Target authority       | Declared shot targets are not silently replaced by editor selection.                              |
+| Manual control         | Manual camera input and Director Mode remain usable and authoritative.                            |
+| REC                    | Director controls remain visible/usable to the operator but are excluded from the recorded scene. |
+| Timeline               | Playback, pause, seek, and replay produce stable authored results.                                |
+| Mobile performance     | Expensive geometry/rig work is bounded and no avoidable per-frame scans are introduced.           |
+| Missing data           | Missing actors, anchors, props, or events produce safe fallbacks and diagnostics.                 |
+| Responsive framing     | Portrait/narrow and landscape/wide viewports are covered.                                         |
+| Camera continuity      | Shot changes and target loss do not create camera fights, snapping, or oscillation.               |
 
 ## Delivery sequence and branch policy
 
