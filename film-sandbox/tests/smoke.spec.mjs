@@ -1548,6 +1548,51 @@ test("Character IK targets solve limb chains and pose keyframes interpolate", as
   expect(result.handMoved).toBeGreaterThan(0.001);
 });
 
+test("Viewport IK gizmo drags an enabled hand target in world space", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.waitForFunction(
+    () => window.__filmSandboxDebug?.actors?.size >= 2,
+  );
+  await page.locator('[data-tab="actors"]').click();
+  await page.locator("#ik-target-limb").selectOption("leftHand");
+  await page.locator("#ik-enable-target").click();
+  await expect(page.locator("#ik-viewport-toggle")).toBeEnabled();
+  await page.locator("#ik-viewport-toggle").click();
+
+  const result = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const control = d.ikTransformControls;
+    const proxy = d.ikTargetProxy;
+    const before = [...actor.ikTargets.leftHand];
+    proxy.position.x += 0.25;
+    control.dispatchEvent({ type: "objectChange" });
+    const after = actor.ikTargets.leftHand;
+    return {
+      visible: control.visible,
+      enabled: control.enabled,
+      attached: control.object === proxy,
+      deltaX: after[0] - before[0],
+      targetMatchesProxy: Math.abs(after[0] - proxy.position.x) < 1e-6,
+      directorMode: d.directorMode,
+    };
+  });
+
+  expect(result.visible).toBe(true);
+  expect(result.enabled).toBe(true);
+  expect(result.attached).toBe(true);
+  expect(result.directorMode).toBe(true);
+  expect(result.deltaX).toBeCloseTo(0.25, 5);
+  expect(result.targetMatchesProxy).toBe(true);
+  await expect(page.locator("#ik-viewport-toggle")).toHaveText(
+    "Hide Viewport Gizmo",
+  );
+});
+
 test("Imported animation clip, playback position, loop and pause state persist across reload", async ({
   page,
 }) => {
