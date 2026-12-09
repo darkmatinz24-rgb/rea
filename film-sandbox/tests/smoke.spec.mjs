@@ -124,7 +124,6 @@ test("dialogue cue validation rejects ambiguous or unsafe actor references", () 
   ).toThrow(/cannot exceed the cue interval/);
 });
 
-
 function minimalGlb() {
   const positions = Buffer.alloc(68);
   [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((value, index) =>
