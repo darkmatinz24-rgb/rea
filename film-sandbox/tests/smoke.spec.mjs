@@ -1328,36 +1328,52 @@ test("Viewport taps select characters and attach the scene transform gizmo", asy
   await page.locator('[data-tab="director"]').click();
   await page.locator("#director-mode-toggle").click();
 
-  const selected = await page.evaluate(() => {
+  const point = await page.evaluate(() => {
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
     actor.model.updateWorldMatrix(true, true);
-    const center = new d.THREE.Box3()
-      .setFromObject(actor.model)
-      .getCenter(new d.THREE.Vector3())
-      .project(d.camera);
+    const bounds = new d.THREE.Box3().setFromObject(actor.model);
+    const center = bounds.getCenter(new d.THREE.Vector3()).project(d.camera);
     const rect = d.renderer.domElement.getBoundingClientRect();
-    d.raycastStage({
-      target: d.renderer.domElement,
-      button: 0,
-      clientX: rect.left + ((center.x + 1) * rect.width) / 2,
-      clientY: rect.top + ((1 - center.y) * rect.height) / 2,
-    });
     return {
-      selected: d.selectedSceneObject === actor.model,
-      gizmoAttached: d.transformControls.object === actor.model,
-      gizmoVisible: d.transformControls.visible,
+      x: rect.left + ((center.x + 1) * rect.width) / 2,
+      y: rect.top + ((1 - center.y) * rect.height) / 2,
+      projected: center.z >= -1 && center.z <= 1,
+      boundsEmpty: bounds.isEmpty(),
+      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+    };
+  });
+  expect(point.projected, JSON.stringify(point)).toBe(true);
+  expect(point.boundsEmpty).toBe(false);
+  await page.mouse.click(point.x, point.y);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const d = window.__filmSandboxDebug;
+        const actor = d.actors.get("hero1");
+        return (
+          d.selectedSceneObject === actor.model &&
+          d.transformControls.object === actor.model &&
+          d.transformControls.visible
+        );
+      }),
+    )
+    .toBe(true);
+
+  const selected = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    return {
       actorTarget: document.querySelector("#animation-target").value,
       actorRowActive: document
         .querySelector("#actor-list .actor-choice.active")
         ?.textContent,
+      selectedLabel: document.querySelector("#selected-object-label")?.textContent,
     };
   });
-  expect(selected.selected, JSON.stringify(selected)).toBe(true);
-  expect(selected.gizmoAttached, JSON.stringify(selected)).toBe(true);
-  expect(selected.gizmoVisible, JSON.stringify(selected)).toBe(true);
   expect(selected.actorTarget).toBe("actor:hero1");
   expect(selected.actorRowActive).toBeTruthy();
+  expect(selected.selectedLabel).toContain("Character selected");
 });
 
 test("Physics drop control visibly drops a prop and zero gravity remains zero", async ({
