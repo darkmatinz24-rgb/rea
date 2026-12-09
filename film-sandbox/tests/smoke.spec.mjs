@@ -289,6 +289,49 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     "1.0s · speedRamp",
   );
   await page.locator("#scene-apply").click();
+  const dialogueValidation = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const scene = structuredClone(d.shot);
+    scene.dialogueCues = [
+      {
+        id: "opening-speaker",
+        start: 0,
+        end: 2,
+        speakerActorId: scene.actors[0].id,
+        coverage: "speaker",
+      },
+      {
+        id: "listener-reaction",
+        start: 1,
+        end: 3,
+        speakerActorId: scene.actors[0].id,
+        listenerActorId: scene.actors[1].id,
+        coverage: "reaction",
+        priority: 1,
+      },
+    ];
+    const validated = d.validateSceneDraft(scene);
+    const invalid = structuredClone(scene);
+    invalid.dialogueCues[0].speakerActorId = "not-a-scene-actor";
+    let invalidTargetRejected = false;
+    try {
+      d.validateSceneDraft(invalid);
+    } catch {
+      invalidTargetRejected = true;
+    }
+    return {
+      count: validated.dialogueCues.length,
+      atStart: d.resolveDialogueCue(validated.dialogueCues, 0)?.id,
+      overlap: d.resolveDialogueCue(validated.dialogueCues, 1)?.id,
+      invalidTargetRejected,
+    };
+  });
+  expect(dialogueValidation).toEqual({
+    count: 2,
+    atStart: "opening-speaker",
+    overlap: "listener-reaction",
+    invalidTargetRejected: true,
+  });
   expect(
     await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
   ).toMatchObject({
