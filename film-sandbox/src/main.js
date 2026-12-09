@@ -1816,13 +1816,16 @@ function initSceneEditor() {
       showToast("Could not read camera shots: " + error.message);
     }
   };
-  document.querySelector("#smart-tracking-enabled").onchange = updateSmartTrackingDraft;
+  document.querySelector("#smart-tracking-enabled").onchange =
+    updateSmartTrackingDraft;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
     input.oninput = () => {
       const min = document.querySelector("#smart-tracking-min");
       const max = document.querySelector("#smart-tracking-max");
-      if (input === min && Number(max.value) < Number(min.value)) max.value = min.value;
-      if (input === max && Number(max.value) < Number(min.value)) max.value = min.value;
+      if (input === min && Number(max.value) < Number(min.value))
+        max.value = min.value;
+      if (input === max && Number(max.value) < Number(min.value))
+        max.value = min.value;
       updateSmartTrackingDraft();
     };
   });
