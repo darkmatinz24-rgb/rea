@@ -13,10 +13,13 @@ on:
       - "feature/film-sandbox-phase-10b-simulation-sync-rebased"
       - "feature/film-sandbox-viewport-ik-gizmo"
       - "work/film-sandbox-smart-visual-tracking-20261209"
+      - "work/film-sandbox-rig-anchor-tracking-20261209"
     paths:
       - "film-sandbox/index.html"
       - "film-sandbox/README.md"
       - "film-sandbox/src/main.js"
+      - "film-sandbox/src/rig-anchors.js"
+      - "film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md"
       - "film-sandbox/src/animation-retargeting.js"
       - "film-sandbox/src/physics-engine.js"
       - "film-sandbox/tests/smoke.spec.mjs"
@@ -37,7 +40,7 @@ concurrency:
 
 jobs:
   format:
-    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation' || github.ref_name == 'feature/film-sandbox-character-pose-surface-placement' || github.ref_name == 'feature/film-sandbox-phase-10a5-animation-final' || github.ref_name == 'feature/film-sandbox-phase-10a6-animation-authoring' || github.ref_name == 'feature/film-sandbox-phase-10a8-unified-animation-timeline' || github.ref_name == 'feature/film-sandbox-viewport-ik-gizmo' || github.ref_name == 'work/film-sandbox-smart-visual-tracking-20261209') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation' || github.event.pull_request.head.ref == 'feature/film-sandbox-character-pose-surface-placement' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a5-animation-final' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a6-animation-authoring' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a8-unified-animation-timeline' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10b-simulation-sync-rebased' || github.event.pull_request.head.ref == 'feature/film-sandbox-viewport-ik-gizmo' || github.event.pull_request.head.ref == 'work/film-sandbox-smart-visual-tracking-20261209')
+    if: github.event_name == 'push' && (github.ref_name == 'feature/film-sandbox-phase-8-cinematic-staging' || github.ref_name == 'feature/film-sandbox-phase-9-placement-physics' || github.ref_name == 'feature/film-sandbox-phase-10-physics-foundation' || github.ref_name == 'feature/film-sandbox-character-pose-surface-placement' || github.ref_name == 'feature/film-sandbox-phase-10a5-animation-final' || github.ref_name == 'feature/film-sandbox-phase-10a6-animation-authoring' || github.ref_name == 'feature/film-sandbox-phase-10a8-unified-animation-timeline' || github.ref_name == 'feature/film-sandbox-viewport-ik-gizmo' || github.ref_name == 'work/film-sandbox-smart-visual-tracking-20261209' || github.ref_name == 'work/film-sandbox-rig-anchor-tracking-20261209') || github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/film-sandbox-phase-8-cinematic-staging' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-9-placement-physics' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10-physics-foundation' || github.event.pull_request.head.ref == 'feature/film-sandbox-character-pose-surface-placement' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a5-animation-final' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a6-animation-authoring' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10a8-unified-animation-timeline' || github.event.pull_request.head.ref == 'feature/film-sandbox-phase-10b-simulation-sync-rebased' || github.event.pull_request.head.ref == 'feature/film-sandbox-viewport-ik-gizmo' || github.event.pull_request.head.ref == 'work/film-sandbox-smart-visual-tracking-20261209' || github.event.pull_request.head.ref == 'work/film-sandbox-rig-anchor-tracking-20261209')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,9 +55,9 @@ jobs:
       - name: Install pinned formatter
         run: npm install --prefix film-sandbox --no-save --no-audit --no-fund --package-lock=false oxfmt@0.80.0
       - name: Format Phase 8 files
-        run: npx --prefix film-sandbox oxfmt --write film-sandbox/README.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css
+        run: npx --prefix film-sandbox oxfmt --write film-sandbox/README.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/rig-anchors.js film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css
       - name: Verify formatting
-        run: npx --prefix film-sandbox oxfmt --check film-sandbox/README.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css
+        run: npx --prefix film-sandbox oxfmt --check film-sandbox/README.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/rig-anchors.js film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css
       - name: Commit formatting changes
         env:
           BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
