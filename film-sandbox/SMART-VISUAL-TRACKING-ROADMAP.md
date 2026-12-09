@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status:** Roadmap / design specification. Phase 1 implementation is in draft PR #34 and remains under validation. Later phases are not implemented or authorized by this document.
+**Status:** Roadmap / design specification. Phase 1 implementation is in draft PR #34. The latest recorded browser suite passed 17/17 and required CI checks passed; follow-up review identified a mobile hierarchy-traversal optimization and additional acceptance coverage now being addressed. Later phases are not implemented or authorized by this document.
 
 ## Product objective
 
@@ -79,7 +79,7 @@ Expose only controls relevant to the selected shot/module. Show unavailable rig 
 
 ## Phase 1 — Adaptive single-subject framing
 
-**Status:** Implemented in draft PR #34; validation currently failing. Do not mark complete until the failures are fixed and the full required checks pass.
+**Status:** Implemented in draft PR #34; initial browser suite passed 17/17 and required CI checks passed. Follow-up review remains open for mobile traversal optimization and additional edge-case regression coverage. Do not mark complete until those follow-up checks pass.
 
 ### Goal
 
@@ -108,11 +108,11 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - The browser regression suite covers normal movement, target priority, viewport changes, manual override, and editor control interaction.
 - All relevant CI, browser, and formatting checks pass.
 
-### Current blockers
+### Remaining review items
 
-- Regression assertion reports excessive target error after the actor moves.
-- The editor enable control is not clickable in Playwright because the decorative switch element intercepts pointer events.
-- These are implementation/test defects to resolve; a longer test timeout is not a substitute for fixing the click target.
+- Avoid recursively updating the complete actor hierarchy on every tracking frame; cache hits should update only the actor root/ancestors, with descendant matrices refreshed during the throttled bounds measurement.
+- Add direct regression coverage for declared-target authority when a different actor is selected, manual camera override and manual REC priority, viewport/FOV adaptation, and safe fallback/transform edge cases.
+- Re-run the browser suite and required CI checks on the final PR head. The earlier target-error and editor-click failures were resolved and are no longer current blockers.
 
 ## Phase 2 — Facial and rig-anchor tracking
 
