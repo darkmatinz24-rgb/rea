@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34. Phase 2 — facial and rig-anchor tracking — remains isolated in draft PR #35; the corrected head has passing browser smoke, CI, and formatter checks, with final code review pending. Phase 3's first dialogue-cue data slice is being developed independently in draft PR #36 on the Phase 1 baseline; it does not include or depend on Phase 2 rig-anchor code. Phase 3 camera coverage integration and authoring UI remain outstanding.
+**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 — facial and rig-anchor tracking — remains isolated in open draft PR #35; its current head passed CI and browser smoke validation. Phase 3 — speaker and reaction tracking — remains isolated in open draft PR #36, based directly on the Phase 1 merge; its deterministic dialogue-cue foundation passed CI and browser smoke validation. Phase 3 does not include or depend on PR #35. Camera coverage integration and authoring UI are not implemented yet. Both PRs remain unmerged; automated checks do not replace code review.
 
 ## Product objective
 
@@ -108,27 +108,27 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 - The browser regression suite covers normal movement, target priority, viewport changes, manual override, and editor control interaction.
 - All relevant CI, browser, and formatting checks pass.
 
-### Remaining review items
+### Validation status
 
-- Avoid recursively updating the complete actor hierarchy on every tracking frame; cache hits should update only the actor root/ancestors, with descendant matrices refreshed during the throttled bounds measurement.
-- Add direct regression coverage for declared-target authority when a different actor is selected, manual camera override and manual REC priority, viewport/FOV adaptation, and safe fallback/transform edge cases.
-- Re-run the browser suite and required CI checks on the final PR head. The earlier target-error and editor-click failures were resolved and are no longer current blockers.
+- Phase 1 implementation is merged through PR #34; see the merge record at the end of this document.
+- The old Phase 1 review checklist below is historical and is not a current list of outstanding PR #34 blockers.
+
 
 ## Phase 2 — Facial and rig-anchor tracking
 
-**Status:** Implemented in draft PR #35 on the merged Phase 1 baseline. The corrected head `cedb8a8a48ffa5c9cff357f2f67b31824d8b6f88` passed browser smoke, CI, and formatter checks; final independent code review remains pending.
+**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Current checked head: `e1cb8df29eeb0f6e68eb03c6e99da5e7dabbc344`. CI workflow run [48354296577](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354296577) and browser smoke run [48354295234](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354295234) completed successfully. Formatter jobs were not run in that validation set. Independent code review and the documented polish observations remain outstanding; the PR is not merged.
 
 **Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii follow world scale; eye discovery includes `L_Eye` / `R_Eye` aliases. No facial recognition, emotion inference, AI service, or cloud processing.
 
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
-### Review correction log — 2026-12-09
+### Implementation and review notes — 2026-12-09
 
-- Replaced head-bone-pivot framing with a head-local-up offset toward the skull centre.
-- Made semantic anchor framing radii scale-aware using the selected rig bone's world scale.
-- Added common left/right eye aliases, including `L_Eye` and `R_Eye`.
-- Replaced permissive loaded-rig assertions with required head-anchor availability, finite anchor coordinates, camera-target alignment, scale behavior, and alias coverage.
-- Browser smoke validation on code head `378344e`: **27/27 passed**. The final formatting-only commit retained the dynamic anchor-motion regression; fresh browser and CI validation is required on the formatted head. No merge or deployment is authorized by this status.
+- Rig anchors are discovered once during actor setup; runtime tracking resolves only the selected anchor and its ancestor chain.
+- Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii account for world scale; common eye aliases include `L_Eye` and `R_Eye`.
+- Missing anchors fall back to full-body framing rather than failing the shot.
+- Review observations to verify before merge: refresh diagnostics when a shot target finishes loading after the editor is open, and ensure the unavailable-anchor status message clears when the user returns to full-body framing.
+- Current CI and browser smoke runs are green; these are review/polish observations, not claims of failing automated checks.
 
 ### Goal
 
@@ -162,7 +162,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** The first isolated dialogue-cue data slice is in draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge. It does not depend on Phase 2; rig anchors are an optional future enhancement only after PR #35 is independently reviewed and merged. Camera coverage integration and authoring UI are not implemented yet.
+**Status:** The first isolated dialogue-cue data slice is in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge. Its current head passed CI workflow run [48355300003](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355300003) and browser smoke run [48355299759](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355299759). It does not depend on Phase 2 or import PR #35 code. Camera coverage integration and authoring UI are not implemented yet.
 
 **Dependencies:** Shared target resolver, Phase 1 composition, and an explicit dialogue/event source. Phase 2 anchors are optional, not a prerequisite.
 
@@ -298,14 +298,23 @@ Every phase must add tests for its own behaviour and retain these regression gua
 2. Review and stabilize the shared target/composition/override interfaces before Phase 2 implementation.
 3. Implement one phase at a time against the same shared camera authority.
 4. Design later phases in parallel only when the design does not modify active implementation files or contracts.
-5. Keep each implementation isolated in its own branch/PR, based on the reviewed predecessor branch. Avoid parallel branches that both rewrite camera update logic or the shot schema.
-6. Validate the complete stacked feature set before considering merge. No merge or deployment is implied by this roadmap.
+5. Keep each implementation isolated in its own branch/PR and base it on the actual prerequisite commit, not automatically on the latest open PR. Phase 3's declared prerequisite is the Phase 1 merge, so it must remain independently buildable without Phase 2.
+6. When PRs touch shared files, reconcile imports, tests, README, and roadmap content explicitly; file overlap alone is not proof of a semantic conflict.
+7. Validate each PR on its final head and revalidate any reconciled result. No merge or deployment is implied by this roadmap.
 
 ## Explicit non-goals for this roadmap
 
 This roadmap does not authorize Smart Director, automatic shot selection, general-purpose scene understanding, motion capture, lip-sync, facial performance generation, camera obstacle avoidance, or automatic editing. Those may be evaluated separately after the tracking foundation is stable.
 
-## PR #34 implementation and validation log — 2026-12-09
+## Phase 1 merge record — 2026-12-09
+
+**PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
+**Merge commit:** `581118a2a5041e58f6ab45350d032397f74af1e0`
+
+Phase 1 adaptive single-subject framing is merged into `main`. It provides per-shot opt-in tracking, declared-target resolution, cached/throttled actor bounds, viewport/FOV-aware framing, configurable margins and distance limits, smooth following, and manual camera/manual REC priority. PR #33's camera execution foundation was included in the Phase 1 merge.
+
+The merge record supersedes older branch notes that described PR #34 as open or awaiting validation. Subsequent phases remain separate PRs and are not merged by this documentation update.
+ — 2026-12-09
 
 **Current implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
