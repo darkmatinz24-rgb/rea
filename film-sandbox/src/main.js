@@ -3896,49 +3896,51 @@ function smartTrackingConfig() {
     : null;
 }
 function getSmartTrackingBounds(actor, now = performance.now()) {
-  const cached = smartTrackingBoundsCache.get(actor);
-  // Measuring a skinned hierarchy every render frame is expensive on mobile.
-  // Refresh at 5 Hz; actor root motion is still reflected in the cached center.
-  if (cached && now - cached.measuredAt < 200) {
-    actor.model.updateWorldMatrix(true, true);
-    const center = cached.localCenter
-      .clone()
-      .applyMatrix4(actor.model.matrixWorld);
-    const scale = actor.model.getWorldScale(new THREE.Vector3());
-    const maxScale = Math.max(
-      Math.abs(scale.x),
-      Math.abs(scale.y),
-      Math.abs(scale.z),
-      0.001,
-    );
-    return { center, radius: cached.radius * maxScale };
-  }
   actor.model.updateWorldMatrix(true, true);
-  const bounds = new THREE.Box3().setFromObject(actor.model, true);
-  if (bounds.isEmpty()) {
-    const center = actor.model
-      .getWorldPosition(new THREE.Vector3())
-      .add(new THREE.Vector3(0, 1.15, 0));
-    smartTrackingBoundsCache.set(actor, {
-      localCenter: actor.model.worldToLocal(center.clone()),
-      radius: 0.9,
-      measuredAt: now,
-    });
-    return { center, radius: 0.9 };
-  }
-  const worldCenter = bounds.getCenter(new THREE.Vector3());
-  const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-  const localCenter = actor.model.worldToLocal(worldCenter.clone());
   const scale = actor.model.getWorldScale(new THREE.Vector3());
-  const maxScale = Math.max(
+  const rootScale = Math.max(
     Math.abs(scale.x),
     Math.abs(scale.y),
     Math.abs(scale.z),
     0.001,
   );
-  const radius = Math.max(0.35, sphere.radius / maxScale);
-  smartTrackingBoundsCache.set(actor, { localCenter, radius, measuredAt: now });
-  return { center: worldCenter, radius: sphere.radius };
+  const cached = smartTrackingBoundsCache.get(actor);
+  // Measuring a skinned hierarchy every render frame is expensive on mobile.
+  // Cache the measured world-space center and carry it through the actor root's
+  // transform delta. A skinned mesh's bounds center is pose-dependent, so
+  // converting it to model-local space is not a reliable cache representation.
+  if (cached && now - cached.measuredAt < 200) {
+    const previousRootInverse = cached.rootMatrixWorld.clone().invert();
+    const rootDelta = actor.model.matrixWorld
+      .clone()
+      .multiply(previousRootInverse);
+    const center = cached.worldCenter.clone().applyMatrix4(rootDelta);
+    return {
+      center,
+      radius: cached.radius * (rootScale / cached.rootScale),
+    };
+  }
+
+  const bounds = new THREE.Box3().setFromObject(actor.model, true);
+  let center;
+  let radius;
+  if (bounds.isEmpty()) {
+    center = actor.model
+      .getWorldPosition(new THREE.Vector3())
+      .add(new THREE.Vector3(0, 1.15, 0));
+    radius = 0.9;
+  } else {
+    center = bounds.getCenter(new THREE.Vector3());
+    radius = Math.max(0.35, bounds.getBoundingSphere(new THREE.Sphere()).radius);
+  }
+  smartTrackingBoundsCache.set(actor, {
+    worldCenter: center.clone(),
+    radius,
+    rootMatrixWorld: actor.model.matrixWorld.clone(),
+    rootScale,
+    measuredAt: now,
+  });
+  return { center, radius };
 }
 function updateSmartTrackingCamera(actor, config, dt) {
   const { center, radius } = getSmartTrackingBounds(actor);
