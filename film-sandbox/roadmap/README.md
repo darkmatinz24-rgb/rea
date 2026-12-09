@@ -9,7 +9,7 @@ Treat every external proposal as a proposal, not an implementation instruction. 
 - Production baseline for camera work: `f1fa7ded1567faf877596c56504e959f066b95e3` (`baseline/film-sandbox-production-20261209`).
 - PR #32 is merged at this baseline: Manual Performance mode records time-sampled actor transforms, rig-bone rotations, prop transforms and camera position/orientation/FOV. Directing UI stays usable; video captures the Three.js stage canvas only. JSON/timeline playback remains separate.
 - PR #33 is open, draft and unmerged: scripted camera-shot execution against declared targets, timeline evaluation/seeking, trackless Free Orbit and shot-transition preset application.
-- PR #34 is open, draft and unmerged, stacked on PR #33. Latest audited head: `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`. Browser smoke, required CI, portable tests and all 12 test shards passed on this head. Phase 1 remains **Auditing / follow-up required**: malformed camera-shot validation, missing-target fallback inherited from PR #33, cache allocation review, end-to-end manual override coverage and Android device profiling remain outstanding. See the [SVT Phase 1 audit README](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-1-adaptive-framing/film-sandbox/roadmap/tracking/README.md).
+- PR #34 is open, draft and unmerged, stacked on PR #33. Latest audited head: `dfe83870e7db90502acf8cb3ca7b9ff274dc80c8` (two hardening commits after `825d9e1`). The preceding head passed browser smoke, required CI, portable tests and all 12 test shards. New browser smoke and CI runs are in progress for the latest head. Phase 1 remains **In progress**: malformed camera-shot validation, missing-target fallback inherited from PR #33, cache allocation review, end-to-end manual override coverage and Android device profiling remain outstanding. See the [SVT Phase 1 audit README](https://github.com/darkmatinz24-rgb/rea/blob/docs/film-sandbox-tracking-phase-1-adaptive-framing/film-sandbox/roadmap/tracking/README.md).
 - The current Smart Visual Tracking specification is on PR #34 at `film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md`.
 
 ## Full roadmap
@@ -137,3 +137,10 @@ Remaining before Phase 1 can be considered complete:
 - Re-run all checks after any fixes and update the evidence.
 
 PR #34 remains a draft and is not authorized for merge. No deployment or APK build is authorized.
+
+
+Latest PR #34 implementation commits:
+- `e7b6730cb9069be15339a092afdae8054f46a5b0`: camera-shot/tracking configuration validation and safe missing-target handling.
+- `dfe83870e7db90502acf8cb3ca7b9ff274dc80c8`: regression tests for malformed configuration and unresolved declared targets.
+
+The latest-head browser smoke and CI workflows are currently running. Previous-head passing checks are recorded in the Phase 1 README; they are not treated as final evidence for the latest commits.
