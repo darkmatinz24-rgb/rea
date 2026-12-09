@@ -1,14 +1,14 @@
 # Phase 3 — Speaker and Reaction Tracking Design
 
-**Status:** Phase 3 implementation has started on an isolated branch. The first slice adds authored dialogue-cue validation and a pure deterministic timeline resolver; camera integration and authoring UI remain outstanding.
+**Status:** The first Phase 3 slice—authored dialogue-cue validation and a pure deterministic timeline resolver—is implemented and has passed current-head CI and browser smoke validation in draft PR #37. Camera coverage integration, transition/override integration, and authoring UI remain outstanding.
 
-**Baseline:** `main` at `581118a2a5041e58f6ab45350d032397f74af1e0` (Phase 1 / PR #34 merge).
+**Baseline:** Current `main` includes Phase 1 (PR #34) and Phase 2 (PR #35), with Phase 2 merge commit `a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`. The reconciliation branch is based on that merged baseline.
 
-**Isolation rule:** This design is based on the merged Phase 1 baseline only. It does not import, copy, cherry-pick, or depend on code from PR #35. The Phase 3 cue schema and resolver work without Phase 2 anchors. Any later rig-anchor adapter is optional and must wait until PR #35 is independently validated, reviewed, and merged.
+**Isolation rule:** The cue schema and resolver do not import or depend on the Phase 2 rig-anchor API. Phase 2 anchors are available in the baseline but remain an optional later camera-coverage enhancement; Phase 3 must continue to work without them.
 
-## 1. Source audit — what exists on the Phase 1 baseline
+## 1. Source audit — inherited timeline and camera primitives
 
-Inspected `film-sandbox/src/main.js` on `main`:
+Inspected `film-sandbox/src/main.js` on the merged Phase 1 + Phase 2 `main` baseline:
 
 - Scene scripts already contain a time-ordered `events[]` collection. Current validation requires a non-negative `time` and string `type`, and performs additional validation for camera-mode, prop-animation, and unified asset-animation events.
 - `dispatchSceneEvent()` handles one-shot effects and commands including `lightFlash`, `sfx`, `cameraShake`, `cameraMode`, `cameraFOV`, `vfx`, and actor animation/action events.
@@ -46,7 +46,7 @@ Missing, deleted, hidden, or invalid actor IDs must produce a diagnostic and a c
 
 The cue resolver emits a declarative shot intent (target actor(s), coverage type, anchor preference, and transition parameters). It does not mutate camera transforms. A single camera-director/composition path remains the only authority for camera position, orientation, FOV, and orbit target.
 
-Phase 3 should first use only stable Phase 1 target/framing behavior. Head/face/eye anchor preferences may be integrated later through a validated Phase 2 public contract; do not import PR #35 implementation files or couple Phase 3 to its current branch shape.
+The current cue schema and resolver do not call rig-anchor APIs. A later coverage adapter may optionally consume the merged Phase 2 head/face/eye anchors through an explicit stable contract, but the cue layer must remain functional without them.
 
 ### Priority and overrides
 
@@ -83,7 +83,7 @@ Preserve the established order: active manual director operation/manual performa
 
 ## 6. Phase 2 isolation gate
 
-Phase 3 work is based on the Phase 1 merge commit only. No PR #35 source files or commits are imported. The cue schema and resolver are intentionally independent of rig anchors. Phase 2 head/face/eye integration remains blocked until PR #35 independently passes validation and review; if it fails or requires rework, Phase 3 continues without it. Any later Phase 2 integration must be an explicit, separately reviewed adapter, and Phase 3 must remain functional without it.
+The reconciliation branch starts from current `main`, which includes the separately merged Phase 2 implementation. The cue schema and resolver remain independent of rig-anchor APIs and do not import or call them. Any later anchor integration must use an explicit adapter with separate regression coverage, and Phase 3 must remain functional when anchor data is unavailable.
 
 ## 7. First implementation slice
 
@@ -93,4 +93,4 @@ Phase 3 work is based on the Phase 1 merge commit only. No PR #35 source files o
 - Added unit-style Playwright assertions for interval boundaries, deterministic overlap ordering, gaps, duplicate IDs, missing speaker/listener actors, out-of-range intervals, transition bounds, and priority bounds.
 - Added browser smoke coverage proving scene validation accepts valid cues and rejects undeclared actor IDs.
 - Review corrections reject coercible non-numeric values and empty/malformed listener IDs; short cues receive proportionally shorter default fades, explicit fades cannot exceed the cue interval, and overlap tie-breaking does not depend on runtime locale.
-- The strict-validation correction head passed formatter, browser smoke, and CI. The subsequent short-cue/default-fade refinement requires its own fresh checks before the slice is considered fully validated.
+- The final reconciled head `21186f23dcac16dbb74516e63bd009c0039d9bfd` passed current-head CI and browser smoke. CI included source tests, static architecture checks, typed lint, package build, and all 12 test-shard jobs. The dedicated formatter workflows and CodeQL were skipped by change classification, not failed.
