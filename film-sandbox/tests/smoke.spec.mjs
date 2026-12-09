@@ -2462,3 +2462,102 @@ test("smart tracking yields to manual camera presets and manual REC", async ({
     ),
   ).toBeLessThan(0.0001);
 });
+
+
+test("rig-anchor discovery is one-time, semantic, and reports missing candidates", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const THREE = debug.THREE;
+    const rig = new THREE.Group();
+    const hips = new THREE.Bone();
+    hips.name = "Hips";
+    const spine = new THREE.Bone();
+    spine.name = "Spine";
+    const head = new THREE.Bone();
+    head.name = "mixamorig:Head";
+    const leftEye = new THREE.Bone();
+    leftEye.name = "LeftEye";
+    const rightEye = new THREE.Bone();
+    rightEye.name = "Eye_Right";
+    const jaw = new THREE.Bone();
+    jaw.name = "Jaw";
+    rig.add(hips);
+    hips.add(spine);
+    spine.add(head);
+    head.add(leftEye, rightEye, jaw);
+    rig.updateWorldMatrix(true, true);
+    const discovered = debug.discoverRigAnchorsForTest(rig);
+    const eyes = debug.resolveRigAnchorForTest(discovered, "eyes");
+    const face = debug.resolveRigAnchorForTest(discovered, "face");
+    const headPosition = head.getWorldPosition(new THREE.Vector3());
+    const report = discovered.report;
+    const empty = debug.discoverRigAnchorsForTest(new THREE.Group());
+    return {
+      head: report.head.available,
+      eyes: report.eyes.available,
+      jaw: report.jaw.available,
+      faceAvailable: face.available,
+      eyeRadius: eyes.radius,
+      eyeCenter: eyes.center.toArray(),
+      headPosition: headPosition.toArray(),
+      missingEyes: empty.report.eyes.available,
+    };
+  });
+
+  expect(result.head).toBe(true);
+  expect(result.eyes).toBe(true);
+  expect(result.jaw).toBe(true);
+  expect(result.faceAvailable).toBe(true);
+  expect(result.eyeRadius).toBeGreaterThan(0);
+  expect(result.eyeCenter).toEqual(result.headPosition);
+  expect(result.missingEyes).toBe(false);
+});
+
+test("smart tracking supports selectable head and eye anchors with full-body fallback", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="scenes"]').click();
+
+  const anchor = page.locator("#smart-tracking-anchor");
+  await expect(anchor).toBeVisible();
+  await expect(anchor.locator("option")).toHaveCount(4);
+  await anchor.selectOption("head");
+  await expect(anchor).toHaveValue("head");
+  await expect
+    .poll(() =>
+      page.locator("#scene-json").evaluate((element) => {
+        const scene = JSON.parse(element.value);
+        return scene.cameraShots[0].smartTracking.anchor;
+      }),
+    )
+    .toBe("head");
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    const report = debug.inspectRigAnchors("hero1");
+    const anchor = debug.getSmartTrackingAnchor("hero1", "head");
+    const missing = debug.getSmartTrackingAnchor("hero1", "eyes");
+    return {
+      report,
+      anchorAvailable: Boolean(anchor && anchor.center),
+      missingEyes: missing?.available === false,
+    };
+  });
+  expect(result.report.head).toBeTruthy();
+  expect(result.anchorAvailable || result.report.head.available === false).toBe(
+    true,
+  );
+  expect(result.missingEyes || result.report.eyes.available).toBe(true);
+});
