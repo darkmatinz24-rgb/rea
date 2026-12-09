@@ -143,4 +143,7 @@ Latest PR #34 implementation commits:
 The latest-head browser smoke and CI workflows are currently running. Previous-head passing checks are recorded in the Phase 1 README; they are not treated as final evidence for the latest commits.
 
 
-Latest PR #34 implementation head: `b7fa9e25bd3c634ac21ac192633e2f7a5b7c6822`. Work completed since the initial audit includes imported-shot validation, safe missing-target behavior, visible target-loss/recovery diagnostics, reusable tracking scratch objects and additional regression tests. Browser smoke passed 22/22 on the earlier head `8695aa3`; the newest target lifecycle test and latest CI checks remain pending. The Phase 1 README contains the full commit-by-commit log and acceptance status.
+Latest PR #34 implementation head: `f2bc4e48347daee0b8cc7fc836b454cc95ec8143`. Work completed since the initial audit includes imported-shot validation, safe missing-target behavior, visible target-loss/recovery diagnostics, reusable tracking scratch objects and additional regression tests. Browser smoke passed 22/22 on the earlier head `8695aa3`; the newest target lifecycle test and latest CI checks remain pending. The Phase 1 README contains the full commit-by-commit log and acceptance status.
+
+
+Additional PR #34 hardening on `f2bc4e48347daee0b8cc7fc836b454cc95ec8143`: tracking now reports target disappearance/recovery, and imported-shot validation now matches runtime defaults when a configured minimum camera distance exceeds the default maximum. Regression coverage for both is included; final browser and CI/format validation is pending.
