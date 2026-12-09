@@ -319,4 +319,3 @@ This roadmap does not authorize Smart Director, automatic shot selection, genera
 2. Confirm CI/static checks on the formatted head.
 3. Complete Android portrait/landscape performance profiling; this has not been performed in CI.
 4. Only then mark Phase 1 ready for review. Do not merge or deploy as part of this phase without explicit authorization.
-
