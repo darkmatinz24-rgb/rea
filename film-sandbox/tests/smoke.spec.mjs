@@ -1953,9 +1953,14 @@ test("smart visual tracking adaptively frames and follows its declared subject",
           const debug = window.__filmSandboxDebug;
           const actor = debug.actors.get("hero1");
           debug.updateTrackingCamera(1);
-          const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+          const bounds = new debug.THREE.Box3().setFromObject(
+            actor.model,
+            true,
+          );
           const center = bounds.getCenter(new debug.THREE.Vector3());
-          return debug.getSmartTrackingBounds("hero1").center.distanceTo(center);
+          return debug
+            .getSmartTrackingBounds("hero1")
+            .center.distanceTo(center);
         }),
       { timeout: 1500, intervals: [50, 100, 150] },
     )
