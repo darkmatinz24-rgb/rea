@@ -2261,9 +2261,13 @@ test("scene validation rejects malformed camera-shot and smart-tracking data", a
 
   expect(result.nullShot).toContain("must be an object");
   expect(result.invalidRange).toContain("valid start and end");
-  expect(result.invalidTrackingType).toContain("boolean or configuration object");
+  expect(result.invalidTrackingType).toContain(
+    "boolean or configuration object",
+  );
   expect(result.invalidMargin).toContain("margin must be between");
-  expect(result.invalidDistanceOrder).toContain("maxDistance must be at least");
+  expect(result.invalidDistanceOrder).toContain(
+    "maxDistance must be at least",
+  );
 });
 
 test("missing declared camera target does not silently switch to another actor", async ({
