@@ -51,7 +51,9 @@ export function discoverRigAnchors(model, bones = []) {
     available: Boolean(candidate),
     confidence: candidate?.confidence || 0,
     boneName: candidate?.bone?.name || null,
-    reason: candidate ? "Matched rig bone metadata" : "No compatible rig bone found",
+    reason: candidate
+      ? "Matched rig bone metadata"
+      : "No compatible rig bone found",
   });
   return {
     model,
@@ -66,15 +68,18 @@ export function discoverRigAnchors(model, bones = []) {
       jaw: describe(jaw),
       eyes: {
         available: Boolean(leftEye && rightEye),
-        confidence: leftEye && rightEye
-          ? Math.min(leftEye.confidence, rightEye.confidence)
-          : 0,
-        boneName: leftEye && rightEye
-          ? leftEye.bone.name + " + " + rightEye.bone.name
-          : null,
-        reason: leftEye && rightEye
-          ? "Both eye bones were matched"
-          : "A left and right eye bone are required",
+        confidence:
+          leftEye && rightEye
+            ? Math.min(leftEye.confidence, rightEye.confidence)
+            : 0,
+        boneName:
+          leftEye && rightEye
+            ? leftEye.bone.name + " + " + rightEye.bone.name
+            : null,
+        reason:
+          leftEye && rightEye
+            ? "Both eye bones were matched"
+            : "A left and right eye bone are required",
       },
     },
   };
@@ -84,7 +89,10 @@ export function resolveRigAnchor(anchors, kind, THREE, scratch) {
   if (!anchors || !["head", "face", "eyes"].includes(kind))
     return { available: false, reason: "Unknown or unavailable anchor" };
   const center = scratch.center;
-  if (kind === "eyes" || (kind === "face" && anchors.leftEye && anchors.rightEye)) {
+  if (
+    kind === "eyes" ||
+    (kind === "face" && anchors.leftEye && anchors.rightEye)
+  ) {
     if (!anchors.leftEye || !anchors.rightEye)
       return { available: false, reason: anchors.report.eyes.reason };
     anchors.leftEye.updateWorldMatrix(true, false);
