@@ -2516,22 +2516,40 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
     const discovered = debug.discoverRigAnchorsForTest(rig);
     const eyes = debug.resolveRigAnchorForTest(discovered, "eyes");
     const face = debug.resolveRigAnchorForTest(discovered, "face");
+    const headAnchor = debug.resolveRigAnchorForTest(discovered, "head");
     const headPosition = head.getWorldPosition(new THREE.Vector3());
-    head.position.y += 0.25;
+    const headCenter = headAnchor.center.toArray();
+    const originalEyeRadius = eyes.radius;
+    rig.scale.setScalar(2);
     rig.updateWorldMatrix(true, true);
+    const scaledEyes = debug.resolveRigAnchorForTest(discovered, "eyes");
     const movedEyes = debug.resolveRigAnchorForTest(discovered, "eyes");
     const report = discovered.report;
     const empty = debug.discoverRigAnchorsForTest(new THREE.Group());
+    const aliases = debug.discoverRigAnchorsForTest(
+      (() => {
+        const aliasRig = new THREE.Group();
+        const left = new THREE.Bone();
+        left.name = "L_Eye";
+        const right = new THREE.Bone();
+        right.name = "R_Eye";
+        aliasRig.add(left, right);
+        return aliasRig;
+      })(),
+    );
     return {
       head: report.head.available,
       eyes: report.eyes.available,
       jaw: report.jaw.available,
       faceAvailable: face.available,
-      eyeRadius: eyes.radius,
+      eyeRadius: originalEyeRadius,
+      scaledEyeRadius: scaledEyes.radius,
       eyeCenter: eyes.center.toArray(),
       headPosition: headPosition.toArray(),
+      headCenter,
       movedEyeCenter: movedEyes.center.toArray(),
       missingEyes: empty.report.eyes.available,
+      aliasesDetected: aliases.report.eyes.available,
     };
   });
 
@@ -2540,9 +2558,12 @@ test("rig-anchor discovery is one-time, semantic, and reports missing candidates
   expect(result.jaw).toBe(true);
   expect(result.faceAvailable).toBe(true);
   expect(result.eyeRadius).toBeGreaterThan(0);
+  expect(result.scaledEyeRadius).toBeCloseTo(result.eyeRadius * 2, 5);
+  expect(result.headCenter[1]).toBeGreaterThan(result.headPosition[1]);
   expect(result.eyeCenter).toEqual(result.headPosition);
-  expect(result.movedEyeCenter[1]).toBeCloseTo(result.eyeCenter[1] + 0.25, 5);
+  expect(result.movedEyeCenter[1]).toBeCloseTo(result.eyeCenter[1] * 2, 5);
   expect(result.missingEyes).toBe(false);
+  expect(result.aliasesDetected).toBe(true);
 });
 
 test("smart tracking supports selectable head and eye anchors with full-body fallback", async ({
@@ -2581,17 +2602,25 @@ test("smart tracking supports selectable head and eye anchors with full-body fal
     const report = debug.inspectRigAnchors("hero1");
     const anchor = debug.getSmartTrackingAnchor("hero1", "head");
     const missing = debug.getSmartTrackingAnchor("hero1", "eyes");
+    debug.setCameraMode("lookAt");
+    debug.updateTrackingCamera(1);
     return {
       report,
-      anchorAvailable: Boolean(anchor && anchor.center),
-      missingEyes: missing?.available === false,
+      anchorAvailable: Boolean(anchor?.available && anchor.center),
+      anchorCenter: anchor?.center?.toArray?.() || null,
+      cameraTarget: debug.controls.target.toArray(),
+      eyesAnchorAvailable: Boolean(missing?.available),
+      eyesReportedAvailable: Boolean(report.eyes.available),
     };
   });
   expect(result.report.head).toBeTruthy();
-  expect(result.anchorAvailable || result.report.head.available === false).toBe(
-    true,
-  );
-  expect(result.missingEyes || result.report.eyes.available).toBe(true);
+  expect(result.report.head.available).toBe(true);
+  expect(result.anchorAvailable).toBe(true);
+  expect(result.anchorCenter).toHaveLength(3);
+  expect(result.anchorCenter.every(Number.isFinite)).toBe(true);
+  expect(result.cameraTarget).toHaveLength(3);
+  expect(result.cameraTarget.every(Number.isFinite)).toBe(true);
+  if (result.eyesReportedAvailable) expect(result.eyesAnchorAvailable).toBe(true);
 });
 
 test("unavailable requested rig anchor falls back to Phase 1 full-body framing", async ({
