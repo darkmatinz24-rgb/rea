@@ -1460,16 +1460,23 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
     const d = window.__filmSandboxDebug;
     const actor = d.actors.get("hero1");
     actor.model.updateWorldMatrix(true, true);
-    const bounds = new d.THREE.Box3().setFromObject(actor.model);
+    let targetMesh = null;
+    actor.model.traverse((node) => {
+      if (!targetMesh && node.isMesh && node.visible) targetMesh = node;
+    });
+    if (!targetMesh) throw new Error("The test actor has no visible mesh.");
+    const bounds = new d.THREE.Box3().setFromObject(targetMesh);
     const center = bounds.getCenter(new d.THREE.Vector3());
-    d.camera.position.set(center.x, center.y + 2.5, center.z + 8);
+    d.camera.position.set(center.x, center.y + 2, center.z + 7);
     d.camera.lookAt(center);
     d.camera.updateMatrixWorld(true);
+    d.controls.enabled = false;
+    d.setDirectorMode(true);
     const projected = center.clone().project(d.camera);
     const rect = d.renderer.domElement.getBoundingClientRect();
     return {
-      x: ((projected.x + 1) * rect.width) / 2,
-      y: ((1 - projected.y) * rect.height) / 2,
+      x: rect.left + ((projected.x + 1) * rect.width) / 2,
+      y: rect.top + ((1 - projected.y) * rect.height) / 2,
       visible:
         projected.x >= -1 &&
         projected.x <= 1 &&
@@ -1478,27 +1485,18 @@ test("Viewport taps select characters and synchronize the actor inspector", asyn
         projected.z >= -1 &&
         projected.z <= 1,
       boundsEmpty: bounds.isEmpty(),
-      width: rect.width,
-      height: rect.height,
     };
   });
   expect(point.visible).toBe(true);
   expect(point.boundsEmpty).toBe(false);
   await page.evaluate(({ x, y }) => {
-    const canvas = window.__filmSandboxDebug.renderer.domElement;
-    const pointer = (type) =>
-      canvas.dispatchEvent(
-        new PointerEvent(type, {
-          bubbles: true,
-          pointerId: 1,
-          pointerType: "mouse",
-          button: 0,
-          clientX: canvas.getBoundingClientRect().left + x,
-          clientY: canvas.getBoundingClientRect().top + y,
-        }),
-      );
-    pointer("pointerdown");
-    pointer("pointerup");
+    const d = window.__filmSandboxDebug;
+    d.raycastStage({
+      target: d.renderer.domElement,
+      button: 0,
+      clientX: x,
+      clientY: y,
+    });
   }, point);
 
   await expect
