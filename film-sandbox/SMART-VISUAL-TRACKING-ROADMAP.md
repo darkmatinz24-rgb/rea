@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in draft PR #35 and is not part of the Phase 1 baseline. Phase 3 has started independently on that same Phase 1 baseline: its first slice adds optional dialogue-cue validation and a pure deterministic timeline resolver. It does not include or depend on PR #35 rig-anchor code. Strict validation now rejects coercible values and malformed listener IDs, uses proportional default fades for short cues, and enforces explicit transition limits. Camera coverage integration and authoring UI remain outstanding; fresh checks are required on the latest refinement. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains isolated in open draft PR #35; its checked head passed CI and browser smoke validation. Phase 3 is in open draft PR #36, based directly on the same Phase 1 merge and independent of PR #35. Its current head passed CI workflow run [48355300003](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355300003) and browser smoke run [48355299759](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355299759). The first slice adds optional dialogue-cue validation and a pure deterministic timeline resolver; strict validation rejects coercible values and malformed listener IDs, uses proportional default fades for short cues, and enforces explicit transition limits. Camera coverage integration and authoring UI remain unimplemented. See [Phase 3 design](SPEAKER-REACTION-TRACKING-DESIGN.md).
 
 ## Product objective
 
@@ -118,6 +118,8 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
+**Status:** Implemented in open draft PR #35 on the Phase 1 baseline. Current checked head `e1cb8df29eeb0f6e68eb03c6e99da5e7dabbc344` passed CI workflow run [48354296577](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354296577) and browser smoke run [48354295234](https://github.com/darkmatinz24-rgb/rea/actions/runs/48354295234). Formatter jobs were not run in that validation set. Independent review/polish remains pending; no merge has occurred.
+
 **Dependency:** Phase 1 framing foundation and shared target/anchor contract.
 
 ### Goal
@@ -151,7 +153,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** First isolated cue-data implementation slice committed. Strict-validation corrections are now on the branch; fresh formatter, browser smoke, and CI validation are running for the corrected head.
+**Status:** First isolated cue-data implementation slice is implemented in open draft PR #36. Current checked head `e0eb479f524b62d931f2c52f62a36e25e7d8d709` passed CI workflow run [48355300003](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355300003) and browser smoke run [48355299759](https://github.com/darkmatinz24-rgb/rea/actions/runs/48355299759). The source-test job was rerun and completed successfully. Camera coverage integration and authoring UI remain outstanding.
 
 **Baseline and dependencies:** Built directly on the Phase 1 merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`. No PR #35 code is included. Phase 2 semantic anchors are optional future enhancements only after PR #35 is independently validated and reviewed. Phase 3 must work without Phase 2.
 
@@ -308,14 +310,23 @@ Every phase must add tests for its own behaviour and retain these regression gua
 2. Review and stabilize the shared target/composition/override interfaces before Phase 2 implementation.
 3. Implement one phase at a time against the same shared camera authority.
 4. Design later phases in parallel only when the design does not modify active implementation files or contracts.
-5. Keep each implementation isolated in its own branch/PR, based on the reviewed predecessor branch. Avoid parallel branches that both rewrite camera update logic or the shot schema.
-6. Validate the complete stacked feature set before considering merge. No merge or deployment is implied by this roadmap.
+5. Keep each implementation isolated in its own branch/PR and base it on the actual prerequisite commit, not automatically on the latest open PR. Phase 3's declared prerequisite is the Phase 1 merge, so it must remain independently buildable without Phase 2.
+6. When PRs touch shared files, reconcile imports, tests, README, and roadmap content explicitly; file overlap alone is not proof of a semantic conflict.
+7. Validate each PR on its final head and revalidate any reconciled result. No merge or deployment is implied by this roadmap.
 
 ## Explicit non-goals for this roadmap
 
 This roadmap does not authorize Smart Director, automatic shot selection, general-purpose scene understanding, motion capture, lip-sync, facial performance generation, camera obstacle avoidance, or automatic editing. Those may be evaluated separately after the tracking foundation is stable.
 
-## PR #34 implementation and validation log — 2026-12-09
+## Phase 1 merge record — 2026-12-09
+
+**PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34)  
+**Merge commit:** `581118a2a5041e58f6ab45350d032397f74af1e0`
+
+Phase 1 adaptive single-subject framing is merged into `main`. It provides per-shot opt-in tracking, declared-target resolution, cached/throttled actor bounds, viewport/FOV-aware framing, configurable margins and distance limits, smooth following, and manual camera/manual REC priority. PR #33's camera execution foundation was included in the Phase 1 merge.
+
+This replaces stale notes that described PR #34 as open, draft, or awaiting validation. PR #35 and PR #36 remain independent, open draft PRs; no merge or deployment is implied.
+ — 2026-12-09
 
 **Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **Checked PR head:** `49d33871be0769e2f0950d3ce512a85401806e03`  
