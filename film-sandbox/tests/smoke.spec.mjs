@@ -1893,15 +1893,18 @@ test("scripted camera shots execute their declared targets instead of editor sel
 test("smart visual tracking adaptively frames and follows its declared subject", async ({
   page,
 }) => {
-  test.setTimeout(90000);
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
 
-  const result = await page.evaluate(() => {
+  const initial = await page.evaluate(() => {
     const debug = window.__filmSandboxDebug;
     const actor = debug.actors.get("hero1");
+    // Freeze the test subject so the 5 Hz bounds refresh is not affected by
+    // an independently advancing animation pose.
+    actor.mixer.stopAllAction();
+    actor.model.updateWorldMatrix(true, true);
     debug.shot.cameraShots = [
       {
         start: 0,
@@ -1922,41 +1925,51 @@ test("smart visual tracking adaptively frames and follows its declared subject",
     debug.setPlayhead(1);
     debug.updateTrackingCamera(1);
 
-    const firstBounds = new debug.THREE.Box3().setFromObject(actor.model, true);
-    const firstCenter = firstBounds.getCenter(new debug.THREE.Vector3());
-    const firstSphere = firstBounds.getBoundingSphere(new debug.THREE.Sphere());
-    const firstDistance = debug.camera.position.distanceTo(firstCenter);
-    const firstTargetError = debug.controls.target.distanceTo(firstCenter);
+    const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+    const center = bounds.getCenter(new debug.THREE.Vector3());
+    const sphere = bounds.getBoundingSphere(new debug.THREE.Sphere());
+    const distance = debug.camera.position.distanceTo(center);
+    const targetError = debug.controls.target.distanceTo(center);
 
-    // Move the same actor without changing selection; cached local bounds must
-    // follow the actor root rather than remaining at the old world position.
     actor.model.position.x += 3;
     actor.model.updateWorldMatrix(true, true);
-    debug.updateTrackingCamera(1);
-    const movedBounds = new debug.THREE.Box3().setFromObject(actor.model, true);
-    const movedCenter = movedBounds.getCenter(new debug.THREE.Vector3());
-    const movedDistance = debug.camera.position.distanceTo(movedCenter);
-    const movedTargetError = debug.controls.target.distanceTo(movedCenter);
     return {
-      firstRadius: firstSphere.radius,
-      firstDistance,
-      firstTargetError,
-      movedTargetError,
-      movedDistance,
-      movedCenterDelta: movedCenter.distanceTo(firstCenter),
+      radius: sphere.radius,
+      distance,
+      targetError,
+      centerX: center.x,
       selected: debug.selectedActorId,
     };
   });
 
-  expect(result.selected).toBe("hero1");
-  expect(result.firstRadius).toBeGreaterThan(0.1);
-  expect(result.firstDistance).toBeGreaterThan(result.firstRadius);
-  expect(result.firstDistance).toBeLessThan(20.5);
-  expect(result.firstTargetError).toBeLessThan(0.05);
-  expect(result.movedCenterDelta).toBeGreaterThan(2.5);
-  expect(result.movedTargetError).toBeLessThan(0.05);
-  expect(result.movedDistance).toBeGreaterThan(result.firstRadius);
-  expect(result.movedDistance).toBeLessThan(20.5);
+  // Bounds are intentionally refreshed at 5 Hz. Wait for the next refresh
+  // instead of asserting against a stale cached pose.
+  await page.waitForTimeout(225);
+
+  const moved = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const actor = debug.actors.get("hero1");
+    debug.updateTrackingCamera(1);
+    const bounds = new debug.THREE.Box3().setFromObject(actor.model, true);
+    const center = bounds.getCenter(new debug.THREE.Vector3());
+    return {
+      targetError: debug.controls.target.distanceTo(center),
+      distance: debug.camera.position.distanceTo(center),
+      centerX: center.x,
+      selected: debug.selectedActorId,
+    };
+  });
+
+  expect(initial.selected).toBe("hero1");
+  expect(initial.radius).toBeGreaterThan(0.1);
+  expect(initial.distance).toBeGreaterThan(initial.radius);
+  expect(initial.distance).toBeLessThan(20.5);
+  expect(initial.targetError).toBeLessThan(0.05);
+  expect(moved.selected).toBe("hero1");
+  expect(moved.centerX - initial.centerX).toBeGreaterThan(2.5);
+  expect(moved.targetError).toBeLessThan(0.05);
+  expect(moved.distance).toBeGreaterThan(initial.radius);
+  expect(moved.distance).toBeLessThan(20.5);
 });
 
 test("smart visual tracking controls update the selected camera-shot draft", async ({
@@ -1973,7 +1986,8 @@ test("smart visual tracking controls update the selected camera-shot draft", asy
   const enabled = page.locator("#smart-tracking-enabled");
   await expect(shotSelect).toBeVisible();
   await expect(shotSelect.locator("option")).toHaveCount(3);
-  await enabled.check();
+  await page.locator('label[for="smart-tracking-enabled"]').click();
+  await expect(enabled).toBeChecked();
 
   const margin = page.locator("#smart-tracking-margin");
   await margin.evaluate((element) => {
@@ -1988,7 +2002,8 @@ test("smart visual tracking controls update the selected camera-shot draft", asy
   expect(config.minDistance).toBe(2.5);
   expect(config.maxDistance).toBe(18);
 
-  await enabled.uncheck();
+  await page.locator('label[for="smart-tracking-enabled"]').click();
+  await expect(enabled).not.toBeChecked();
   config = await page.locator("#scene-json").evaluate((element) => {
     const scene = JSON.parse(element.value);
     return scene.cameraShots[0].smartTracking;
