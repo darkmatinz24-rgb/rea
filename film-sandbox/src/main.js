@@ -3980,6 +3980,7 @@ const smartTrackingBoundsCache = new WeakMap();
 const smartTrackingScratch = {
   scale: new THREE.Vector3(),
   center: new THREE.Vector3(),
+  otherCenter: new THREE.Vector3(),
   direction: new THREE.Vector3(),
   desiredPosition: new THREE.Vector3(),
   rootInverse: new THREE.Matrix4(),
@@ -4068,7 +4069,7 @@ function updateSmartTrackingCamera(actor, config, dt) {
   const anchorResult =
     requestedAnchor === "body"
       ? null
-      : resolveRigAnchor(actor.smartAnchors, requestedAnchor, THREE, smartTrackingScratch.center);
+      : resolveRigAnchor(actor.smartAnchors, requestedAnchor, THREE, smartTrackingScratch);
   const usingAnchor = Boolean(anchorResult?.available);
   const { center, radius } = usingAnchor
     ? anchorResult
@@ -5773,7 +5774,7 @@ if (new URLSearchParams(location.search).has("test")) {
         actor.smartAnchors,
         anchor,
         THREE,
-        smartTrackingScratch.center,
+        smartTrackingScratch,
       );
       return result.available
         ? { center: result.center.clone(), radius: result.radius }
@@ -5789,6 +5790,14 @@ if (new URLSearchParams(location.search).has("test")) {
     scriptedCamera,
     resolveCameraActor,
     validateSceneDraft,
+    discoverRigAnchorsForTest(model) {
+      const bones = [];
+      model.traverse((node) => { if (node.isBone) bones.push(node); });
+      return discoverRigAnchors(model, bones);
+    },
+    resolveRigAnchorForTest(anchors, kind) {
+      return resolveRigAnchor(anchors, kind, THREE, smartTrackingScratch);
+    },
     cameraPresets: PRESETS,
     setSelectedActor(id) {
       if (actors.has(id)) selected = id;
