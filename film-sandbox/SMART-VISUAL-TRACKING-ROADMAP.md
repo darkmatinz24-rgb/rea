@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged via PR #34 (`581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 facial and rig-anchor tracking is merged via PR #35 (`a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`). Phase 3 dialogue-cue schema and deterministic resolver are being reconciled onto the current `main` baseline in `work/film-sandbox-speaker-reaction-reconcile-20261209`; fresh validation is pending. Camera coverage integration and authoring UI remain future work.
+**Status (2026-12-09):** Phase 1 is merged via PR #34 (`581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 facial and rig-anchor tracking is merged via PR #35 (`a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`). Phase 3 dialogue-cue schema and deterministic resolver are implemented on `work/film-sandbox-speaker-reaction-reconcile-20261209` (draft PR #37); current-head CI and browser smoke passed. Camera coverage integration, transition/override integration, and authoring UI remain future work. Camera coverage integration and authoring UI remain future work.
 
 ## Product objective
 
