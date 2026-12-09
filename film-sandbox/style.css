@@ -421,6 +421,20 @@ input[type="range"] {
   transform: translateX(18px);
   background: #e4fff6;
 }
+#smart-tracking-fields {
+  display: grid;
+  gap: 5px;
+}
+#smart-tracking-fields:has(input:disabled) {
+  opacity: 0.45;
+}
+.hint-text {
+  display: block;
+  color: #8395a9;
+  font-size: 9px;
+  line-height: 1.5;
+  margin-top: 9px;
+}
 .transport {
   display: grid;
   grid-template-columns: 1fr 1fr 0.8fr;
