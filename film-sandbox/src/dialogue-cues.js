@@ -93,7 +93,7 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
       fail(
         '"' + id + '" transition durations must be between 0 and 3 seconds.',
       );
-    if (transitionIn + transitionOut > end - start)
+    if (transitionIn + transitionOut > end - start + 1e-9)
       fail('"' + id + '" transition durations cannot exceed the cue interval.');
 
     return {
