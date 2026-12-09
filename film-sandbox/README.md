@@ -65,4 +65,10 @@ Animation setup persistence stores each character/prop's active clip, playback p
 
 The unified animation timeline supports multiple character and prop tracks, including overlapping events on different targets. For a given target, the most recent track event at or before the playhead controls its active clip. Existing actor shot clips and legacy propAction events remain compatible.
 
-**Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Legacy propAction events remain supported for existing scenes; new assetAnimation events author both character and prop clips on the unified scene timeline. Animation/locomotion/rigid-body synchronization and the draggable viewport IK gizmo remain separate follow-up work.
+**Current limitations:** source GLBs must contain an embedded animation and a recognizable skinned humanoid rig; ambiguous or insufficient bone-name matches are reported and rejected rather than guessed. Imported source GLBs and generated retargeted clips remain session-local and are not yet serialized into reusable asset records. Legacy propAction events remain supported for existing scenes; new assetAnimation events author both character and prop clips on the unified scene timeline. The draggable viewport IK gizmo remains separate follow-up work.
+
+## Animation, locomotion, and physics synchronization
+
+The simulation uses one shared time scale for character locomotion and Rapier rigid-body stepping. Slow-motion and authored speed ramps therefore affect dynamic props and character movement consistently instead of allowing rigid bodies to continue at real-time speed while character animation slows down. The physics inspector exposes the active simulation time scale and fixed-step accumulator for diagnostics.
+
+Animated skinned-character collision bounds are refreshed from the evaluated pose while an animation is running or manual IK targets are active. This keeps the existing swept-AABB movement resolver aligned with the current character pose rather than only the bind-pose bounds.

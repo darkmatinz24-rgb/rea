@@ -269,10 +269,14 @@ export async function createPhysicsSystem() {
     record.prop.collisionBox?.setFromObject(model);
   }
 
-  function step(delta) {
+  let lastTimeScale = 1;
+
+  function step(delta, timeScale = 1) {
     if (!enabled) return;
+    const safeDelta = Math.min(Math.max(0, Number(delta) || 0), 0.1);
+    lastTimeScale = clamp(timeScale, 0, 4);
     accumulator = Math.min(
-      accumulator + Math.min(delta, 0.1),
+      accumulator + safeDelta * lastTimeScale,
       FIXED_STEP * MAX_SUBSTEPS,
     );
     let count = 0;
@@ -303,6 +307,7 @@ export async function createPhysicsSystem() {
   function setEnabled(value) {
     enabled = !!value;
     accumulator = 0;
+    lastTimeScale = 1;
   }
 
   function getState() {
@@ -311,6 +316,8 @@ export async function createPhysicsSystem() {
       gravity: Math.abs(world.gravity.y),
       bodyCount: bodies.size,
       staticColliderCount: staticBodies.length,
+      timeScale: lastTimeScale,
+      accumulator,
     };
   }
 

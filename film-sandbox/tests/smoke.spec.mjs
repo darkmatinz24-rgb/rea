@@ -1383,6 +1383,25 @@ test("Phase 10A rigid-body physics drops and settles props", async ({
   expect(settled.bodyCount).toBe(1);
   expect(settled.gravity).toBeCloseTo(9.81, 1);
   expect(settled.y).toBeLessThan(before - 2);
+
+  // Slow motion must scale the Rapier clock as well as the character mixers.
+  await page.locator('[data-tab="director"]').click();
+  await page.locator("#slow-mo").check({ force: true });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().timeScale,
+      ),
+    )
+    .toBeCloseTo(0.2, 2);
+  await page.locator("#slow-mo").uncheck({ force: true });
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => window.__filmSandboxDebug.physicsSystem.getState().timeScale,
+      ),
+    )
+    .toBeCloseTo(1, 2);
   expect(pageErrors).toEqual([]);
 });
 
