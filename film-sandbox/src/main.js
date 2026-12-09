@@ -3966,6 +3966,16 @@ function setCameraMode(value) {
   return true;
 }
 const smartTrackingBoundsCache = new WeakMap();
+const smartTrackingScratch = {
+  scale: new THREE.Vector3(),
+  center: new THREE.Vector3(),
+  direction: new THREE.Vector3(),
+  desiredPosition: new THREE.Vector3(),
+  rootInverse: new THREE.Matrix4(),
+  rootDelta: new THREE.Matrix4(),
+  bounds: new THREE.Box3(),
+  sphere: new THREE.Sphere(),
+};
 function smartTrackingConfig() {
   const activeShot = scriptedCamera(playhead);
   const value = activeShot?.smartTracking;
@@ -3976,10 +3986,10 @@ function smartTrackingConfig() {
 }
 function getSmartTrackingBounds(actor, now = performance.now()) {
   // Update ancestors and the actor root, but do not recursively walk the rig
-  // on cache hits. Box3.setFromObject performs the descendant refresh only
-  // when the throttled bounds measurement below is due.
+  // on cache hits. Box3.setFromObject refreshes descendants only when the
+  // throttled bounds measurement below is due.
   actor.model.updateWorldMatrix(true, false);
-  const scale = actor.model.getWorldScale(new THREE.Vector3());
+  const scale = actor.model.getWorldScale(smartTrackingScratch.scale);
   const rootScale = Math.max(
     Math.abs(scale.x),
     Math.abs(scale.y),
@@ -3987,45 +3997,60 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
     0.001,
   );
   const cached = smartTrackingBoundsCache.get(actor);
-  // Measuring a skinned hierarchy every render frame is expensive on mobile.
-  // Cache the measured world-space center and carry it through the actor root's
-  // transform delta. A skinned mesh's bounds center is pose-dependent, so
-  // converting it to model-local space is not a reliable cache representation.
+  // Carry cached world-space bounds through the root transform. Reuse the
+  // cache's matrices and result vector to avoid per-frame Three.js allocations.
   if (cached && now - cached.measuredAt < 200) {
-    const previousRootInverse = cached.rootMatrixWorld.clone().invert();
-    const rootDelta = actor.model.matrixWorld
-      .clone()
-      .multiply(previousRootInverse);
-    const center = cached.worldCenter.clone().applyMatrix4(rootDelta);
-    return {
-      center,
-      radius: cached.radius * (rootScale / cached.rootScale),
-    };
+    cached.rootInverse.copy(cached.rootMatrixWorld).invert();
+    cached.rootDelta.multiplyMatrices(
+      actor.model.matrixWorld,
+      cached.rootInverse,
+    );
+    cached.result.center
+      .copy(cached.worldCenter)
+      .applyMatrix4(cached.rootDelta);
+    cached.result.radius = cached.radius * (rootScale / cached.rootScale);
+    return cached.result;
   }
 
-  const bounds = new THREE.Box3().setFromObject(actor.model, true);
-  let center;
+  const bounds = smartTrackingScratch.bounds.setFromObject(actor.model, true);
+  const center = cached?.worldCenter || new THREE.Vector3();
   let radius;
   if (bounds.isEmpty()) {
-    center = actor.model
-      .getWorldPosition(new THREE.Vector3())
+    center
+      .copy(actor.model.getWorldPosition(smartTrackingScratch.center))
       .add(new THREE.Vector3(0, 1.15, 0));
     radius = 0.9;
   } else {
-    center = bounds.getCenter(new THREE.Vector3());
+    center.copy(bounds.getCenter(smartTrackingScratch.center));
     radius = Math.max(
       0.35,
-      bounds.getBoundingSphere(new THREE.Sphere()).radius,
+      bounds.getBoundingSphere(smartTrackingScratch.sphere).radius,
     );
   }
+
+  if (cached) {
+    cached.worldCenter.copy(center);
+    cached.rootMatrixWorld.copy(actor.model.matrixWorld);
+    cached.rootScale = rootScale;
+    cached.measuredAt = now;
+    cached.radius = radius;
+    cached.result.center.copy(center);
+    cached.result.radius = radius;
+    return cached.result;
+  }
+
+  const result = { center: center.clone(), radius };
   smartTrackingBoundsCache.set(actor, {
     worldCenter: center.clone(),
-    radius,
     rootMatrixWorld: actor.model.matrixWorld.clone(),
     rootScale,
     measuredAt: now,
+    radius,
+    rootInverse: new THREE.Matrix4(),
+    rootDelta: new THREE.Matrix4(),
+    result,
   });
-  return { center, radius };
+  return result;
 }
 function updateSmartTrackingCamera(actor, config, dt) {
   const { center, radius } = getSmartTrackingBounds(actor);
@@ -4052,19 +4077,22 @@ function updateSmartTrackingCamera(actor, config, dt) {
   );
   const fitDistance = (radius * margin) / Math.sin(limitingHalfFov);
   const distance = THREE.MathUtils.clamp(fitDistance, minDistance, maxDistance);
-  const direction = camera.position.clone().sub(center);
+  const direction = smartTrackingScratch.direction
+    .copy(camera.position)
+    .sub(center);
   if (direction.lengthSq() < 0.0001) {
     const preset = PRESETS[currentPreset] || PRESETS.wide;
-    direction.copy(v(preset.offset));
+    direction.set(...preset.offset);
   }
   direction.normalize();
-  const desiredPosition = center.clone().addScaledVector(direction, distance);
+  const desiredPosition = smartTrackingScratch.desiredPosition
+    .copy(center)
+    .addScaledVector(direction, distance);
   const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
   const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
   camera.position.lerp(desiredPosition, alpha);
-  const currentTarget = controls.target;
-  currentTarget.lerp(center, alpha);
-  camera.lookAt(currentTarget);
+  controls.target.lerp(center, alpha);
+  camera.lookAt(controls.target);
   cameraBaseQuaternion.copy(camera.quaternion);
 }
 function updateTrackingCamera(dt = 1 / 60) {
@@ -5683,7 +5711,9 @@ if (new URLSearchParams(location.search).has("test")) {
     updateTrackingCamera,
     getSmartTrackingBounds(actorId) {
       const actor = actors.get(actorId);
-      return actor ? getSmartTrackingBounds(actor) : null;
+      if (!actor) return null;
+      const bounds = getSmartTrackingBounds(actor);
+      return { center: bounds.center.clone(), radius: bounds.radius };
     },
     setManualRecordingActive(value) {
       manualRecordingActive = Boolean(value);
