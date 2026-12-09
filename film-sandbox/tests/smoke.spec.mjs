@@ -1975,7 +1975,7 @@ test("smart visual tracking controls update the selected camera-shot draft", asy
   const shotSelect = page.locator("#smart-tracking-shot");
   const enabled = page.locator("#smart-tracking-enabled");
   await expect(shotSelect).toBeVisible();
-  await expect(shotSelect.locator("option")).toHaveCount(1);
+  await expect(shotSelect.locator("option")).toHaveCount(3);
   await enabled.check();
 
   const margin = page.locator("#smart-tracking-margin");
