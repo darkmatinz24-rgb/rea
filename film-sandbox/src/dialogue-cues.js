@@ -1,0 +1,112 @@
+const COVERAGE_TYPES = new Set([
+  "speaker",
+  "reaction",
+  "twoShot",
+  "overShoulder",
+]);
+const LISTENER_COVERAGE_TYPES = new Set([
+  "reaction",
+  "twoShot",
+  "overShoulder",
+]);
+
+function fail(message) {
+  throw new Error("Dialogue cue " + message);
+}
+
+export function validateDialogueCues(
+  cues,
+  { duration, actorIds } = {},
+) {
+  if (!Array.isArray(cues)) fail("track must be an array.");
+  if (!Number.isFinite(duration) || duration <= 0)
+    fail("validation requires a positive scene duration.");
+  const knownActors = new Set(actorIds || []);
+  if (!knownActors.size) fail("validation requires known scene actor IDs.");
+
+  const ids = new Set();
+  return cues.map((cue, index) => {
+    if (!cue || typeof cue !== "object" || Array.isArray(cue))
+      fail((index + 1) + " must be an object.");
+    const id = typeof cue.id === "string" ? cue.id.trim() : "";
+    if (!id) fail((index + 1) + " needs a stable non-empty ID.");
+    if (ids.has(id)) fail('ID "' + id + '" is duplicated.');
+    ids.add(id);
+
+    const start = Number(cue.start);
+    const end = Number(cue.end);
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      start < 0 ||
+      end <= start ||
+      end > duration
+    )
+      fail('"' + id + '" needs a valid interval within the scene duration.');
+
+    if (!COVERAGE_TYPES.has(cue.coverage))
+      fail('"' + id + '" has an unsupported coverage type.');
+    const speakerActorId =
+      typeof cue.speakerActorId === "string" ? cue.speakerActorId.trim() : "";
+    if (!speakerActorId || !knownActors.has(speakerActorId))
+      fail('"' + id + '" references a missing speaker actor.');
+
+    const listenerActorId =
+      cue.listenerActorId == null ? null : String(cue.listenerActorId).trim();
+    if (
+      LISTENER_COVERAGE_TYPES.has(cue.coverage) &&
+      (!listenerActorId || !knownActors.has(listenerActorId))
+    )
+      fail('"' + id + '" requires a valid listener actor for ' + cue.coverage + ".");
+    if (
+      listenerActorId &&
+      (!knownActors.has(listenerActorId) || listenerActorId === speakerActorId)
+    )
+      fail('"' + id + '" has an invalid listener actor reference.');
+
+    const priority = cue.priority === undefined ? 0 : Number(cue.priority);
+    if (!Number.isInteger(priority) || priority < 0 || priority > 100)
+      fail('"' + id + '" priority must be an integer from 0 to 100.');
+
+    const transitionIn = Number(cue.transitionIn ?? 0.25);
+    const transitionOut = Number(cue.transitionOut ?? 0.25);
+    if (
+      !Number.isFinite(transitionIn) ||
+      !Number.isFinite(transitionOut) ||
+      transitionIn < 0 ||
+      transitionOut < 0 ||
+      transitionIn > 3 ||
+      transitionOut > 3
+    )
+      fail('"' + id + '" transition durations must be between 0 and 3 seconds.');
+
+    return {
+      ...cue,
+      id,
+      start,
+      end,
+      speakerActorId,
+      ...(listenerActorId ? { listenerActorId } : {}),
+      priority,
+      transitionIn,
+      transitionOut,
+    };
+  });
+}
+
+// Resolve from authored time, never from event-fire history or editor selection.
+// Highest priority wins; ties prefer the most recently started cue, then ID.
+export function resolveDialogueCue(cues, time) {
+  if (!Array.isArray(cues)) throw new TypeError("Dialogue cues must be an array.");
+  if (!Number.isFinite(time)) throw new TypeError("Timeline time must be finite.");
+  return (
+    cues
+      .filter((cue) => time >= cue.start && time < cue.end)
+      .sort(
+        (a, b) =>
+          b.priority - a.priority ||
+          b.start - a.start ||
+          a.id.localeCompare(b.id),
+      )[0] || null
+  );
+}
