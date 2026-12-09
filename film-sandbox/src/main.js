@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
+import { discoverRigAnchors, resolveRigAnchor } from "./rig-anchors.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1521,6 +1522,11 @@ function validateSceneDraft(candidate) {
         typeof tracking.enabled !== "boolean"
       )
         throw new Error("Smart tracking enabled must be true or false.");
+      if (
+        tracking.anchor !== undefined &&
+        !["body", "head", "face", "eyes"].includes(tracking.anchor)
+      )
+        throw new Error("Smart tracking anchor must be body, head, face, or eyes.");
       const limits = {
         margin: [1.05, 2.5],
         minDistance: [1, 30],
@@ -1737,6 +1743,8 @@ function syncSmartTrackingControls(candidate) {
   const enabled =
     raw === true || (!!raw && typeof raw === "object" && raw.enabled !== false);
   document.querySelector("#smart-tracking-enabled").checked = enabled;
+  const anchorSelect = document.querySelector("#smart-tracking-anchor");
+  if (anchorSelect) anchorSelect.value = config.anchor || "body";
   const values = {
     margin: Number(config.margin) || 1.2,
     min: Number(config.minDistance) || 2.5,
@@ -1761,6 +1769,7 @@ function syncSmartTrackingControls(candidate) {
     input.disabled = disabled;
   });
   document.querySelector("#smart-tracking-enabled").disabled = !entry;
+  if (anchorSelect) anchorSelect.disabled = disabled;
   shotSelect.disabled = !shots.length;
 }
 function updateSmartTrackingDraft() {
@@ -1781,6 +1790,7 @@ function updateSmartTrackingDraft() {
       );
       document.querySelector("#smart-tracking-max").value = String(maxDistance);
       entry.smartTracking = {
+        anchor: document.querySelector("#smart-tracking-anchor").value,
         margin: Number(document.querySelector("#smart-tracking-margin").value),
         minDistance,
         maxDistance,
@@ -1879,6 +1889,8 @@ function initSceneEditor() {
     }
   };
   document.querySelector("#smart-tracking-enabled").onchange =
+    updateSmartTrackingDraft;
+  document.querySelector("#smart-tracking-anchor").onchange =
     updateSmartTrackingDraft;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
     input.oninput = () => {
@@ -4052,7 +4064,20 @@ function getSmartTrackingBounds(actor, now = performance.now()) {
   return result;
 }
 function updateSmartTrackingCamera(actor, config, dt) {
-  const { center, radius } = getSmartTrackingBounds(actor);
+  const requestedAnchor = config.anchor || "body";
+  const anchorResult =
+    requestedAnchor === "body"
+      ? null
+      : resolveRigAnchor(actor.smartAnchors, requestedAnchor, THREE, smartTrackingScratch.center);
+  const usingAnchor = Boolean(anchorResult?.available);
+  const { center, radius } = usingAnchor
+    ? anchorResult
+    : getSmartTrackingBounds(actor);
+  if (requestedAnchor !== "body" && !usingAnchor) {
+    const fallbackMessage =
+      "Rig anchor unavailable · using full-body framing (" + requestedAnchor + ")";
+    if (status.textContent !== fallbackMessage) status.textContent = fallbackMessage;
+  }
   const fov = THREE.MathUtils.degToRad(
     THREE.MathUtils.clamp(camera.fov, 24, 85),
   );
@@ -4206,6 +4231,9 @@ function setupActorRig(actor) {
     actor.bones.push(node);
     actor.restPose.set(node.userData.poseKey, node.quaternion.clone());
   });
+  // Rig hierarchy discovery happens once during actor setup. Runtime tracking
+  // updates only the selected anchor bone and its ancestors, never the full rig.
+  actor.smartAnchors = discoverRigAnchors(actor.model, actor.bones);
   if (!actor.def.pose && actor.def.id) {
     try {
       const savedPose = JSON.parse(
@@ -5727,6 +5755,29 @@ if (new URLSearchParams(location.search).has("test")) {
       if (!actor) return null;
       const bounds = getSmartTrackingBounds(actor);
       return { center: bounds.center.clone(), radius: bounds.radius };
+    },
+    inspectRigAnchors(actorId) {
+      const actor = actors.get(actorId);
+      if (!actor?.smartAnchors) return null;
+      return Object.fromEntries(
+        Object.entries(actor.smartAnchors.report).map(([key, value]) => [
+          key,
+          { ...value },
+        ]),
+      );
+    },
+    getSmartTrackingAnchor(actorId, anchor) {
+      const actor = actors.get(actorId);
+      if (!actor?.smartAnchors) return null;
+      const result = resolveRigAnchor(
+        actor.smartAnchors,
+        anchor,
+        THREE,
+        smartTrackingScratch.center,
+      );
+      return result.available
+        ? { center: result.center.clone(), radius: result.radius }
+        : { available: false, reason: result.reason };
     },
     setManualRecordingActive(value) {
       manualRecordingActive = Boolean(value);
