@@ -121,20 +121,17 @@ At the start of each work session, identify the exact phase/subphase being conti
 
 ## Current work session — PR #34 / Smart Visual Tracking Phase 1
 
-**Status:** Auditing / follow-up required · **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34) · **Head:** `825d9e1aa2bb3190ae7c9ec487647ccbb8ff8a6a`.
+**Status:** In progress — latest regression/CI validation pending · **PR:** [#34](https://github.com/darkmatinz24-rgb/rea/pull/34) · **Head:** `b7fa9e25bd3c634ac21ac192633e2f7a5b7c6822`.
 
 Verified on the audited head:
-- Browser smoke workflow passed.
-- Required CI and portable tests passed.
-- All 12 test shards passed.
+- Browser smoke passed 22/22 on head `8695aa36fc8df2b3c406893da5d3b1a633b25f5e`.
+- The latest added target-removal/recovery regression and CI/format checks are pending on the current head.
 - No PR review submissions or inline review threads were present at audit time.
 
 Remaining before Phase 1 can be considered complete:
-- Validate individual camera-shot records and `smartTracking` configuration in imported scene JSON.
-- Prevent a missing declared target from silently resolving to an arbitrary first actor (coordinate with stacked PR #33).
-- Review cache-path temporary allocations and measure performance on Android.
-- Add end-to-end manual preset override coverage and animated/skinned target lifecycle tests.
-- Re-run all checks after any fixes and update the evidence.
+- Add end-to-end manual preset override coverage and test animated/skinned bounds refresh.
+- Complete the latest browser regression and CI/format checks.
+- Profile tracking on Android in portrait and landscape.
 
 PR #34 remains a draft and is not authorized for merge. No deployment or APK build is authorized.
 
@@ -144,3 +141,6 @@ Latest PR #34 implementation commits:
 - `dfe83870e7db90502acf8cb3ca7b9ff274dc80c8`: regression tests for malformed configuration and unresolved declared targets.
 
 The latest-head browser smoke and CI workflows are currently running. Previous-head passing checks are recorded in the Phase 1 README; they are not treated as final evidence for the latest commits.
+
+
+Latest PR #34 implementation head: `b7fa9e25bd3c634ac21ac192633e2f7a5b7c6822`. Work completed since the initial audit includes imported-shot validation, safe missing-target behavior, visible target-loss/recovery diagnostics, reusable tracking scratch objects and additional regression tests. Browser smoke passed 22/22 on the earlier head `8695aa3`; the newest target lifecycle test and latest CI checks remain pending. The Phase 1 README contains the full commit-by-commit log and acceptance status.
