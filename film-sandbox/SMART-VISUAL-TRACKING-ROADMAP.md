@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status:** Roadmap / design specification. Phase 1 implementation is in draft PR #34. The latest recorded browser suite passed 17/17 and required CI checks passed; follow-up review identified a mobile hierarchy-traversal optimization and additional acceptance coverage now being addressed. Later phases are not implemented or authorized by this document.
+**Status:** Roadmap / design specification. Phase 1 implementation is in draft PR #34. Browser smoke passed 23/23 on an earlier implementation head. The latest end-to-end manual camera/REC test initially exposed a test-only assumption about browser media export (empty WebM in headless CI); the test now checks manual REC priority without asserting export success. Validation of the revised test and final CI is pending. Later phases are not implemented or authorized by this document.
 
 ## Product objective
 
