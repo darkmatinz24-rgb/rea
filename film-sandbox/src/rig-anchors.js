@@ -84,7 +84,7 @@ export function resolveRigAnchor(anchors, kind, THREE, scratch) {
   if (!anchors || !["head", "face", "eyes"].includes(kind))
     return { available: false, reason: "Unknown or unavailable anchor" };
   const center = scratch.center;
-  if (kind === "eyes") {
+  if (kind === "eyes" || (kind === "face" && anchors.leftEye && anchors.rightEye)) {
     if (!anchors.leftEye || !anchors.rightEye)
       return { available: false, reason: anchors.report.eyes.reason };
     anchors.leftEye.updateWorldMatrix(true, false);
