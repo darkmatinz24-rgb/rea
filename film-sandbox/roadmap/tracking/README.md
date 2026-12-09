@@ -3,7 +3,7 @@
 **Status:** In progress — latest regression and CI validation pending. Implementation exists in draft PR #34; not approved for merge.  
 **Implementation branch:** `work/film-sandbox-smart-visual-tracking-20261209`  
 **PR:** [#34 — opt-in smart visual tracking](https://github.com/darkmatinz24-rgb/rea/pull/34)  
-**Current implementation head:** `b7fa9e25bd3c634ac21ac192633e2f7a5b7c6822`  
+**Current implementation head:** `f2bc4e48347daee0b8cc7fc836b454cc95ec8143`  
 **Dependency:** PR #33, scripted camera-shot execution, is the base of this stacked PR and remains unmerged.
 
 ## Goal and agreed scope
@@ -38,7 +38,7 @@ Keep one explicitly declared actor framed using its world bounds, the active cam
 - PR #34 is stacked on PR #33 and targets `work/film-sandbox-camera-execution-20261209`; do not treat it as an independently mergeable change.
 - On the original audited head `825d9e1`, browser smoke, required CI, portable tests and all 12 test shards passed.
 - After validation and target-fallback hardening, browser smoke passed **22/22** on head `8695aa36fc8df2b3c406893da5d3b1a633b25f5e` (run [48305989664](https://github.com/darkmatinz24-rgb/rea/actions/runs/48305989664)). This run includes the target validation and scratch-object reuse changes.
-- A further test was added for a declared target disappearing and returning. Its browser run on the subsequent head is still pending; the final CI run for the latest head is also pending.
+- A further test was added for a declared target disappearing and returning. Validation also found and fixed a default-distance edge case: when a custom minimum distance exceeded the default maximum, the runtime correctly clamped the maximum upward but import validation incorrectly rejected the shot. The validator now uses the same effective default. The latest 23-test browser run and final CI/format checks are pending.
 - No PR review submissions or inline review threads were returned at the time of this audit.
 - No physical Android/mobile-device performance run has been evidenced. CI success is not mobile-device validation.
 
@@ -114,3 +114,11 @@ Additional commits after the initial audit:
 - `b7fa9e25bd3c634ac21ac192633e2f7a5b7c6822` — remove the temporary formatter helper workflow after use.
 
 The 22-test browser suite passed on `8695aa3`. The new target lifecycle test and final CI/format checks must pass on the latest head before this phase can advance. No physical Android profiling has been performed.
+
+
+- `494c05418a2918573da39f03f371057e53893103` — target loss/recovery status handling.
+- `3a9c890859fa4f5ae110458bf32278da534550eb` — target disappearance/recovery regression.
+- `774fa0ea8221dbb7bd5c0741a262bf69b020dd45` — align omitted max-distance validation with runtime clamping when minDistance is greater than the default.
+- `f2bc4e48347daee0b8cc7fc836b454cc95ec8143` — regression for a valid custom minDistance above the default maxDistance.
+
+Latest head `f2bc4e48347daee0b8cc7fc836b454cc95ec8143` is awaiting browser smoke and CI/format validation.
