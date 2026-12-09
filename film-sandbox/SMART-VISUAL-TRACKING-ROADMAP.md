@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 — adaptive single-subject framing — is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 — facial and rig-anchor tracking — remains isolated in open draft PR #35; its current head passed CI and browser smoke validation. Phase 3 — speaker and reaction tracking — remains isolated in open draft PR #36, based directly on the Phase 1 merge; its deterministic dialogue-cue foundation passed CI and browser smoke validation. Phase 3 does not include or depend on PR #35. Camera coverage integration and authoring UI are not implemented yet. Both PRs remain unmerged; automated checks do not replace code review.
+**Status (2026-12-09):** Phase 1 is merged into `main` via PR #34 (merge commit `581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 remains in open draft PR #35; its latest documentation-only branch head awaits fresh validation after earlier formatting and browser-smoke failures. Phase 3 remains in open draft PR #36, based directly on the Phase 1 merge and independent of PR #35; its latest documentation-only branch head also awaits fresh validation after an earlier roadmap-formatting failure. Camera coverage integration and authoring UI are not implemented yet. Both PRs remain unmerged.
 
 ## Product objective
 
@@ -116,7 +116,7 @@ Keep one declared actor framed using its visible bounds, camera FOV, viewport as
 
 ## Phase 2 — Facial and rig-anchor tracking
 
-**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Latest documentation-only head `4a3d7026b860b6ee3604fb646ac8c5a0ab40bb13` has passing source tests and package build, but the latest CI run [48376779969](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779969) failed the roadmap formatting check. Browser smoke run [48376779932](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779932) also failed at the existing imported-prop animation assertion in `film-sandbox/tests/smoke.spec.mjs:514`; the same assertion exists on `main`. This is not yet a validated final head.
+**Status:** Implemented in open draft PR #35 on the merged Phase 1 baseline. Previously checked documentation head `4a3d7026b860b6ee3604fb646ac8c5a0ab40bb13` passed source tests and package build, but CI run [48376779969](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779969) failed the roadmap formatting check. Browser smoke run [48376779932](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376779932) failed at the imported-prop animation assertion in `film-sandbox/tests/smoke.spec.mjs:514`; the same assertion exists on `main`. The current branch head includes further documentation corrections and awaits fresh validation.
 
 **Implementation in PR #35:** one-time semantic anchor discovery from the actor bone list during rig setup; confidence/availability diagnostics in the editor for head, neck, face center, eyes, and jaw; shot-level selection of full body, head, face center, or eyes; ancestor-only world-matrix refresh for selected anchors; graceful full-body fallback when an anchor is missing. Head framing offsets the head-bone pivot toward the skull centre; head/face/eye framing radii follow world scale; eye discovery includes `L_Eye` / `R_Eye` aliases. No facial recognition, emotion inference, AI service, or cloud processing.
 
@@ -162,7 +162,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Latest head `18637c3bd734574ef9ee4e7d5ba9c1b194cb1d66` passed browser smoke run [48376846582](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846582), source tests, and package build. CI run [48376846678](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846678) failed only the roadmap formatting check. Camera coverage integration and authoring UI are not implemented yet.
+**Status:** The deterministic dialogue-cue foundation is implemented in open draft [PR #36](https://github.com/darkmatinz24-rgb/rea/pull/36), based directly on the Phase 1 merge and independent of PR #35. Previously checked documentation head `18637c3bd734574ef9ee4e7d5ba9c1b194cb1d66` passed browser smoke run [48376846582](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846582), source tests, and package build, but CI run [48376846678](https://github.com/darkmatinz24-rgb/rea/actions/runs/48376846678) failed the roadmap formatting check. The current branch head includes further documentation corrections and awaits fresh validation. Camera coverage integration and authoring UI are not implemented yet.
 
 **Dependencies:** Shared target resolver, Phase 1 composition, and an explicit dialogue/event source. Phase 2 anchors are optional, not a prerequisite.
 
