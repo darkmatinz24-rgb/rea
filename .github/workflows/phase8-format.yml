@@ -1,4 +1,5 @@
 name: Film Sandbox Phase 8 formatter
+# Use the repository-wide formatter so this lane matches CI's format:check task.
 
 on:
   push:
