@@ -4585,7 +4585,11 @@ function updateDialogueCoverageCamera() {
     }
     const inProgress =
       active.transitionIn > 0
-        ? (playhead - activationTime) / active.transitionIn
+        ? THREE.MathUtils.clamp(
+            (playhead - activationTime) / active.transitionIn,
+            0,
+            1,
+          )
         : 1;
     goal = blendDialogueCameraGoals(from, goal, ease(inProgress, "inOut"));
     applyDialogueCameraGoal(goal);
