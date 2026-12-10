@@ -286,20 +286,74 @@
                 value="5"
               />
             </div>
-          <div class="control-section" id="multi-subject-tracking-editor">
-            <div class="section-title"><strong>MULTI-SUBJECT TRACKING</strong><span>GROUP SHOT</span></div>
-            <label class="field-label" for="multi-subject-actors">ACTOR IDS · COMMA SEPARATED</label>
-            <textarea id="multi-subject-actors" class="studio-input" rows="2" placeholder="hero1, enemy1, friend1"></textarea>
-            <small class="hint-text">All listed actors are required. The first actor has highest framing priority. Use IDs from the Actors panel.</small>
-            <div class="range-head"><strong>GROUP SPACING</strong><output id="multi-subject-spacing-value">0.35 m</output></div>
-            <input id="multi-subject-spacing" type="range" min="0" max="5" step="0.05" value="0.35" />
-            <div class="range-head"><strong>FRAMING MARGIN</strong><output id="multi-subject-margin-value">1.20×</output></div>
-            <input id="multi-subject-margin" type="range" min="1.05" max="2.5" step="0.05" value="1.2" />
-            <div class="range-head"><strong>MAXIMUM CAMERA DISTANCE</strong><output id="multi-subject-max-value">24 m</output></div>
-            <input id="multi-subject-max" type="range" min="2.5" max="60" step="0.5" value="24" />
-            <button id="multi-subject-apply" class="import-button" type="button">Apply Group Tracking to Selected Shot</button>
-            <small id="multi-subject-status" class="hint-text" aria-live="polite">Select at least two actor IDs, then apply the group configuration to the selected camera shot.</small>
-          </div>
+            <div class="control-section" id="multi-subject-tracking-editor">
+              <div class="section-title">
+                <strong>MULTI-SUBJECT TRACKING</strong><span>GROUP SHOT</span>
+              </div>
+              <label class="field-label" for="multi-subject-actors"
+                >ACTOR IDS · COMMA SEPARATED</label
+              >
+              <textarea
+                id="multi-subject-actors"
+                class="studio-input"
+                rows="2"
+                placeholder="hero1, enemy1, friend1"
+              ></textarea>
+              <small class="hint-text"
+                >All listed actors are required. The first actor has highest
+                framing priority. Use IDs from the Actors panel.</small
+              >
+              <div class="range-head">
+                <strong>GROUP SPACING</strong
+                ><output id="multi-subject-spacing-value">0.35 m</output>
+              </div>
+              <input
+                id="multi-subject-spacing"
+                type="range"
+                min="0"
+                max="5"
+                step="0.05"
+                value="0.35"
+              />
+              <div class="range-head">
+                <strong>FRAMING MARGIN</strong
+                ><output id="multi-subject-margin-value">1.20×</output>
+              </div>
+              <input
+                id="multi-subject-margin"
+                type="range"
+                min="1.05"
+                max="2.5"
+                step="0.05"
+                value="1.2"
+              />
+              <div class="range-head">
+                <strong>MAXIMUM CAMERA DISTANCE</strong
+                ><output id="multi-subject-max-value">24 m</output>
+              </div>
+              <input
+                id="multi-subject-max"
+                type="range"
+                min="2.5"
+                max="60"
+                step="0.5"
+                value="24"
+              />
+              <button
+                id="multi-subject-apply"
+                class="import-button"
+                type="button"
+              >
+                Apply Group Tracking to Selected Shot
+              </button>
+              <small
+                id="multi-subject-status"
+                class="hint-text"
+                aria-live="polite"
+                >Select at least two actor IDs, then apply the group
+                configuration to the selected camera shot.</small
+              >
+            </div>
             <small class="hint-text">
               Choose a camera shot, enable tracking, adjust the framing, then
               select Apply &amp; Preview. The shot's target remains in control.

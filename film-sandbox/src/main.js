@@ -1775,10 +1775,14 @@ function syncSmartTrackingControls(candidate) {
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
   const groupConfig = entry?.multiSubjectTracking || {};
-  const groupSubjects = Array.isArray(groupConfig.subjects) ? groupConfig.subjects : [];
+  const groupSubjects = Array.isArray(groupConfig.subjects)
+    ? groupConfig.subjects
+    : [];
   const groupActors = document.querySelector("#multi-subject-actors");
   if (groupActors)
-    groupActors.value = groupSubjects.map((subject) => subject.actorId).join(", ");
+    groupActors.value = groupSubjects
+      .map((subject) => subject.actorId)
+      .join(", ");
   const groupValues = {
     spacing: Number(groupConfig.spacing ?? 0.35),
     margin: Number(groupConfig.margin ?? 1.2),
@@ -1789,12 +1793,16 @@ function syncSmartTrackingControls(candidate) {
     const output = document.querySelector("#multi-subject-" + key + "-value");
     if (input) input.value = String(value);
     if (output)
-      output.textContent = key === "margin" ? value.toFixed(2) + "×" : value.toFixed(2).replace(/0$/, "") + " m";
+      output.textContent =
+        key === "margin"
+          ? value.toFixed(2) + "×"
+          : value.toFixed(2).replace(/0$/, "") + " m";
   }
   const groupStatus = document.querySelector("#multi-subject-status");
   if (groupStatus)
     groupStatus.textContent = groupSubjects.length
-      ? groupSubjects.length + " subject(s) authored for this shot. First subject has highest priority."
+      ? groupSubjects.length +
+        " subject(s) authored for this shot. First subject has highest priority."
       : "No group subjects configured for this shot.";
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
@@ -2233,7 +2241,9 @@ function initSceneEditor() {
   document.querySelector("#multi-subject-apply").onclick = () => {
     try {
       const draft = readSceneDraft();
-      const shotIndex = Number(document.querySelector("#smart-tracking-shot").value);
+      const shotIndex = Number(
+        document.querySelector("#smart-tracking-shot").value,
+      );
       if (!Number.isInteger(shotIndex) || !draft.cameraShots[shotIndex])
         throw new Error("Choose a camera shot first.");
       const actorIds = document
@@ -2249,10 +2259,14 @@ function initSceneEditor() {
             required: true,
             priority: Math.max(0, 100 - index),
           })),
-          spacing: Number(document.querySelector("#multi-subject-spacing").value),
+          spacing: Number(
+            document.querySelector("#multi-subject-spacing").value,
+          ),
           margin: Number(document.querySelector("#multi-subject-margin").value),
           minDistance: 2.5,
-          maxDistance: Number(document.querySelector("#multi-subject-max").value),
+          maxDistance: Number(
+            document.querySelector("#multi-subject-max").value,
+          ),
           smoothing: 5,
         },
         draft.actors.map((actor) => actor?.id),
@@ -2261,11 +2275,18 @@ function initSceneEditor() {
         ...draft.cameraShots[shotIndex],
         multiSubjectTracking: config,
       };
-      document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+      document.querySelector("#scene-json").value = JSON.stringify(
+        draft,
+        null,
+        2,
+      );
       syncSmartTrackingControls(draft);
       document.querySelector("#multi-subject-status").textContent =
-        "Group tracking added to Shot " + (shotIndex + 1) + ". Select Apply & Preview to activate it.";
-      status.textContent = "Group tracking authored · apply the scene to preview";
+        "Group tracking added to Shot " +
+        (shotIndex + 1) +
+        ". Select Apply & Preview to activate it.";
+      status.textContent =
+        "Group tracking authored · apply the scene to preview";
     } catch (error) {
       showToast("Could not configure group tracking: " + error.message);
     }
@@ -4461,7 +4482,8 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
   }
   const composition = solveMultiSubjectComposition(frames, config);
   if (!composition) {
-    const message = "Group tracking · no declared subjects are currently available";
+    const message =
+      "Group tracking · no declared subjects are currently available";
     if (status.textContent !== message) status.textContent = message;
     return true;
   }
@@ -4474,15 +4496,32 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
     THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85),
   );
   const vertical = fov * 0.5;
-  const horizontal = Math.atan(Math.tan(vertical) * Math.max(0.1, camera.aspect || 1));
+  const horizontal = Math.atan(
+    Math.tan(vertical) * Math.max(0.1, camera.aspect || 1),
+  );
   const limiting = Math.max(0.08, Math.min(vertical, horizontal));
   const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
-  const minDistance = THREE.MathUtils.clamp(Number(config.minDistance) || 2.5, 1, 30);
-  const maxDistance = THREE.MathUtils.clamp(Number(config.maxDistance) || 24, minDistance, 60);
-  const requestedDistance = (Math.max(0.35, composition.radius) * margin) / Math.sin(limiting);
-  const distance = THREE.MathUtils.clamp(requestedDistance, minDistance, maxDistance);
+  const minDistance = THREE.MathUtils.clamp(
+    Number(config.minDistance) || 2.5,
+    1,
+    30,
+  );
+  const maxDistance = THREE.MathUtils.clamp(
+    Number(config.maxDistance) || 24,
+    minDistance,
+    60,
+  );
+  const requestedDistance =
+    (Math.max(0.35, composition.radius) * margin) / Math.sin(limiting);
+  const distance = THREE.MathUtils.clamp(
+    requestedDistance,
+    minDistance,
+    maxDistance,
+  );
   const primaryActor = actors.get(composition.primarySubjectId);
-  const direction = smartTrackingScratch.direction.copy(camera.position).sub(center);
+  const direction = smartTrackingScratch.direction
+    .copy(camera.position)
+    .sub(center);
   if (direction.lengthSq() < 0.0001 && primaryActor?.model) {
     direction.set(0, 0, 1).applyQuaternion(primaryActor.model.quaternion);
   }
@@ -4498,7 +4537,12 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
   camera.lookAt(controls.target);
   cameraBaseQuaternion.copy(camera.quaternion);
 
-  let message = "Group tracking · " + composition.subjectIds.length + " of " + config.subjects.length + " subjects";
+  let message =
+    "Group tracking · " +
+    composition.subjectIds.length +
+    " of " +
+    config.subjects.length +
+    " subjects";
   if (composition.missingRequiredIds.length)
     message += " · unavailable: " + composition.missingRequiredIds.join(", ");
   if (requestedDistance > maxDistance)

@@ -9,7 +9,6 @@ import {
   solveMultiSubjectComposition,
 } from "../src/multi-subject-composition.js";
 
-
 test("multi-subject tracking validates explicit actor IDs and bounded composition settings", () => {
   const valid = validateMultiSubjectTracking(
     {
@@ -39,7 +38,11 @@ test("multi-subject tracking validates explicit actor IDs and bounded compositio
   ).toThrow(/duplicate actor/);
   expect(() =>
     validateMultiSubjectTracking(
-      { subjects: [{ actorId: "hero1" }, { actorId: "enemy1" }], minDistance: 10, maxDistance: 4 },
+      {
+        subjects: [{ actorId: "hero1" }, { actorId: "enemy1" }],
+        minDistance: 10,
+        maxDistance: 4,
+      },
       ["hero1", "enemy1"],
     ),
   ).toThrow(/maxDistance/);
@@ -63,34 +66,44 @@ test("multi-subject composition is deterministic, bounded and reports missing re
   expect(result.radius).toBeCloseTo(3.5);
   expect(result.primarySubjectId).toBe("hero1");
   expect(result.missingRequiredIds).toEqual([]);
-  expect(
-    solveMultiSubjectComposition([...subjects].reverse(), config),
-  ).toEqual(result);
+  expect(solveMultiSubjectComposition([...subjects].reverse(), config)).toEqual(
+    result,
+  );
   const missing = solveMultiSubjectComposition([subjects[0]], config);
   expect(missing.subjectIds).toEqual(["hero1"]);
   expect(missing.missingRequiredIds).toEqual(["enemy1"]);
   expect(solveMultiSubjectComposition([], config)).toBeNull();
 });
 
-
-test("multi-subject tracking authoring writes validated actor groups into the selected shot", async ({ page }) => {
+test("multi-subject tracking authoring writes validated actor groups into the selected shot", async ({
+  page,
+}) => {
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await page.locator("#multi-subject-actors").fill("hero1, enemy1");
   await page.locator("#multi-subject-apply").click();
-  await expect(page.locator("#multi-subject-status")).toContainText("Group tracking added");
+  await expect(page.locator("#multi-subject-status")).toContainText(
+    "Group tracking added",
+  );
   const config = await page.locator("#scene-json").evaluate((node) => {
     const draft = JSON.parse(node.value);
     return draft.cameraShots[0].multiSubjectTracking;
   });
-  expect(config.subjects.map((item) => item.actorId)).toEqual(["hero1", "enemy1"]);
-  expect(config.subjects[0].priority).toBeGreaterThan(config.subjects[1].priority);
+  expect(config.subjects.map((item) => item.actorId)).toEqual([
+    "hero1",
+    "enemy1",
+  ]);
+  expect(config.subjects[0].priority).toBeGreaterThan(
+    config.subjects[1].priority,
+  );
   expect(config.maxDistance).toBe(24);
 });
 
-test("multi-subject camera frames declared actors, degrades to remaining actors and reports max-distance limits", async ({ page }) => {
+test("multi-subject camera frames declared actors, degrades to remaining actors and reports max-distance limits", async ({
+  page,
+}) => {
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
   });
@@ -106,30 +119,38 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     enemy.model.position.set(3, 0, 0);
     hero.model.updateWorldMatrix(true, true);
     enemy.model.updateWorldMatrix(true, true);
-    debug.shot.cameraShots = [{
-      start: 0,
-      end: 10,
-      preset: "wide",
-      multiSubjectTracking: {
-        enabled: true,
-        subjects: [
-          { actorId: "hero1", required: true, priority: 10 },
-          { actorId: "enemy1", required: true, priority: 1 },
-        ],
-        margin: 1.2,
-        spacing: 0.35,
-        minDistance: 2.5,
-        maxDistance: 30,
-        smoothing: 12,
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        multiSubjectTracking: {
+          enabled: true,
+          subjects: [
+            { actorId: "hero1", required: true, priority: 10 },
+            { actorId: "enemy1", required: true, priority: 1 },
+          ],
+          margin: 1.2,
+          spacing: 0.35,
+          minDistance: 2.5,
+          maxDistance: 30,
+          smoothing: 12,
+        },
       },
-    }];
+    ];
     debug.setCameraMode("lookAt");
     debug.controls.enabled = false;
     debug.applyTime(1, true);
     debug.setPlayhead(1);
     debug.updateTrackingCamera(1);
-    const bothBounds = [debug.getSmartTrackingBounds("hero1"), debug.getSmartTrackingBounds("enemy1")];
-    const expected = bothBounds[0].center.clone().add(bothBounds[1].center).multiplyScalar(0.5);
+    const bothBounds = [
+      debug.getSmartTrackingBounds("hero1"),
+      debug.getSmartTrackingBounds("enemy1"),
+    ];
+    const expected = bothBounds[0].center
+      .clone()
+      .add(bothBounds[1].center)
+      .multiplyScalar(0.5);
     const bothError = debug.controls.target.distanceTo(expected);
     const beforeManual = debug.camera.position.clone();
     debug.setManualRecordingActive(true);
@@ -138,7 +159,9 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.setManualRecordingActive(false);
     debug.actors.delete("enemy1");
     debug.updateTrackingCamera(1);
-    const remainingError = debug.controls.target.distanceTo(debug.getSmartTrackingBounds("hero1").center);
+    const remainingError = debug.controls.target.distanceTo(
+      debug.getSmartTrackingBounds("hero1").center,
+    );
     const missingMessage = document.querySelector("#status").textContent;
     debug.actors.set("enemy1", enemy);
     enemy.model.position.x = 120;
@@ -154,7 +177,10 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
       narrowAspectSupported: (() => {
         debug.camera.aspect = 0.42;
         debug.updateTrackingCamera(1);
-        return Number.isFinite(debug.camera.position.x) && Number.isFinite(debug.camera.position.z);
+        return (
+          Number.isFinite(debug.camera.position.x) &&
+          Number.isFinite(debug.camera.position.z)
+        );
       })(),
     };
   });
