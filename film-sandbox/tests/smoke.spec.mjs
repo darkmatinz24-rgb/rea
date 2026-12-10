@@ -142,10 +142,11 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
       },
     ];
     debug.setCameraMode("lookAt");
+    debug.setCameraOverrideActive(false);
     debug.controls.enabled = false;
     debug.applyTime(1, true);
     debug.setPlayhead(1);
-    debug.updateTrackingCamera(1);
+    debug.updateMultiSubjectTrackingCamera(1);
     const bothBounds = [
       debug.getSmartTrackingBounds(heroId),
       debug.getSmartTrackingBounds(enemyId),
@@ -161,7 +162,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     const manualRecDelta = debug.camera.position.distanceTo(beforeManual);
     debug.setManualRecordingActive(false);
     debug.actors.delete(enemyId);
-    debug.updateTrackingCamera(1);
+    debug.updateMultiSubjectTrackingCamera(1);
     const remainingError = debug.controls.target.distanceTo(
       debug.getSmartTrackingBounds(heroId).center,
     );
@@ -170,7 +171,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     enemy.model.position.x = 120;
     enemy.model.updateWorldMatrix(true, true);
     debug.shot.cameraShots[0].multiSubjectTracking.maxDistance = 2.5;
-    debug.updateTrackingCamera(1);
+    debug.updateMultiSubjectTrackingCamera(1);
     return {
       bothError,
       manualRecDelta,
