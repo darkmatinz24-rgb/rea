@@ -8,6 +8,10 @@ import {
   getDialogueCueActivationTime,
 } from "./dialogue-cues.js";
 import { discoverRigAnchors, resolveRigAnchor } from "./rig-anchors.js";
+import {
+  validateMultiSubjectTracking,
+  solveMultiSubjectComposition,
+} from "./multi-subject-composition.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1613,6 +1617,21 @@ function validateSceneDraft(candidate) {
   }
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
+  const sceneActorIds = candidate.actors.map((actor) => actor?.id);
+  candidate.cameraShots = candidate.cameraShots.map((cameraShot, index) => {
+    if (cameraShot.multiSubjectTracking === undefined) return cameraShot;
+    try {
+      return {
+        ...cameraShot,
+        multiSubjectTracking: validateMultiSubjectTracking(
+          cameraShot.multiSubjectTracking,
+          sceneActorIds,
+        ),
+      };
+    } catch (error) {
+      throw new Error("Camera shot " + (index + 1) + ": " + error.message);
+    }
+  });
   if (candidate.dialogueCues !== undefined)
     candidate.dialogueCues = validateDialogueCues(candidate.dialogueCues, {
       duration: candidate.duration,
@@ -1755,6 +1774,36 @@ function syncSmartTrackingControls(candidate) {
       : 0;
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
+  const groupConfig = entry?.multiSubjectTracking || {};
+  const groupSubjects = Array.isArray(groupConfig.subjects)
+    ? groupConfig.subjects
+    : [];
+  const groupActors = document.querySelector("#multi-subject-actors");
+  if (groupActors)
+    groupActors.value = groupSubjects
+      .map((subject) => subject.actorId)
+      .join(", ");
+  const groupValues = {
+    spacing: Number(groupConfig.spacing ?? 0.35),
+    margin: Number(groupConfig.margin ?? 1.2),
+    max: Number(groupConfig.maxDistance ?? 24),
+  };
+  for (const [key, value] of Object.entries(groupValues)) {
+    const input = document.querySelector("#multi-subject-" + key);
+    const output = document.querySelector("#multi-subject-" + key + "-value");
+    if (input) input.value = String(value);
+    if (output)
+      output.textContent =
+        key === "margin"
+          ? value.toFixed(2) + "×"
+          : value.toFixed(2).replace(/0$/, "") + " m";
+  }
+  const groupStatus = document.querySelector("#multi-subject-status");
+  if (groupStatus)
+    groupStatus.textContent = groupSubjects.length
+      ? groupSubjects.length +
+        " subject(s) authored for this shot. First subject has highest priority."
+      : "No group subjects configured for this shot.";
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
   const enabled =
@@ -2187,6 +2236,59 @@ function initSceneEditor() {
       status.textContent = "Added " + type + " event";
     } catch (error) {
       showToast("Could not add event: " + error.message);
+    }
+  };
+  document.querySelector("#multi-subject-apply").onclick = () => {
+    try {
+      const draft = readSceneDraft();
+      const shotIndex = Number(
+        document.querySelector("#smart-tracking-shot").value,
+      );
+      if (!Number.isInteger(shotIndex) || !draft.cameraShots[shotIndex])
+        throw new Error("Choose a camera shot first.");
+      const actorIds = document
+        .querySelector("#multi-subject-actors")
+        .value.split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const config = validateMultiSubjectTracking(
+        {
+          enabled: true,
+          subjects: actorIds.map((actorId, index) => ({
+            actorId,
+            required: true,
+            priority: Math.max(0, 100 - index),
+          })),
+          spacing: Number(
+            document.querySelector("#multi-subject-spacing").value,
+          ),
+          margin: Number(document.querySelector("#multi-subject-margin").value),
+          minDistance: 2.5,
+          maxDistance: Number(
+            document.querySelector("#multi-subject-max").value,
+          ),
+          smoothing: 5,
+        },
+        draft.actors.map((actor) => actor?.id),
+      );
+      draft.cameraShots[shotIndex] = {
+        ...draft.cameraShots[shotIndex],
+        multiSubjectTracking: config,
+      };
+      document.querySelector("#scene-json").value = JSON.stringify(
+        draft,
+        null,
+        2,
+      );
+      syncSmartTrackingControls(draft);
+      document.querySelector("#multi-subject-status").textContent =
+        "Group tracking added to Shot " +
+        (shotIndex + 1) +
+        ". Select Apply & Preview to activate it.";
+      status.textContent =
+        "Group tracking authored · apply the scene to preview";
+    } catch (error) {
+      showToast("Could not configure group tracking: " + error.message);
     }
   };
   document.querySelector("#scene-apply").onclick = () => {
@@ -4214,6 +4316,13 @@ const smartTrackingScratch = {
   bounds: new THREE.Box3(),
   sphere: new THREE.Sphere(),
 };
+function multiSubjectTrackingConfig() {
+  const activeShot = scriptedCamera(playhead);
+  const value = activeShot?.multiSubjectTracking;
+  return value && typeof value === "object" && value.enabled !== false
+    ? value
+    : null;
+}
 function smartTrackingConfig() {
   const activeShot = scriptedCamera(playhead);
   const value = activeShot?.smartTracking;
@@ -4355,6 +4464,98 @@ function updateSmartTrackingCamera(actor, config, dt) {
   cameraBaseQuaternion.copy(camera.quaternion);
 }
 
+function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
+  const config = multiSubjectTrackingConfig();
+  if (!config) return false;
+  const frames = [];
+  for (const subject of config.subjects || []) {
+    const actor = actors.get(subject.actorId);
+    if (!actor?.model) continue;
+    const bounds = getSmartTrackingBounds(actor);
+    frames.push({
+      actorId: subject.actorId,
+      center: bounds.center,
+      radius: bounds.radius,
+      priority: subject.priority || 0,
+      required: subject.required !== false,
+    });
+  }
+  const composition = solveMultiSubjectComposition(frames, config);
+  if (!composition) {
+    const message =
+      "Group tracking · no declared subjects are currently available";
+    if (status.textContent !== message) status.textContent = message;
+    return true;
+  }
+  const center = new THREE.Vector3(
+    composition.center.x,
+    composition.center.y,
+    composition.center.z,
+  );
+  const fov = THREE.MathUtils.degToRad(
+    THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85),
+  );
+  const vertical = fov * 0.5;
+  const horizontal = Math.atan(
+    Math.tan(vertical) * Math.max(0.1, camera.aspect || 1),
+  );
+  const limiting = Math.max(0.08, Math.min(vertical, horizontal));
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
+  const minDistance = THREE.MathUtils.clamp(
+    Number(config.minDistance) || 2.5,
+    1,
+    30,
+  );
+  const maxDistance = THREE.MathUtils.clamp(
+    Number(config.maxDistance) || 24,
+    minDistance,
+    60,
+  );
+  const requestedDistance =
+    (Math.max(0.35, composition.radius) * margin) / Math.sin(limiting);
+  const distance = THREE.MathUtils.clamp(
+    requestedDistance,
+    minDistance,
+    maxDistance,
+  );
+  const primaryFrame = frames.find(
+    (frame) => frame.actorId === composition.primarySubjectId,
+  );
+  // At the hard distance ceiling, favor the authored priority subject.
+  if (requestedDistance > maxDistance && primaryFrame)
+    center.lerp(primaryFrame.center, 0.25);
+  const primaryActor = actors.get(composition.primarySubjectId);
+  const direction = smartTrackingScratch.direction
+    .copy(camera.position)
+    .sub(center);
+  if (direction.lengthSq() < 0.0001 && primaryActor?.model) {
+    direction.set(0, 0, 1).applyQuaternion(primaryActor.model.quaternion);
+  }
+  if (direction.lengthSq() < 0.0001) direction.set(0, 0.35, 1);
+  direction.normalize();
+  const desiredPosition = smartTrackingScratch.desiredPosition
+    .copy(center)
+    .addScaledVector(direction, distance);
+  const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
+  const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
+  camera.position.lerp(desiredPosition, alpha);
+  controls.target.lerp(center, alpha);
+  camera.lookAt(controls.target);
+  cameraBaseQuaternion.copy(camera.quaternion);
+
+  let message =
+    "Group tracking · " +
+    composition.subjectIds.length +
+    " of " +
+    config.subjects.length +
+    " subjects";
+  if (composition.missingRequiredIds.length)
+    message += " · unavailable: " + composition.missingRequiredIds.join(", ");
+  if (requestedDistance > maxDistance)
+    message += " · max distance reached; full group cannot fit";
+  if (status.textContent !== message) status.textContent = message;
+  return true;
+}
 function getDialogueActorFrame(actor, anchor = "head") {
   if (!actor?.model) return null;
   if (anchor !== "body") {
@@ -4664,6 +4865,7 @@ function updateTrackingCamera(dt = 1 / 60) {
     return;
   if (updateDialogueCoverageCamera()) return;
   if (trackingMode === "freeOrbit") return;
+  if (updateMultiSubjectTrackingCamera(dt)) return;
   const declaredTarget =
     scriptedCamera(playhead)?.target || shot?.camera?.target || null;
   const actor = resolveCameraActor();
@@ -6294,6 +6496,7 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    updateMultiSubjectTrackingCamera,
     getSmartTrackingBounds(actorId) {
       const actor = actors.get(actorId);
       if (!actor) return null;
