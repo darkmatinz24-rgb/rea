@@ -4179,7 +4179,231 @@ function updateSmartTrackingCamera(actor, config, dt) {
   camera.lookAt(controls.target);
   cameraBaseQuaternion.copy(camera.quaternion);
 }
+
+function getDialogueActorFrame(actor, anchor = "head") {
+  if (!actor?.model) return null;
+  if (anchor !== "body") {
+    const result = resolveRigAnchor(
+      actor.smartAnchors,
+      anchor,
+      THREE,
+      smartTrackingScratch,
+    );
+    if (result?.available)
+      return { center: result.center.clone(), radius: result.radius, anchor };
+  }
+  const bounds = getSmartTrackingBounds(actor);
+  return { center: bounds.center.clone(), radius: bounds.radius, anchor: "body" };
+}
+function makeDialogueCameraGoal(center, radius, direction, config = {}) {
+  const fov = THREE.MathUtils.degToRad(
+    THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85),
+  );
+  const aspect = Math.max(0.1, camera.aspect || 1);
+  const vertical = fov * 0.5;
+  const horizontal = Math.atan(Math.tan(vertical) * aspect);
+  const limiting = Math.max(0.08, Math.min(vertical, horizontal));
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
+  const minDistance = THREE.MathUtils.clamp(Number(config.minDistance) || 2.5, 1, 30);
+  const maxDistance = THREE.MathUtils.clamp(Number(config.maxDistance) || 18, minDistance, 60);
+  const distance = THREE.MathUtils.clamp(
+    (Math.max(0.35, radius) * margin) / Math.sin(limiting),
+    minDistance,
+    maxDistance,
+  );
+  const offset = direction.clone();
+  if (offset.lengthSq() < 0.0001) offset.set(0, 0.35, 1);
+  offset.normalize();
+  return {
+    position: center.clone().addScaledVector(offset, distance),
+    target: center.clone(),
+  };
+}
+function createDialogueCoverageGoal(cue) {
+  const speaker = actors.get(cue.speakerActorId) || null;
+  const listener = cue.listenerActorId
+    ? actors.get(cue.listenerActorId) || null
+    : null;
+  const anchor = cue.anchor || "head";
+  const singleActor = cue.coverage === "reaction" ? listener || speaker : speaker;
+  if (cue.coverage === "speaker" || cue.coverage === "reaction") {
+    const frame = getDialogueActorFrame(singleActor, anchor);
+    if (!frame) return null;
+    const forward = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(singleActor.model.quaternion)
+      .setY(0)
+      .normalize();
+    const goal = makeDialogueCameraGoal(
+      frame.center,
+      frame.radius,
+      forward,
+      { margin: 1.12, minDistance: 2.2, maxDistance: 14 },
+    );
+    goal.coverage = cue.coverage;
+    goal.fallback = cue.coverage === "reaction" && !listener;
+    goal.targetActorId = singleActor.def.id;
+    return goal;
+  }
+  if (cue.coverage === "twoShot") {
+    const frames = [speaker, listener]
+      .filter(Boolean)
+      .map((actor) => getDialogueActorFrame(actor, "body"))
+      .filter(Boolean);
+    if (!frames.length) return null;
+    const center = frames[0].center.clone();
+    if (frames.length === 2) center.add(frames[1].center).multiplyScalar(0.5);
+    const radius = Math.max(
+      ...frames.map((frame) => frame.center.distanceTo(center) + frame.radius),
+    );
+    const goal = makeDialogueCameraGoal(
+      center,
+      radius,
+      new THREE.Vector3(0, 0.28, 1),
+      { margin: 1.22, minDistance: 4, maxDistance: 24 },
+    );
+    goal.coverage = cue.coverage;
+    goal.fallback = frames.length !== 2;
+    goal.targetActorId = frames.length === 2 ? null : (speaker || listener).def.id;
+    return goal;
+  }
+  if (cue.coverage === "overShoulder") {
+    if (!speaker) return null;
+    if (!listener) {
+      const frame = getDialogueActorFrame(speaker, anchor);
+      const goal = makeDialogueCameraGoal(
+        frame.center,
+        frame.radius,
+        new THREE.Vector3(0, 0.25, 1).applyQuaternion(speaker.model.quaternion),
+        { margin: 1.15, minDistance: 2.5, maxDistance: 14 },
+      );
+      goal.coverage = cue.coverage;
+      goal.fallback = true;
+      goal.targetActorId = speaker.def.id;
+      return goal;
+    }
+    const speakerPosition = speaker.model.getWorldPosition(new THREE.Vector3());
+    const listenerFrame = getDialogueActorFrame(listener, anchor);
+    const direction = speakerPosition
+      .clone()
+      .sub(listenerFrame.center)
+      .setY(0);
+    if (direction.lengthSq() < 0.0001) direction.set(0, 0, 1);
+    direction.normalize();
+    const position = speakerPosition
+      .clone()
+      .addScaledVector(direction, 2.35)
+      .add(new THREE.Vector3(0, 1.45, 0));
+    const target = listenerFrame.center.clone();
+    const goal = { position, target, coverage: cue.coverage, fallback: false, targetActorId: listener.def.id };
+    return goal;
+  }
+  return null;
+}
+function getBaseCameraGoal() {
+  const activeShot = scriptedCamera(playhead);
+  const targetId = activeShot?.target || shot?.camera?.target || null;
+  const actor = targetId ? actors.get(targetId) : resolveCameraActor();
+  if (!actor) return null;
+  const preset = PRESETS[activeShot?.preset || currentPreset] || PRESETS.wide;
+  const origin = actor.model.getWorldPosition(new THREE.Vector3());
+  return {
+    position: origin.clone().add(v(preset.offset)),
+    target: origin.clone().add(v(preset.look)),
+    coverage: "base",
+    fallback: false,
+  };
+}
+function blendDialogueCameraGoals(from, to, progress) {
+  if (!from) return to;
+  if (!to) return from;
+  const amount = THREE.MathUtils.clamp(progress, 0, 1);
+  return {
+    position: from.position.clone().lerp(to.position, amount),
+    target: from.target.clone().lerp(to.target, amount),
+    coverage: to.coverage,
+    fallback: to.fallback,
+    targetActorId: to.targetActorId,
+  };
+}
+function applyDialogueCameraGoal(goal) {
+  if (!goal) return false;
+  camera.position.copy(goal.position);
+  controls.target.copy(goal.target);
+  camera.lookAt(controls.target);
+  camera.fov = THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85);
+  camera.updateProjectionMatrix();
+  cameraBaseQuaternion.copy(camera.quaternion);
+  cameraTargetUnavailable = false;
+  return true;
+}
+function updateDialogueCoverageCamera() {
+  const cues = shot?.dialogueCues;
+  if (!Array.isArray(cues) || !cues.length) return false;
+  const active = resolveDialogueCue(cues, playhead);
+  if (active) {
+    const explicitMode = (shot.events || [])
+      .filter((event) => event.type === "cameraMode" && Number(event.time) <= playhead)
+      .sort((a, b) => Number(b.time) - Number(a.time))[0];
+    if (explicitMode && Number(explicitMode.time) >= active.start) return false;
+    let goal = createDialogueCoverageGoal(active);
+    if (!goal) {
+      status.textContent = "Dialogue coverage target unavailable · check the cue actors";
+      return false;
+    }
+    let from = getBaseCameraGoal();
+    const previous = resolveDialogueCue(cues, active.start - 0.00001);
+    if (previous) from = createDialogueCoverageGoal(previous) || from;
+    else {
+      const recentlyEnded = cues
+        .filter((cue) =>
+          cue.end <= active.start &&
+          cue.transitionOut > 0 &&
+          active.start - cue.end < cue.transitionOut,
+        )
+        .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
+      if (recentlyEnded) {
+        const priorGoal = createDialogueCoverageGoal(recentlyEnded);
+        if (priorGoal && from) {
+          const outProgress = (active.start - recentlyEnded.end) / recentlyEnded.transitionOut;
+          from = blendDialogueCameraGoals(priorGoal, from, ease(outProgress, "inOut"));
+        }
+      }
+    }
+    const inProgress = active.transitionIn > 0
+      ? (playhead - active.start) / active.transitionIn
+      : 1;
+    goal = blendDialogueCameraGoals(from, goal, ease(inProgress, "inOut"));
+    applyDialogueCameraGoal(goal);
+    status.textContent = goal.fallback
+      ? "Dialogue coverage · " + active.coverage + " · fallback subject"
+      : "Dialogue coverage · " + active.coverage;
+    return true;
+  }
+  const recentlyEnded = cues
+    .filter((cue) =>
+      cue.end <= playhead &&
+      cue.transitionOut > 0 &&
+      playhead - cue.end < cue.transitionOut,
+    )
+    .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
+  if (!recentlyEnded) return false;
+  const from = createDialogueCoverageGoal(recentlyEnded);
+  const to = getBaseCameraGoal();
+  if (!from || !to) return false;
+  const progress = (playhead - recentlyEnded.end) / recentlyEnded.transitionOut;
+  applyDialogueCameraGoal(
+    blendDialogueCameraGoals(from, to, ease(progress, "inOut")),
+  );
+  status.textContent = "Dialogue coverage transition · returning to camera shot";
+  return true;
+}
+
 function updateTrackingCamera(dt = 1 / 60) {
+  // Manual director work, orbit input, explicit camera overrides and manual
+  // performance takes always outrank authored automatic coverage.
+  if (cameraOverride || manualRecordingActive || manualPerformancePlayback || freeLook || transformDragging)
+    return;
+  if (updateDialogueCoverageCamera()) return;
   if (trackingMode === "freeOrbit") return;
   const declaredTarget =
     scriptedCamera(playhead)?.target || shot?.camera?.target || null;
@@ -5850,6 +6074,23 @@ if (new URLSearchParams(location.search).has("test")) {
     resolveCameraActor,
     validateSceneDraft,
     resolveDialogueCue,
+    resolveActiveDialogueCue(time = playhead) {
+      return resolveDialogueCue(shot?.dialogueCues || [], time);
+    },
+    getDialogueCoverageGoal(cue) {
+      const goal = createDialogueCoverageGoal(cue);
+      return goal
+        ? { ...goal, position: goal.position.toArray(), target: goal.target.toArray() }
+        : null;
+    },
+    updateDialogueCoverageCamera,
+    getCameraSnapshot() {
+      return {
+        position: camera.position.toArray(),
+        target: controls.target.toArray(),
+        quaternion: camera.quaternion.toArray(),
+      };
+    },
     discoverRigAnchorsForTest(model) {
       const bones = [];
       model.traverse((node) => {
