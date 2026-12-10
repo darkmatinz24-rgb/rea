@@ -4521,6 +4521,7 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
   const primaryFrame = frames.find(
     (frame) => frame.actorId === composition.primarySubjectId,
   );
+  // At the hard distance ceiling, favor the authored priority subject.
   if (requestedDistance > maxDistance && primaryFrame)
     center.lerp(primaryFrame.center, 0.25);
   const primaryActor = actors.get(composition.primarySubjectId);
