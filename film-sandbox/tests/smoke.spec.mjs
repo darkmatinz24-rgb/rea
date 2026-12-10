@@ -1,4 +1,128 @@
 import { test, expect } from "@playwright/test";
+import {
+  validateDialogueCues,
+  resolveDialogueCue,
+} from "../src/dialogue-cues.js";
+
+test("dialogue cues validate explicit actors and resolve deterministically", () => {
+  const cues = validateDialogueCues(
+    [
+      {
+        id: "speaker-a",
+        start: 0,
+        end: 4,
+        speakerActorId: "hero1",
+        coverage: "speaker",
+      },
+      {
+        id: "reaction-b",
+        start: 2,
+        end: 5,
+        speakerActorId: "hero1",
+        listenerActorId: "enemy1",
+        coverage: "reaction",
+        priority: 2,
+      },
+      {
+        id: "reaction-c",
+        start: 2,
+        end: 5,
+        speakerActorId: "enemy1",
+        listenerActorId: "hero1",
+        coverage: "reaction",
+        priority: 2,
+      },
+    ],
+    { duration: 10, actorIds: ["hero1", "enemy1"] },
+  );
+
+  expect(resolveDialogueCue(cues, 1)?.id).toBe("speaker-a");
+  // Same priority and start time use stable cue ID as the final tie-break.
+  expect(resolveDialogueCue(cues, 2)?.id).toBe("reaction-b");
+  // Cue intervals are start-inclusive and end-exclusive.
+  expect(resolveDialogueCue(cues, 4)?.id).toBe("reaction-b");
+  expect(resolveDialogueCue(cues, 5)).toBeNull();
+  expect(resolveDialogueCue(cues, 8)).toBeNull();
+  expect(resolveDialogueCue(cues, 2)).toEqual(
+    resolveDialogueCue([...cues].reverse(), 2),
+  );
+});
+
+test("dialogue cue validation rejects ambiguous or unsafe actor references", () => {
+  const valid = {
+    id: "speaker",
+    start: 0,
+    end: 2,
+    speakerActorId: "hero1",
+    coverage: "speaker",
+  };
+  const options = { duration: 10, actorIds: ["hero1", "enemy1"] };
+
+  expect(() =>
+    validateDialogueCues([{ ...valid, speakerActorId: "selected" }], options),
+  ).toThrow(/missing speaker actor/);
+  expect(() =>
+    validateDialogueCues(
+      [
+        valid,
+        {
+          ...valid,
+          id: "reaction",
+          coverage: "reaction",
+          listenerActorId: "missing",
+        },
+      ],
+      options,
+    ),
+  ).toThrow(/requires a valid listener actor/);
+  expect(() => validateDialogueCues([valid, valid], options)).toThrow(
+    /duplicated/,
+  );
+  expect(() => validateDialogueCues([{ ...valid, end: 11 }], options)).toThrow(
+    /within the scene duration/,
+  );
+  expect(() =>
+    validateDialogueCues([{ ...valid, transitionIn: 4 }], options),
+  ).toThrow(/transition durations/);
+  expect(() =>
+    validateDialogueCues([{ ...valid, priority: 101 }], options),
+  ).toThrow(/priority/);
+
+  // Reject coercible non-numbers instead of silently turning null/empty text
+  // into timestamp zero or numeric strings into valid cue values.
+  for (const malformed of [
+    { ...valid, start: null },
+    { ...valid, end: "" },
+    { ...valid, priority: "2" },
+    { ...valid, transitionIn: "0.2" },
+    { ...valid, listenerActorId: 42 },
+  ]) {
+    expect(() => validateDialogueCues([malformed], options)).toThrow();
+  }
+
+  expect(() =>
+    validateDialogueCues([{ ...valid, listenerActorId: "" }], options),
+  ).toThrow(/listener actor ID must be non-empty/);
+
+  // Default fades scale down for short cues; explicit fades remain validated.
+  const shortCue = validateDialogueCues([{ ...valid, end: 0.3 }], options)[0];
+  expect(shortCue.transitionIn).toBeCloseTo(0.15, 5);
+  expect(shortCue.transitionOut).toBeCloseTo(0.15, 5);
+  expect(
+    validateDialogueCues(
+      [{ ...valid, end: 0.3, transitionIn: 0.1, transitionOut: 0.2 }],
+      options,
+    ),
+  ).toHaveLength(1);
+
+  // A cue cannot spend more time transitioning in/out than it exists.
+  expect(() =>
+    validateDialogueCues(
+      [{ ...valid, transitionIn: 1.25, transitionOut: 1 }],
+      options,
+    ),
+  ).toThrow(/cannot exceed the cue interval/);
+});
 
 function minimalGlb() {
   const positions = Buffer.alloc(68);
@@ -199,6 +323,49 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     "1.0s · speedRamp",
   );
   await page.locator("#scene-apply").click();
+  const dialogueValidation = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const scene = structuredClone(d.shot);
+    scene.dialogueCues = [
+      {
+        id: "opening-speaker",
+        start: 0,
+        end: 2,
+        speakerActorId: scene.actors[0].id,
+        coverage: "speaker",
+      },
+      {
+        id: "listener-reaction",
+        start: 1,
+        end: 3,
+        speakerActorId: scene.actors[0].id,
+        listenerActorId: scene.actors[1].id,
+        coverage: "reaction",
+        priority: 1,
+      },
+    ];
+    const validated = d.validateSceneDraft(scene);
+    const invalid = structuredClone(scene);
+    invalid.dialogueCues[0].speakerActorId = "not-a-scene-actor";
+    let invalidTargetRejected = false;
+    try {
+      d.validateSceneDraft(invalid);
+    } catch {
+      invalidTargetRejected = true;
+    }
+    return {
+      count: validated.dialogueCues.length,
+      atStart: d.resolveDialogueCue(validated.dialogueCues, 0)?.id,
+      overlap: d.resolveDialogueCue(validated.dialogueCues, 1)?.id,
+      invalidTargetRejected,
+    };
+  });
+  expect(dialogueValidation).toEqual({
+    count: 2,
+    atStart: "opening-speaker",
+    overlap: "listener-reaction",
+    invalidTargetRejected: true,
+  });
   expect(
     await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
   ).toMatchObject({
