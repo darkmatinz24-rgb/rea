@@ -4518,6 +4518,11 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
     minDistance,
     maxDistance,
   );
+  const primaryFrame = frames.find(
+    (frame) => frame.actorId === composition.primarySubjectId,
+  );
+  if (requestedDistance > maxDistance && primaryFrame)
+    center.lerp(primaryFrame.center, 0.25);
   const primaryActor = actors.get(composition.primarySubjectId);
   const direction = smartTrackingScratch.direction
     .copy(camera.position)
