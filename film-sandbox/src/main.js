@@ -918,7 +918,8 @@ let shot,
   manualSampleAccumulator = 0,
   cameraFovOverride = null,
   scriptedShake = null,
-  activeCameraShotKey = null;
+  activeCameraShotKey = null,
+  lastDialogueCoverageCueId = null;
 const PRESETS = {
   wide: { offset: [0, 4.4, 12], look: [0, 1, 0], fov: 43 },
   medium: { offset: [0, 3, 7], look: [0, 1.1, 0], fov: 39 },
@@ -4458,8 +4459,6 @@ function applyDialogueCameraGoal(goal) {
   camera.position.copy(goal.position);
   controls.target.copy(goal.target);
   camera.lookAt(controls.target);
-  camera.fov = THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85);
-  camera.updateProjectionMatrix();
   cameraBaseQuaternion.copy(camera.quaternion);
   cameraTargetUnavailable = false;
   return true;
@@ -4476,6 +4475,9 @@ function updateDialogueCoverageCamera() {
     let goal = createDialogueCoverageGoal(active);
     if (!goal) {
       status.textContent = "Dialogue coverage target unavailable · check the cue actors";
+      const base = getBaseCameraGoal();
+      if (lastDialogueCoverageCueId && base) applyDialogueCameraGoal(base);
+      lastDialogueCoverageCueId = null;
       return false;
     }
     let from = getBaseCameraGoal();
@@ -4502,6 +4504,7 @@ function updateDialogueCoverageCamera() {
       : 1;
     goal = blendDialogueCameraGoals(from, goal, ease(inProgress, "inOut"));
     applyDialogueCameraGoal(goal);
+    lastDialogueCoverageCueId = active.id;
     status.textContent = goal.fallback
       ? "Dialogue coverage · " + active.coverage + " · fallback subject"
       : "Dialogue coverage · " + active.coverage;
@@ -4514,16 +4517,28 @@ function updateDialogueCoverageCamera() {
       playhead - cue.end < cue.transitionOut,
     )
     .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
-  if (!recentlyEnded) return false;
-  const from = createDialogueCoverageGoal(recentlyEnded);
-  const to = getBaseCameraGoal();
-  if (!from || !to) return false;
-  const progress = (playhead - recentlyEnded.end) / recentlyEnded.transitionOut;
-  applyDialogueCameraGoal(
-    blendDialogueCameraGoals(from, to, ease(progress, "inOut")),
-  );
-  status.textContent = "Dialogue coverage transition · returning to camera shot";
-  return true;
+  if (recentlyEnded) {
+    const from = createDialogueCoverageGoal(recentlyEnded);
+    const to = getBaseCameraGoal();
+    if (!from || !to) return false;
+    const progress = (playhead - recentlyEnded.end) / recentlyEnded.transitionOut;
+    applyDialogueCameraGoal(
+      blendDialogueCameraGoals(from, to, ease(progress, "inOut")),
+    );
+    lastDialogueCoverageCueId = recentlyEnded.id;
+    status.textContent = "Dialogue coverage transition · returning to camera shot";
+    return true;
+  }
+  if (lastDialogueCoverageCueId) {
+    const base = getBaseCameraGoal();
+    lastDialogueCoverageCueId = null;
+    if (base) {
+      applyDialogueCameraGoal(base);
+      status.textContent = "Dialogue coverage ended · camera shot restored";
+      return true;
+    }
+  }
+  return false;
 }
 
 function updateTrackingCamera(dt = 1 / 60) {
@@ -5706,6 +5721,7 @@ function applyAssetAnimationTracks(time) {
 }
 function restart() {
   manualPerformancePlayback = false;
+  lastDialogueCoverageCueId = null;
   playhead = 0;
   playing = false;
   fired.clear();
