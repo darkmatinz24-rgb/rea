@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   validateDialogueCues,
   resolveDialogueCue,
+  getDialogueCueActivationTime,
 } from "../src/dialogue-cues.js";
 
 test("dialogue cues validate explicit actors and resolve deterministically", () => {
@@ -46,6 +47,34 @@ test("dialogue cues validate explicit actors and resolve deterministically", () 
   expect(resolveDialogueCue(cues, 2)).toEqual(
     resolveDialogueCue([...cues].reverse(), 2),
   );
+});
+
+test("overlapping dialogue cue transitions begin at the actual winner handoff", () => {
+  const cues = validateDialogueCues(
+    [
+      {
+        id: "wide-speaker",
+        start: 0,
+        end: 5,
+        speakerActorId: "hero1",
+        coverage: "speaker",
+      },
+      {
+        id: "priority-reaction",
+        start: 1,
+        end: 2,
+        speakerActorId: "hero1",
+        listenerActorId: "enemy1",
+        coverage: "reaction",
+        priority: 10,
+      },
+    ],
+    { duration: 6, actorIds: ["hero1", "enemy1"] },
+  );
+  const reaction = resolveDialogueCue(cues, 1.5);
+  const resumedSpeaker = resolveDialogueCue(cues, 2.5);
+  expect(getDialogueCueActivationTime(cues, reaction, 1.5)).toBe(1);
+  expect(getDialogueCueActivationTime(cues, resumedSpeaker, 2.5)).toBe(2);
 });
 
 test("dialogue cues validate optional rig framing anchors", () => {
@@ -429,6 +458,17 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     d.setCameraOverrideActive(false);
     d.updateTrackingCamera();
     const afterCue = d.getCameraSnapshot();
+    d.setPlayhead(1.5);
+    d.updateTrackingCamera();
+    d.setPlayhead(0.5);
+    d.updateTrackingCamera();
+    const afterSeekBack = d.getCameraSnapshot();
+    const overlapCues = [
+      { id: "base", start: 0, end: 5, speakerActorId: cue.speakerActorId, coverage: "speaker", priority: 0 },
+      { id: "override", start: 1, end: 2, speakerActorId: cue.speakerActorId, listenerActorId: cue.listenerActorId, coverage: "reaction", priority: 10 },
+    ];
+    const resumed = d.resolveDialogueCue(overlapCues, 2.5);
+    const activationTime = d.getDialogueCueActivationTime(overlapCues, resumed, 2.5);
     d.setManualRecordingActive(true);
     d.setPlayhead(0.75);
     d.updateTrackingCamera();
@@ -446,7 +486,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
       coverageApplied: beforeOverride.position.some(
         (value, index) => Math.abs(value - afterCue.position[index]) > 1e-4,
       ),
-      manualRecordingHeld: afterCue.position.every(
+      seekStable: afterCue.position.every(
+        (value, index) => Math.abs(value - afterSeekBack.position[index]) < 1e-5,
+      ),
+      overlapActivationTime: activationTime,
+      manualRecordingHeld: afterSeekBack.position.every(
         (value, index) => Math.abs(value - duringManualRecording.position[index]) < 1e-5,
       ),
     };
@@ -461,6 +505,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   expect(coverageResult.allCoverageGoalsFinite).toBe(true);
   expect(coverageResult.overrideHeld).toBe(true);
   expect(coverageResult.coverageApplied).toBe(true);
+  expect(coverageResult.seekStable).toBe(true);
+  expect(coverageResult.overlapActivationTime).toBe(2);
   expect(coverageResult.manualRecordingHeld).toBe(true);
 
   expect(
