@@ -170,7 +170,7 @@ The Phase 1 `main` baseline already has time-stamped scene events, one-shot even
 - `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
 - The resolver remains pure and does not write camera transforms. The active Phase 3 completion branch consumes its result through the existing tracking-camera update path and adds local cue-authoring controls; this adapter does not alter the cue resolver's deterministic contract. Transition-in starts when a cue actually becomes the winning cue, including when a higher-priority overlapping cue ends, rather than blindly using the cue's original start timestamp.
 
-### Consolidated Phase 3 completion implementation — active
+### Consolidated Phase 3 completion implementation — merged
 
 These tightly coupled items are being implemented and validated together in one branch/PR rather than split into separate user review cycles:
 
@@ -203,7 +203,15 @@ Phase 3 cue validation and resolution do not call or depend on Phase 2 rig-ancho
 
 ## Phase 4 — Multi-subject tracking
 
-**Dependencies:** Shared bounds provider and composition solver; Phase 1 must be stable. Phase 2 anchors are recommended but not mandatory.
+**Status:** Implementation in progress on [the Phase 4 branch](https://github.com/darkmatinz24-rgb/rea/tree/work/film-sandbox-phase-4-multisubject-20261210). The first integrated slice adds explicit per-shot subject declarations, strict validation, a deterministic group-bounds solver, cached actor-bounds reuse, group camera framing, and local editor controls. Final regression, device checks, and CI are pending.
+
+**Dependencies:** Phase 1 is merged and stable. The existing throttled `getSmartTrackingBounds()` path is reused as the shared world-space bounds provider; the new `multi-subject-composition.js` module solves the group composition. Phase 2 anchors are not required for group framing because the subject bounds are full-body bounds.
+
+**Authored schema:** Add `multiSubjectTracking` to a camera-shot entry. It contains 2–8 explicit `subjects[]` entries (`actorId`, `required`, `priority`) and bounded `spacing`, `margin`, `minDistance`, `maxDistance`, and `smoothing` values. The first/highest-priority available subject supplies the preferred camera direction; all available declared subjects contribute to the group frame. No editor-selection fallback is used.
+
+**Runtime behavior:** Available subjects are combined into a deterministic enclosing sphere from cached world-space bounds. The camera fits that region against the active FOV and viewport aspect ratio, smooths camera distance and target movement, and never exceeds the configured maximum distance. Missing required actors are omitted from the current fit while the remaining actors continue to be framed and a diagnostic lists unavailable IDs. If the group cannot fit at the maximum distance, the camera clamps at that limit and explicitly reports that the full group cannot fit; it does not zoom out without limit. If no declared actor is available, the current camera pose is held and a diagnostic is shown. Manual camera/Director Mode/REC priorities remain ahead of automatic group tracking.
+
+**Authoring UI:** The Scenes panel lets the user enter comma-separated actor IDs for the selected shot, set group spacing, framing margin, and maximum camera distance, and add the validated configuration to the scene draft. The first listed actor receives the highest authored priority. Scene JSON remains the portable source of truth; local editor changes do not upload scene data.
 
 ### Goal
 
