@@ -415,6 +415,13 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     d.setCameraMode("chase");
     d.setPlayhead(0.5);
     const goal = d.getDialogueCoverageGoal(cue);
+    const [speakerId, listenerId] = d.shot.actors.map((actor) => actor.id);
+    const coverageGoals = [
+      { id: "speaker", start: 0, end: 2, speakerActorId: speakerId, coverage: "speaker" },
+      { id: "reaction", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "reaction" },
+      { id: "two-shot", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "twoShot" },
+      { id: "ots", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "overShoulder" },
+    ].map((item) => d.getDialogueCoverageGoal(item));
     const beforeOverride = d.getCameraSnapshot();
     d.setCameraOverrideActive(true);
     d.updateTrackingCamera();
@@ -429,6 +436,10 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     d.setManualRecordingActive(false);
     return {
       goalTarget: goal?.targetActorId,
+      coverageTypes: coverageGoals.map((item) => item?.coverage),
+      allCoverageGoalsFinite: coverageGoals.every((item) =>
+        item && [...item.position, ...item.target].every(Number.isFinite),
+      ),
       overrideHeld: beforeOverride.position.every(
         (value, index) => Math.abs(value - duringOverride.position[index]) < 1e-5,
       ),
@@ -441,6 +452,13 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     };
   });
   expect(coverageResult.goalTarget).toBeTruthy();
+  expect(coverageResult.coverageTypes).toEqual([
+    "speaker",
+    "reaction",
+    "twoShot",
+    "overShoulder",
+  ]);
+  expect(coverageResult.allCoverageGoalsFinite).toBe(true);
   expect(coverageResult.overrideHeld).toBe(true);
   expect(coverageResult.coverageApplied).toBe(true);
   expect(coverageResult.manualRecordingHeld).toBe(true);
