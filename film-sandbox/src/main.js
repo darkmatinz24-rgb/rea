@@ -1774,6 +1774,28 @@ function syncSmartTrackingControls(candidate) {
       : 0;
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
+  const groupConfig = entry?.multiSubjectTracking || {};
+  const groupSubjects = Array.isArray(groupConfig.subjects) ? groupConfig.subjects : [];
+  const groupActors = document.querySelector("#multi-subject-actors");
+  if (groupActors)
+    groupActors.value = groupSubjects.map((subject) => subject.actorId).join(", ");
+  const groupValues = {
+    spacing: Number(groupConfig.spacing ?? 0.35),
+    margin: Number(groupConfig.margin ?? 1.2),
+    max: Number(groupConfig.maxDistance ?? 24),
+  };
+  for (const [key, value] of Object.entries(groupValues)) {
+    const input = document.querySelector("#multi-subject-" + key);
+    const output = document.querySelector("#multi-subject-" + key + "-value");
+    if (input) input.value = String(value);
+    if (output)
+      output.textContent = key === "margin" ? value.toFixed(2) + "×" : value.toFixed(2).replace(/0$/, "") + " m";
+  }
+  const groupStatus = document.querySelector("#multi-subject-status");
+  if (groupStatus)
+    groupStatus.textContent = groupSubjects.length
+      ? groupSubjects.length + " subject(s) authored for this shot. First subject has highest priority."
+      : "No group subjects configured for this shot.";
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
   const enabled =
@@ -2206,6 +2228,46 @@ function initSceneEditor() {
       status.textContent = "Added " + type + " event";
     } catch (error) {
       showToast("Could not add event: " + error.message);
+    }
+  };
+  document.querySelector("#multi-subject-apply").onclick = () => {
+    try {
+      const draft = readSceneDraft();
+      const shotIndex = Number(document.querySelector("#smart-tracking-shot").value);
+      if (!Number.isInteger(shotIndex) || !draft.cameraShots[shotIndex])
+        throw new Error("Choose a camera shot first.");
+      const actorIds = document
+        .querySelector("#multi-subject-actors")
+        .value.split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const config = validateMultiSubjectTracking(
+        {
+          enabled: true,
+          subjects: actorIds.map((actorId, index) => ({
+            actorId,
+            required: true,
+            priority: Math.max(0, 100 - index),
+          })),
+          spacing: Number(document.querySelector("#multi-subject-spacing").value),
+          margin: Number(document.querySelector("#multi-subject-margin").value),
+          minDistance: 2.5,
+          maxDistance: Number(document.querySelector("#multi-subject-max").value),
+          smoothing: 5,
+        },
+        draft.actors.map((actor) => actor?.id),
+      );
+      draft.cameraShots[shotIndex] = {
+        ...draft.cameraShots[shotIndex],
+        multiSubjectTracking: config,
+      };
+      document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+      syncSmartTrackingControls(draft);
+      document.querySelector("#multi-subject-status").textContent =
+        "Group tracking added to Shot " + (shotIndex + 1) + ". Select Apply & Preview to activate it.";
+      status.textContent = "Group tracking authored · apply the scene to preview";
+    } catch (error) {
+      showToast("Could not configure group tracking: " + error.message);
     }
   };
   document.querySelector("#scene-apply").onclick = () => {
