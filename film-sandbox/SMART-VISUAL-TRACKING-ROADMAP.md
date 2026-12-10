@@ -168,7 +168,7 @@ The Phase 1 `main` baseline already has time-stamped scene events, one-shot even
 - Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
 - Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; listener IDs must be non-empty strings; default fades scale down for short cues, while explicit transition-in plus transition-out cannot exceed the cue interval.
 - `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
-- The resolver remains pure and does not write camera transforms. The active Phase 3 completion branch consumes its result through the existing tracking-camera update path and adds local cue-authoring controls; this adapter does not alter the cue resolver's deterministic contract.
+- The resolver remains pure and does not write camera transforms. The active Phase 3 completion branch consumes its result through the existing tracking-camera update path and adds local cue-authoring controls; this adapter does not alter the cue resolver's deterministic contract. Transition-in starts when a cue actually becomes the winning cue, including when a higher-priority overlapping cue ends, rather than blindly using the cue's original start timestamp.
 
 ### Consolidated Phase 3 completion implementation — active
 
