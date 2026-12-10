@@ -68,6 +68,7 @@ export function validateMultiSubjectTracking(config, actorIds) {
 }
 
 // Deterministic sphere fit over cached world-space subject bounds.
+// Plain data keeps this solver independent of Three.js and browser state.
 export function solveMultiSubjectComposition(subjects, config = {}) {
   if (!Array.isArray(subjects))
     throw new TypeError("Subjects must be an array.");
