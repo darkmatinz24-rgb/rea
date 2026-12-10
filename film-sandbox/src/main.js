@@ -4503,7 +4503,9 @@ function updateDialogueCoverageCamera() {
     }
     const activationTime = getDialogueCueActivationTime(cues, active, playhead);
     let from = getBaseCameraGoal();
-    const previous = resolveDialogueCue(cues, activationTime - 0.00001);
+    const boundaryEpsilon =
+      Number.EPSILON * Math.max(1, Math.abs(activationTime)) * 8;
+    const previous = resolveDialogueCue(cues, activationTime - boundaryEpsilon);
     if (previous) from = createDialogueCoverageGoal(previous) || from;
     else {
       const recentlyEnded = cues
