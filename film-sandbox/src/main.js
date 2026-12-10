@@ -4369,7 +4369,9 @@ function createDialogueCoverageGoal(cue) {
       { margin: 1.12, minDistance: 2.2, maxDistance: 14 },
     );
     goal.coverage = cue.coverage;
-    goal.fallback = cue.coverage === "reaction" && !listener;
+    goal.fallback =
+      (cue.coverage === "reaction" && !listener) ||
+      (anchor !== "body" && frame.anchor === "body");
     goal.targetActorId = singleActor.def.id;
     return goal;
   }
@@ -4418,12 +4420,20 @@ function createDialogueCoverageGoal(cue) {
       .setY(0);
     if (direction.lengthSq() < 0.0001) direction.set(0, 0, 1);
     direction.normalize();
+    const separation = speakerPosition.distanceTo(listenerFrame.center);
+    const shoulderDistance = THREE.MathUtils.clamp(separation * 0.22, 2.35, 7);
     const position = speakerPosition
       .clone()
-      .addScaledVector(direction, 2.35)
+      .addScaledVector(direction, shoulderDistance)
       .add(new THREE.Vector3(0, 1.45, 0));
     const target = listenerFrame.center.clone();
-    const goal = { position, target, coverage: cue.coverage, fallback: false, targetActorId: listener.def.id };
+    const goal = {
+      position,
+      target,
+      coverage: cue.coverage,
+      fallback: anchor !== "body" && listenerFrame.anchor === "body",
+      targetActorId: listener.def.id,
+    };
     return goal;
   }
   return null;
@@ -4471,7 +4481,12 @@ function updateDialogueCoverageCamera() {
     const explicitMode = (shot.events || [])
       .filter((event) => event.type === "cameraMode" && Number(event.time) <= playhead)
       .sort((a, b) => Number(b.time) - Number(a.time))[0];
-    if (explicitMode && Number(explicitMode.time) >= active.start) return false;
+    if (explicitMode && Number(explicitMode.time) >= active.start) {
+      const base = getBaseCameraGoal();
+      if (lastDialogueCoverageCueId && base) applyDialogueCameraGoal(base);
+      lastDialogueCoverageCueId = null;
+      return false;
+    }
     let goal = createDialogueCoverageGoal(active);
     if (!goal) {
       status.textContent = "Dialogue coverage target unavailable · check the cue actors";
@@ -4509,6 +4524,20 @@ function updateDialogueCoverageCamera() {
       ? "Dialogue coverage · " + active.coverage + " · fallback subject"
       : "Dialogue coverage · " + active.coverage;
     return true;
+  }
+  const latestModeEvent = (shot.events || [])
+    .filter((event) => event.type === "cameraMode" && Number(event.time) <= playhead)
+    .sort((a, b) => Number(b.time) - Number(a.time))[0];
+  const lastAppliedCue = cues.find((cue) => cue.id === lastDialogueCoverageCueId);
+  if (
+    latestModeEvent &&
+    lastAppliedCue &&
+    Number(latestModeEvent.time) >= lastAppliedCue.start
+  ) {
+    const base = getBaseCameraGoal();
+    lastDialogueCoverageCueId = null;
+    if (base) applyDialogueCameraGoal(base);
+    return false;
   }
   const recentlyEnded = cues
     .filter((cue) =>
