@@ -151,8 +151,9 @@ export function getDialogueCueActivationTime(cues, activeCue, time) {
   let activationTime = activeCue.start;
   for (const boundary of boundaries) {
     if (boundary < activeCue.start) continue;
-    const before = resolveDialogueCue(cues, boundary - 1e-7);
-    const after = resolveDialogueCue(cues, boundary + 1e-7);
+    const epsilon = Number.EPSILON * Math.max(1, Math.abs(boundary)) * 8;
+    const before = resolveDialogueCue(cues, boundary - epsilon);
+    const after = resolveDialogueCue(cues, boundary + epsilon);
     if (after?.id === activeCue.id && before?.id !== activeCue.id)
       activationTime = boundary;
   }
