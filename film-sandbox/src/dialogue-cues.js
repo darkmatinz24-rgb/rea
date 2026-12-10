@@ -132,3 +132,29 @@ export function resolveDialogueCue(cues, time) {
       )[0] || null
   );
 }
+
+export function getDialogueCueActivationTime(cues, activeCue, time) {
+  if (!Array.isArray(cues))
+    throw new TypeError("Dialogue cues must be an array.");
+  if (!activeCue || typeof activeCue.id !== "string")
+    throw new TypeError("An active dialogue cue is required.");
+  if (!Number.isFinite(time))
+    throw new TypeError("Timeline time must be finite.");
+
+  const boundaries = [
+    ...new Set(
+      cues
+        .flatMap((cue) => [cue.start, cue.end])
+        .filter((boundary) => Number.isFinite(boundary) && boundary <= time),
+    ),
+  ].sort((a, b) => a - b);
+  let activationTime = activeCue.start;
+  for (const boundary of boundaries) {
+    if (boundary < activeCue.start) continue;
+    const before = resolveDialogueCue(cues, boundary - 1e-7);
+    const after = resolveDialogueCue(cues, boundary + 1e-7);
+    if (after?.id === activeCue.id && before?.id !== activeCue.id)
+      activationTime = boundary;
+  }
+  return activationTime;
+}
