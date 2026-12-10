@@ -116,7 +116,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.actors.delete("enemy1");
     debug.updateTrackingCamera(1);
     const remainingError = debug.controls.target.distanceTo(debug.getSmartTrackingBounds("hero1").center);
-    const missingMessage = debug.status.textContent;
+    const missingMessage = document.querySelector("#status").textContent;
     debug.actors.set("enemy1", enemy);
     enemy.model.position.x = 120;
     enemy.model.updateWorldMatrix(true, true);
