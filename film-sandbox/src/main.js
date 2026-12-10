@@ -2034,6 +2034,7 @@ function initSceneEditor() {
     fresh.name = "Untitled Scene";
     fresh.duration = 10;
     fresh.events = [];
+    fresh.dialogueCues = [];
     activateScene(fresh);
     status.textContent = "New scene created · add events and preview";
   };
