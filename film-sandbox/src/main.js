@@ -4814,8 +4814,8 @@ function updateTrackingCamera(dt = 1 / 60) {
   )
     return;
   if (updateDialogueCoverageCamera()) return;
-  if (updateMultiSubjectTrackingCamera(dt)) return;
   if (trackingMode === "freeOrbit") return;
+  if (updateMultiSubjectTrackingCamera(dt)) return;
   const declaredTarget =
     scriptedCamera(playhead)?.target || shot?.camera?.target || null;
   const actor = resolveCameraActor();
