@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
-import { validateDialogueCues, resolveDialogueCue } from "./dialogue-cues.js";
+import { validateDialogueCues, resolveDialogueCue, getDialogueCueActivationTime } from "./dialogue-cues.js";
 import { discoverRigAnchors, resolveRigAnchor } from "./rig-anchors.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -4501,27 +4501,28 @@ function updateDialogueCoverageCamera() {
       lastDialogueCoverageCueId = null;
       return false;
     }
+    const activationTime = getDialogueCueActivationTime(cues, active, playhead);
     let from = getBaseCameraGoal();
-    const previous = resolveDialogueCue(cues, active.start - 0.00001);
+    const previous = resolveDialogueCue(cues, activationTime - 0.00001);
     if (previous) from = createDialogueCoverageGoal(previous) || from;
     else {
       const recentlyEnded = cues
         .filter((cue) =>
-          cue.end <= active.start &&
+          cue.end <= activationTime &&
           cue.transitionOut > 0 &&
-          active.start - cue.end < cue.transitionOut,
+          activationTime - cue.end < cue.transitionOut,
         )
         .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
       if (recentlyEnded) {
         const priorGoal = createDialogueCoverageGoal(recentlyEnded);
         if (priorGoal && from) {
-          const outProgress = (active.start - recentlyEnded.end) / recentlyEnded.transitionOut;
+          const outProgress = (activationTime - recentlyEnded.end) / recentlyEnded.transitionOut;
           from = blendDialogueCameraGoals(priorGoal, from, ease(outProgress, "inOut"));
         }
       }
     }
     const inProgress = active.transitionIn > 0
-      ? (playhead - active.start) / active.transitionIn
+      ? (playhead - activationTime) / active.transitionIn
       : 1;
     goal = blendDialogueCameraGoals(from, goal, ease(inProgress, "inOut"));
     applyDialogueCameraGoal(goal);
@@ -6253,6 +6254,7 @@ if (new URLSearchParams(location.search).has("test")) {
     resolveCameraActor,
     validateSceneDraft,
     resolveDialogueCue,
+    getDialogueCueActivationTime,
     resolveActiveDialogueCue(time = playhead) {
       return resolveDialogueCue(shot?.dialogueCues || [], time);
     },
