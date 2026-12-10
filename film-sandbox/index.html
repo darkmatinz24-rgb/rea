@@ -291,6 +291,54 @@
               select Apply &amp; Preview. The shot's target remains in control.
             </small>
           </div>
+          <div class="control-section" id="dialogue-coverage-editor">
+            <div class="section-title">
+              <strong>DIALOGUE COVERAGE</strong><span>SPEAKER / REACTION SHOTS</span>
+            </div>
+            <label class="field-label" for="dialogue-cue-select">AUTHORED CUE</label>
+            <select id="dialogue-cue-select" class="studio-select">
+              <option value="">No dialogue cues</option>
+            </select>
+            <label class="field-label" for="dialogue-cue-id">CUE ID</label>
+            <input id="dialogue-cue-id" class="studio-input" type="text" maxlength="60" placeholder="dialogue-01" />
+            <div class="transform-fields">
+              <label>START · SEC<input id="dialogue-cue-start" class="studio-input" type="number" min="0" step="0.1" value="0" /></label>
+              <label>END · SEC<input id="dialogue-cue-end" class="studio-input" type="number" min="0.1" step="0.1" value="2" /></label>
+            </div>
+            <label class="field-label" for="dialogue-cue-speaker">SPEAKER</label>
+            <select id="dialogue-cue-speaker" class="studio-select"></select>
+            <label class="field-label" for="dialogue-cue-listener">LISTENER / SECOND ACTOR</label>
+            <select id="dialogue-cue-listener" class="studio-select">
+              <option value="">No listener</option>
+            </select>
+            <label class="field-label" for="dialogue-cue-coverage">SHOT COVERAGE</label>
+            <select id="dialogue-cue-coverage" class="studio-select">
+              <option value="speaker">Speaker close-up</option>
+              <option value="reaction">Listener reaction</option>
+              <option value="twoShot">Two-shot</option>
+              <option value="overShoulder">Over-the-shoulder</option>
+            </select>
+            <label class="field-label" for="dialogue-cue-anchor">CLOSE-UP ANCHOR</label>
+            <select id="dialogue-cue-anchor" class="studio-select">
+              <option value="head">Head</option>
+              <option value="face">Face center</option>
+              <option value="eyes">Eyes</option>
+              <option value="body">Full body fallback</option>
+            </select>
+            <div class="transform-fields">
+              <label>PRIORITY · 0–100<input id="dialogue-cue-priority" class="studio-input" type="number" min="0" max="100" step="1" value="0" /></label>
+              <label>FADE IN · SEC<input id="dialogue-cue-transition-in" class="studio-input" type="number" min="0" max="3" step="0.05" value="0.25" /></label>
+              <label>FADE OUT · SEC<input id="dialogue-cue-transition-out" class="studio-input" type="number" min="0" max="3" step="0.05" value="0.25" /></label>
+            </div>
+            <div class="scene-actions">
+              <button id="dialogue-cue-add" class="secondary-button" type="button">＋ Add Cue</button>
+              <button id="dialogue-cue-update" class="primary-button" type="button" disabled>Update Cue</button>
+            </div>
+            <button id="dialogue-cue-remove" class="secondary-button" type="button" disabled>Remove Selected Cue</button>
+            <small id="dialogue-cue-status" class="hint-text" aria-live="polite">
+              Add explicit speaker and listener cues. No audio or speech recognition is used.
+            </small>
+          </div>
           <div class="control-section">
             <div class="section-title">
               <strong>SCENE LIBRARY</strong><span>THIS DEVICE ONLY</span>
