@@ -423,13 +423,16 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#dialogue-cue-speaker").selectOption({ index: 0 });
   await page.locator("#dialogue-cue-coverage").selectOption("speaker");
   await page.locator("#dialogue-cue-add").click();
-  await expect(page.locator("#dialogue-cue-select")).toHaveValue("ui-speaker-cue");
+  await expect(page.locator("#dialogue-cue-select")).toHaveValue(
+    "ui-speaker-cue",
+  );
   await page.locator("#dialogue-cue-coverage").selectOption("reaction");
   await page.locator("#dialogue-cue-listener").selectOption({ index: 2 });
   await page.locator("#dialogue-cue-anchor").selectOption("eyes");
   await page.locator("#dialogue-cue-update").click();
-  const authoredCue = await page.evaluate(() =>
-    JSON.parse(document.querySelector("#scene-json").value).dialogueCues[0],
+  const authoredCue = await page.evaluate(
+    () =>
+      JSON.parse(document.querySelector("#scene-json").value).dialogueCues[0],
   );
   expect(authoredCue).toMatchObject({
     id: "ui-speaker-cue",
@@ -446,10 +449,37 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     const goal = d.getDialogueCoverageGoal(cue);
     const [speakerId, listenerId] = d.shot.actors.map((actor) => actor.id);
     const coverageGoals = [
-      { id: "speaker", start: 0, end: 2, speakerActorId: speakerId, coverage: "speaker" },
-      { id: "reaction", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "reaction" },
-      { id: "two-shot", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "twoShot" },
-      { id: "ots", start: 0, end: 2, speakerActorId: speakerId, listenerActorId: listenerId, coverage: "overShoulder" },
+      {
+        id: "speaker",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        coverage: "speaker",
+      },
+      {
+        id: "reaction",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "reaction",
+      },
+      {
+        id: "two-shot",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "twoShot",
+      },
+      {
+        id: "ots",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "overShoulder",
+      },
     ].map((item) => d.getDialogueCoverageGoal(item));
     const beforeOverride = d.getCameraSnapshot();
     d.setCameraOverrideActive(true);
@@ -464,11 +494,30 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     d.updateTrackingCamera();
     const afterSeekBack = d.getCameraSnapshot();
     const overlapCues = [
-      { id: "base", start: 0, end: 5, speakerActorId: cue.speakerActorId, coverage: "speaker", priority: 0 },
-      { id: "override", start: 1, end: 2, speakerActorId: cue.speakerActorId, listenerActorId: cue.listenerActorId, coverage: "reaction", priority: 10 },
+      {
+        id: "base",
+        start: 0,
+        end: 5,
+        speakerActorId: cue.speakerActorId,
+        coverage: "speaker",
+        priority: 0,
+      },
+      {
+        id: "override",
+        start: 1,
+        end: 2,
+        speakerActorId: cue.speakerActorId,
+        listenerActorId: cue.listenerActorId,
+        coverage: "reaction",
+        priority: 10,
+      },
     ];
     const resumed = d.resolveDialogueCue(overlapCues, 2.5);
-    const activationTime = d.getDialogueCueActivationTime(overlapCues, resumed, 2.5);
+    const activationTime = d.getDialogueCueActivationTime(
+      overlapCues,
+      resumed,
+      2.5,
+    );
     d.setManualRecordingActive(true);
     d.setPlayhead(0.75);
     d.updateTrackingCamera();
@@ -477,21 +526,25 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     return {
       goalTarget: goal?.targetActorId,
       coverageTypes: coverageGoals.map((item) => item?.coverage),
-      allCoverageGoalsFinite: coverageGoals.every((item) =>
-        item && [...item.position, ...item.target].every(Number.isFinite),
+      allCoverageGoalsFinite: coverageGoals.every(
+        (item) =>
+          item && [...item.position, ...item.target].every(Number.isFinite),
       ),
       overrideHeld: beforeOverride.position.every(
-        (value, index) => Math.abs(value - duringOverride.position[index]) < 1e-5,
+        (value, index) =>
+          Math.abs(value - duringOverride.position[index]) < 1e-5,
       ),
       coverageApplied: beforeOverride.position.some(
         (value, index) => Math.abs(value - afterCue.position[index]) > 1e-4,
       ),
       seekStable: afterCue.position.every(
-        (value, index) => Math.abs(value - afterSeekBack.position[index]) < 1e-5,
+        (value, index) =>
+          Math.abs(value - afterSeekBack.position[index]) < 1e-5,
       ),
       overlapActivationTime: activationTime,
       manualRecordingHeld: afterSeekBack.position.every(
-        (value, index) => Math.abs(value - duringManualRecording.position[index]) < 1e-5,
+        (value, index) =>
+          Math.abs(value - duringManualRecording.position[index]) < 1e-5,
       ),
     };
   });
