@@ -1898,8 +1898,11 @@ function saveDialogueCueFromControls(updateExisting) {
     const listenerActorId = document.querySelector("#dialogue-cue-listener").value;
     if (listenerActorId) cue.listenerActorId = listenerActorId;
     if (updateExisting) {
-      const index = cues.findIndex((item) => item.id === id);
+      const selectedId = document.querySelector("#dialogue-cue-select").value;
+      const index = cues.findIndex((item) => item.id === selectedId);
       if (index < 0) throw new Error("Select an existing cue to update.");
+      if (cues.some((item, itemIndex) => itemIndex !== index && item.id === id))
+        throw new Error("Another cue already uses that ID.");
       cues[index] = cue;
     } else cues.push(cue);
     draft.dialogueCues = validateDialogueCues(cues, {
@@ -1907,6 +1910,8 @@ function saveDialogueCueFromControls(updateExisting) {
       actorIds: draft.actors.map((actor) => actor?.id),
     });
     document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    syncDialogueCueControls(draft);
+    document.querySelector("#dialogue-cue-select").value = id;
     syncDialogueCueControls(draft);
     status.textContent = (updateExisting ? "Updated " : "Added ") + "dialogue cue · apply to preview";
   } catch (error) {
