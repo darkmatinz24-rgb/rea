@@ -33,8 +33,7 @@ export function validateMultiSubjectTracking(config, actorIds) {
       typeof subject.actorId === "string" ? subject.actorId.trim() : "";
     if (!actorId || !known.has(actorId))
       fail("subject " + (index + 1) + " references an unknown actor ID.");
-    if (seen.has(actorId))
-      fail('contains duplicate actor "' + actorId + '".');
+    if (seen.has(actorId)) fail('contains duplicate actor "' + actorId + '".');
     seen.add(actorId);
 
     const required = subject.required === undefined ? true : subject.required;
@@ -49,11 +48,7 @@ export function validateMultiSubjectTracking(config, actorIds) {
   const result = { ...config, enabled: true, subjects };
   for (const [key, [min, max]] of Object.entries(LIMITS)) {
     if (result[key] === undefined) continue;
-    if (
-      !Number.isFinite(result[key]) ||
-      result[key] < min ||
-      result[key] > max
-    )
+    if (!Number.isFinite(result[key]) || result[key] < min || result[key] > max)
       fail(key + " must be between " + min + " and " + max + ".");
   }
 
@@ -83,12 +78,9 @@ export function solveMultiSubjectComposition(subjects, config = {}) {
         item &&
         typeof item.actorId === "string" &&
         item.center &&
-        [
-          item.center.x,
-          item.center.y,
-          item.center.z,
-          item.radius,
-        ].every(Number.isFinite) &&
+        [item.center.x, item.center.y, item.center.z, item.radius].every(
+          Number.isFinite,
+        ) &&
         item.radius >= 0,
     )
     .slice()
