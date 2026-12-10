@@ -43,6 +43,9 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
 
     if (!COVERAGE_TYPES.has(cue.coverage))
       fail('"' + id + '" has an unsupported coverage type.');
+    const anchor = cue.anchor === undefined ? "head" : cue.anchor;
+    if (!["body", "head", "face", "eyes"].includes(anchor))
+      fail('"' + id + '" has an unsupported framing anchor.');
     const speakerActorId =
       typeof cue.speakerActorId === "string" ? cue.speakerActorId.trim() : "";
     if (!speakerActorId || !knownActors.has(speakerActorId))
@@ -104,6 +107,7 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
       speakerActorId,
       ...(listenerActorId ? { listenerActorId } : {}),
       priority,
+      anchor,
       transitionIn,
       transitionOut,
     };
