@@ -1,6 +1,6 @@
 # Smart Visual Tracking — Architecture and Phase Roadmap
 
-**Status (2026-12-09):** Phase 1 is merged via PR #34 (`581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 facial and rig-anchor tracking is merged via PR #35 (`a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`). Phase 3 dialogue-cue schema and deterministic resolver are implemented on `work/film-sandbox-speaker-reaction-reconcile-20261209` (draft PR #37); current-head CI and browser smoke passed. Camera coverage integration, transition/override integration, and authoring UI remain future work. Camera coverage integration and authoring UI remain future work.
+**Status (2026-12-10):** Phase 1 is merged via PR #34 (`581118a2a5041e58f6ab45350d032397f74af1e0`). Phase 2 facial and rig-anchor tracking is merged via PR #35 (`a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`). Phase 3 cue schema and deterministic resolver are merged via PR #37 (`106ec07943e811419fef54bd67930c682a47ce1d`). The consolidated Phase 3 completion implementation is active on `work/film-sandbox-phase-3-complete-20261210`; it combines camera coverage, timeline-derived transitions/override handling, authoring controls, and integrated regression tests in one delivery.
 
 ## Product objective
 
@@ -149,7 +149,7 @@ Track meaningful character anchors for close-ups rather than framing only the fu
 
 ## Phase 3 — Speaker and reaction tracking
 
-**Status:** Cue schema, strict validation, and the pure deterministic resolver are being reconciled onto the merged Phase 1 + Phase 2 `main` baseline in [the reconciliation branch](https://github.com/darkmatinz24-rgb/rea/tree/work/film-sandbox-speaker-reaction-reconcile-20261209). The Phase 3 implementation remains independent of Phase 2 anchor APIs. Fresh CI and browser validation are pending on the reconciled head.
+**Status:** Cue schema, strict validation, and the pure deterministic resolver are merged into `main` via PR #37. The consolidated Phase 3 completion work is active on [the implementation branch](https://github.com/darkmatinz24-rgb/rea/tree/work/film-sandbox-phase-3-complete-20261210), combining the coverage adapter, camera transitions/override arbitration, authoring UI, and end-to-end regression coverage. The cue data model remains independent of the Phase 2 anchor API; the camera adapter consumes anchors opportunistically and falls back to actor bounds.
 
 **Baseline and dependencies:** Current `main` includes merged Phase 1 and Phase 2. Dialogue cues use explicit actor IDs and do not require rig-anchor data; Phase 2 remains an optional later camera-coverage enhancement.
 
@@ -168,14 +168,16 @@ The Phase 1 `main` baseline already has time-stamped scene events, one-shot even
 - Speaker and listener IDs must refer to actors declared in the scene. Reaction/two-shot/over-shoulder cues require a valid listener. Editor selection is never used as a fallback.
 - Cues are start-inclusive/end-exclusive. Gaps resolve to `null`. Overlaps resolve by priority descending, then latest start descending, then locale-independent code-point cue-ID order. Timestamp, priority, and transition fields require actual numbers; listener IDs must be non-empty strings; default fades scale down for short cues, while explicit transition-in plus transition-out cannot exceed the cue interval.
 - `validateSceneDraft()` validates the optional track; scenes without `dialogueCues[]` remain backward-compatible.
-- Resolver is exposed for tests but does not write camera transforms. Camera coverage adapter and authoring UI are not implemented yet.
+- The resolver remains pure and does not write camera transforms. The active Phase 3 completion branch consumes its result through the existing tracking-camera update path and adds local cue-authoring controls; this adapter does not alter the cue resolver's deterministic contract. Transition-in starts when a cue actually becomes the winning cue, including when a higher-priority overlapping cue ends, rather than blindly using the cue's original start timestamp.
 
-### Remaining implementation slices
+### Consolidated Phase 3 completion implementation — active
 
-1. **Coverage intent adapter:** translate the resolved cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
-2. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
-3. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
-4. **Regression and device validation:** browser tests plus mobile performance and recording-boundary checks.
+These tightly coupled items are being implemented and validated together in one branch/PR rather than split into separate user review cycles:
+
+1. **Coverage intent adapter:** map speaker close-up, listener reaction, two-shot, and over-the-shoulder cues to declarative camera goals. Use the Phase 2 semantic anchor when available; otherwise fall back to explicit actor bounds. Never substitute editor selection for authored speaker/listener IDs.
+2. **Transition and override integration:** derive transition progress from the authored timeline and cue transition durations; preserve a single camera-transform authority. Manual preset overrides, free-look input, Director Mode, manual REC, and manual performance playback take precedence. Explicit camera-mode events remain an authored override.
+3. **Authoring UI:** add/edit/remove cues in the Scenes panel with stable cue ID, start/end, speaker/listener, coverage, framing anchor, priority, and transition-in/out controls. JSON import/export remains backward compatible.
+4. **Regression and device validation:** exercise UI authoring, cue target resolution, deterministic seeking, transitions, missing-target fallback, camera override priority, manual REC, and scene-only capture. Run CI, browser smoke, formatter, and relevant mobile viewport checks.
 
 ### Acceptance criteria
 

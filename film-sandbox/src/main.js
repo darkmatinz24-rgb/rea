@@ -2,7 +2,11 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
-import { validateDialogueCues, resolveDialogueCue } from "./dialogue-cues.js";
+import {
+  validateDialogueCues,
+  resolveDialogueCue,
+  getDialogueCueActivationTime,
+} from "./dialogue-cues.js";
 import { discoverRigAnchors, resolveRigAnchor } from "./rig-anchors.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
@@ -918,7 +922,8 @@ let shot,
   manualSampleAccumulator = 0,
   cameraFovOverride = null,
   scriptedShake = null,
-  activeCameraShotKey = null;
+  activeCameraShotKey = null,
+  lastDialogueCoverageCueId = null;
 const PRESETS = {
   wide: { offset: [0, 4.4, 12], look: [0, 1, 0], fov: 43 },
   medium: { offset: [0, 3, 7], look: [0, 1.1, 0], fov: 39 },
@@ -1813,6 +1818,161 @@ function syncSmartTrackingControls(candidate) {
   if (anchorSelect) anchorSelect.disabled = disabled;
   shotSelect.disabled = !shots.length;
 }
+
+function syncDialogueCueControls(candidate) {
+  const cues = Array.isArray(candidate.dialogueCues)
+    ? candidate.dialogueCues
+    : [];
+  const cueSelect = document.querySelector("#dialogue-cue-select");
+  const previousId = cueSelect.value;
+  cueSelect.replaceChildren();
+  if (!cues.length) cueSelect.add(new Option("No dialogue cues", ""));
+  for (const cue of cues)
+    cueSelect.add(
+      new Option(
+        cue.id +
+          " · " +
+          cue.coverage +
+          " · " +
+          cue.start.toFixed(1) +
+          "–" +
+          cue.end.toFixed(1) +
+          "s",
+        cue.id,
+      ),
+    );
+  const selectedCue =
+    cues.find((cue) => cue.id === previousId) || cues[0] || null;
+  if (selectedCue) cueSelect.value = selectedCue.id;
+
+  const actorSelects = [
+    ["#dialogue-cue-speaker", false],
+    ["#dialogue-cue-listener", true],
+  ];
+  const actorsInDraft = (candidate.actors || []).filter(
+    (actor) => typeof actor?.id === "string" && actor.id,
+  );
+  for (const [selector, allowNone] of actorSelects) {
+    const select = document.querySelector(selector);
+    const previous = select.value;
+    select.replaceChildren();
+    if (allowNone) select.add(new Option("No listener", ""));
+    for (const actor of actorsInDraft)
+      select.add(new Option(actor.label || actor.name || actor.id, actor.id));
+    if (actorsInDraft.some((actor) => actor.id === previous))
+      select.value = previous;
+    else if (allowNone) select.value = "";
+    else select.value = actorsInDraft[0]?.id || "";
+  }
+
+  const values = {
+    "#dialogue-cue-id": selectedCue?.id || "",
+    "#dialogue-cue-start": selectedCue?.start ?? 0,
+    "#dialogue-cue-end":
+      selectedCue?.end ?? Math.min(2, candidate.duration || 10),
+    "#dialogue-cue-speaker":
+      selectedCue?.speakerActorId || actorsInDraft[0]?.id || "",
+    "#dialogue-cue-listener": selectedCue?.listenerActorId || "",
+    "#dialogue-cue-coverage": selectedCue?.coverage || "speaker",
+    "#dialogue-cue-anchor": selectedCue?.anchor || "head",
+    "#dialogue-cue-priority": selectedCue?.priority ?? 0,
+    "#dialogue-cue-transition-in": selectedCue?.transitionIn ?? 0.25,
+    "#dialogue-cue-transition-out": selectedCue?.transitionOut ?? 0.25,
+  };
+  for (const [selector, value] of Object.entries(values)) {
+    const input = document.querySelector(selector);
+    if (input) input.value = String(value);
+  }
+  const hasActors = actorsInDraft.length > 0;
+  document.querySelector("#dialogue-cue-add").disabled = !hasActors;
+  document.querySelector("#dialogue-cue-update").disabled =
+    !selectedCue || !hasActors;
+  document.querySelector("#dialogue-cue-remove").disabled = !selectedCue;
+  const listener = document.querySelector("#dialogue-cue-listener");
+  listener.disabled = !hasActors;
+  document.querySelector("#dialogue-cue-status").textContent = cues.length
+    ? cues.length +
+      " authored cue(s). Same timeline time always resolves using cue priority and stable ID."
+    : "No cues yet. Add explicit speaker and listener cues; no audio or speech recognition is used.";
+}
+function saveDialogueCueFromControls(updateExisting) {
+  try {
+    const draft = readSceneDraft();
+    const cues = Array.isArray(draft.dialogueCues)
+      ? [...draft.dialogueCues]
+      : [];
+    let id = document.querySelector("#dialogue-cue-id").value.trim();
+    if (!id && !updateExisting) id = "dialogue-" + Date.now();
+    if (!id) throw new Error("Enter a stable cue ID.");
+    if (!updateExisting && cues.some((cue) => cue.id === id))
+      throw new Error("That cue ID already exists.");
+    const cue = {
+      id,
+      start: Number(document.querySelector("#dialogue-cue-start").value),
+      end: Number(document.querySelector("#dialogue-cue-end").value),
+      speakerActorId: document.querySelector("#dialogue-cue-speaker").value,
+      coverage: document.querySelector("#dialogue-cue-coverage").value,
+      anchor: document.querySelector("#dialogue-cue-anchor").value,
+      priority: Number(document.querySelector("#dialogue-cue-priority").value),
+      transitionIn: Number(
+        document.querySelector("#dialogue-cue-transition-in").value,
+      ),
+      transitionOut: Number(
+        document.querySelector("#dialogue-cue-transition-out").value,
+      ),
+    };
+    const listenerActorId = document.querySelector(
+      "#dialogue-cue-listener",
+    ).value;
+    if (listenerActorId) cue.listenerActorId = listenerActorId;
+    if (updateExisting) {
+      const selectedId = document.querySelector("#dialogue-cue-select").value;
+      const index = cues.findIndex((item) => item.id === selectedId);
+      if (index < 0) throw new Error("Select an existing cue to update.");
+      if (cues.some((item, itemIndex) => itemIndex !== index && item.id === id))
+        throw new Error("Another cue already uses that ID.");
+      cues[index] = cue;
+    } else cues.push(cue);
+    draft.dialogueCues = validateDialogueCues(cues, {
+      duration: draft.duration,
+      actorIds: draft.actors.map((actor) => actor?.id),
+    });
+    document.querySelector("#scene-json").value = JSON.stringify(
+      draft,
+      null,
+      2,
+    );
+    syncDialogueCueControls(draft);
+    document.querySelector("#dialogue-cue-select").value = id;
+    syncDialogueCueControls(draft);
+    status.textContent =
+      (updateExisting ? "Updated " : "Added ") +
+      "dialogue cue · apply to preview";
+  } catch (error) {
+    showToast("Dialogue cue could not be saved: " + error.message);
+    document.querySelector("#dialogue-cue-status").textContent = error.message;
+  }
+}
+function removeSelectedDialogueCue() {
+  try {
+    const draft = readSceneDraft();
+    const id = document.querySelector("#dialogue-cue-select").value;
+    if (!id) throw new Error("Choose a dialogue cue to remove.");
+    draft.dialogueCues = (draft.dialogueCues || []).filter(
+      (cue) => cue.id !== id,
+    );
+    document.querySelector("#scene-json").value = JSON.stringify(
+      draft,
+      null,
+      2,
+    );
+    syncDialogueCueControls(draft);
+    status.textContent = "Removed dialogue cue · apply to preview";
+  } catch (error) {
+    showToast("Dialogue cue could not be removed: " + error.message);
+  }
+}
+
 function updateSmartTrackingDraft() {
   try {
     const draft = readSceneDraft();
@@ -1866,6 +2026,7 @@ function writeSceneDraft(candidate) {
   );
   renderSceneEventList(candidate);
   syncSmartTrackingControls(candidate);
+  syncDialogueCueControls(candidate);
 }
 function activateScene(candidate) {
   shot = validateSceneDraft(candidate);
@@ -1918,6 +2079,7 @@ function initSceneEditor() {
     fresh.name = "Untitled Scene";
     fresh.duration = 10;
     fresh.events = [];
+    fresh.dialogueCues = [];
     activateScene(fresh);
     status.textContent = "New scene created · add events and preview";
   };
@@ -1930,6 +2092,19 @@ function initSceneEditor() {
       showToast("Could not read camera shots: " + error.message);
     }
   };
+  document.querySelector("#dialogue-cue-select").onchange = () => {
+    try {
+      syncDialogueCueControls(readSceneDraft());
+    } catch (error) {
+      showToast("Could not read dialogue cues: " + error.message);
+    }
+  };
+  document.querySelector("#dialogue-cue-add").onclick = () =>
+    saveDialogueCueFromControls(false);
+  document.querySelector("#dialogue-cue-update").onclick = () =>
+    saveDialogueCueFromControls(true);
+  document.querySelector("#dialogue-cue-remove").onclick =
+    removeSelectedDialogueCue;
   document.querySelector("#smart-tracking-enabled").onchange =
     updateSmartTrackingDraft;
   document.querySelector("#smart-tracking-anchor").onchange =
@@ -4179,7 +4354,315 @@ function updateSmartTrackingCamera(actor, config, dt) {
   camera.lookAt(controls.target);
   cameraBaseQuaternion.copy(camera.quaternion);
 }
+
+function getDialogueActorFrame(actor, anchor = "head") {
+  if (!actor?.model) return null;
+  if (anchor !== "body") {
+    const result = resolveRigAnchor(
+      actor.smartAnchors,
+      anchor,
+      THREE,
+      smartTrackingScratch,
+    );
+    if (result?.available)
+      return { center: result.center.clone(), radius: result.radius, anchor };
+  }
+  const bounds = getSmartTrackingBounds(actor);
+  return {
+    center: bounds.center.clone(),
+    radius: bounds.radius,
+    anchor: "body",
+  };
+}
+function makeDialogueCameraGoal(center, radius, direction, config = {}) {
+  const fov = THREE.MathUtils.degToRad(
+    THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85),
+  );
+  const aspect = Math.max(0.1, camera.aspect || 1);
+  const vertical = fov * 0.5;
+  const horizontal = Math.atan(Math.tan(vertical) * aspect);
+  const limiting = Math.max(0.08, Math.min(vertical, horizontal));
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
+  const minDistance = THREE.MathUtils.clamp(
+    Number(config.minDistance) || 2.5,
+    1,
+    30,
+  );
+  const maxDistance = THREE.MathUtils.clamp(
+    Number(config.maxDistance) || 18,
+    minDistance,
+    60,
+  );
+  const distance = THREE.MathUtils.clamp(
+    (Math.max(0.35, radius) * margin) / Math.sin(limiting),
+    minDistance,
+    maxDistance,
+  );
+  const offset = direction.clone();
+  if (offset.lengthSq() < 0.0001) offset.set(0, 0.35, 1);
+  offset.normalize();
+  return {
+    position: center.clone().addScaledVector(offset, distance),
+    target: center.clone(),
+  };
+}
+function createDialogueCoverageGoal(cue) {
+  const speaker = actors.get(cue.speakerActorId) || null;
+  const listener = cue.listenerActorId
+    ? actors.get(cue.listenerActorId) || null
+    : null;
+  const anchor = cue.anchor || "head";
+  const singleActor =
+    cue.coverage === "reaction" ? listener || speaker : speaker;
+  if (cue.coverage === "speaker" || cue.coverage === "reaction") {
+    const frame = getDialogueActorFrame(singleActor, anchor);
+    if (!frame) return null;
+    const forward = new THREE.Vector3(0, 0, 1)
+      .applyQuaternion(singleActor.model.quaternion)
+      .setY(0)
+      .normalize();
+    const goal = makeDialogueCameraGoal(frame.center, frame.radius, forward, {
+      margin: 1.12,
+      minDistance: 2.2,
+      maxDistance: 14,
+    });
+    goal.coverage = cue.coverage;
+    goal.fallback =
+      (cue.coverage === "reaction" && !listener) ||
+      (anchor !== "body" && frame.anchor === "body");
+    goal.targetActorId = singleActor.def.id;
+    return goal;
+  }
+  if (cue.coverage === "twoShot") {
+    const frames = [speaker, listener]
+      .filter(Boolean)
+      .map((actor) => getDialogueActorFrame(actor, "body"))
+      .filter(Boolean);
+    if (!frames.length) return null;
+    const center = frames[0].center.clone();
+    if (frames.length === 2) center.add(frames[1].center).multiplyScalar(0.5);
+    const radius = Math.max(
+      ...frames.map((frame) => frame.center.distanceTo(center) + frame.radius),
+    );
+    const goal = makeDialogueCameraGoal(
+      center,
+      radius,
+      new THREE.Vector3(0, 0.28, 1),
+      { margin: 1.22, minDistance: 4, maxDistance: 24 },
+    );
+    goal.coverage = cue.coverage;
+    goal.fallback = frames.length !== 2;
+    goal.targetActorId =
+      frames.length === 2 ? null : (speaker || listener).def.id;
+    return goal;
+  }
+  if (cue.coverage === "overShoulder") {
+    if (!speaker) return null;
+    if (!listener) {
+      const frame = getDialogueActorFrame(speaker, anchor);
+      const goal = makeDialogueCameraGoal(
+        frame.center,
+        frame.radius,
+        new THREE.Vector3(0, 0.25, 1).applyQuaternion(speaker.model.quaternion),
+        { margin: 1.15, minDistance: 2.5, maxDistance: 14 },
+      );
+      goal.coverage = cue.coverage;
+      goal.fallback = true;
+      goal.targetActorId = speaker.def.id;
+      return goal;
+    }
+    const speakerPosition = speaker.model.getWorldPosition(new THREE.Vector3());
+    const listenerFrame = getDialogueActorFrame(listener, anchor);
+    const direction = speakerPosition.clone().sub(listenerFrame.center).setY(0);
+    if (direction.lengthSq() < 0.0001) direction.set(0, 0, 1);
+    direction.normalize();
+    const separation = speakerPosition.distanceTo(listenerFrame.center);
+    const shoulderDistance = THREE.MathUtils.clamp(separation * 0.22, 2.35, 7);
+    const position = speakerPosition
+      .clone()
+      .addScaledVector(direction, shoulderDistance)
+      .add(new THREE.Vector3(0, 1.45, 0));
+    const target = listenerFrame.center.clone();
+    const goal = {
+      position,
+      target,
+      coverage: cue.coverage,
+      fallback: anchor !== "body" && listenerFrame.anchor === "body",
+      targetActorId: listener.def.id,
+    };
+    return goal;
+  }
+  return null;
+}
+function getBaseCameraGoal() {
+  const activeShot = scriptedCamera(playhead);
+  const targetId = activeShot?.target || shot?.camera?.target || null;
+  const actor = targetId ? actors.get(targetId) : resolveCameraActor();
+  if (!actor) return null;
+  const preset = PRESETS[activeShot?.preset || currentPreset] || PRESETS.wide;
+  const origin = actor.model.getWorldPosition(new THREE.Vector3());
+  return {
+    position: origin.clone().add(v(preset.offset)),
+    target: origin.clone().add(v(preset.look)),
+    coverage: "base",
+    fallback: false,
+  };
+}
+function blendDialogueCameraGoals(from, to, progress) {
+  if (!from) return to;
+  if (!to) return from;
+  const amount = THREE.MathUtils.clamp(progress, 0, 1);
+  return {
+    position: from.position.clone().lerp(to.position, amount),
+    target: from.target.clone().lerp(to.target, amount),
+    coverage: to.coverage,
+    fallback: to.fallback,
+    targetActorId: to.targetActorId,
+  };
+}
+function applyDialogueCameraGoal(goal) {
+  if (!goal) return false;
+  camera.position.copy(goal.position);
+  controls.target.copy(goal.target);
+  camera.lookAt(controls.target);
+  cameraBaseQuaternion.copy(camera.quaternion);
+  cameraTargetUnavailable = false;
+  return true;
+}
+function updateDialogueCoverageCamera() {
+  const cues = shot?.dialogueCues;
+  if (!Array.isArray(cues) || !cues.length) return false;
+  const active = resolveDialogueCue(cues, playhead);
+  if (active) {
+    const explicitMode = (shot.events || [])
+      .filter(
+        (event) =>
+          event.type === "cameraMode" && Number(event.time) <= playhead,
+      )
+      .sort((a, b) => Number(b.time) - Number(a.time))[0];
+    if (explicitMode && Number(explicitMode.time) >= active.start) {
+      const base = getBaseCameraGoal();
+      if (lastDialogueCoverageCueId && base) applyDialogueCameraGoal(base);
+      lastDialogueCoverageCueId = null;
+      return false;
+    }
+    let goal = createDialogueCoverageGoal(active);
+    if (!goal) {
+      status.textContent =
+        "Dialogue coverage target unavailable · check the cue actors";
+      const base = getBaseCameraGoal();
+      if (lastDialogueCoverageCueId && base) applyDialogueCameraGoal(base);
+      lastDialogueCoverageCueId = null;
+      return false;
+    }
+    const activationTime = getDialogueCueActivationTime(cues, active, playhead);
+    let from = getBaseCameraGoal();
+    const boundaryEpsilon =
+      Number.EPSILON * Math.max(1, Math.abs(activationTime)) * 8;
+    const previous = resolveDialogueCue(cues, activationTime - boundaryEpsilon);
+    if (previous) from = createDialogueCoverageGoal(previous) || from;
+    else {
+      const recentlyEnded = cues
+        .filter(
+          (cue) =>
+            cue.end <= activationTime &&
+            cue.transitionOut > 0 &&
+            activationTime - cue.end < cue.transitionOut,
+        )
+        .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
+      if (recentlyEnded) {
+        const priorGoal = createDialogueCoverageGoal(recentlyEnded);
+        if (priorGoal && from) {
+          const outProgress =
+            (activationTime - recentlyEnded.end) / recentlyEnded.transitionOut;
+          from = blendDialogueCameraGoals(
+            priorGoal,
+            from,
+            ease(outProgress, "inOut"),
+          );
+        }
+      }
+    }
+    const inProgress =
+      active.transitionIn > 0
+        ? THREE.MathUtils.clamp(
+            (playhead - activationTime) / active.transitionIn,
+            0,
+            1,
+          )
+        : 1;
+    goal = blendDialogueCameraGoals(from, goal, ease(inProgress, "inOut"));
+    applyDialogueCameraGoal(goal);
+    lastDialogueCoverageCueId = active.id;
+    status.textContent = goal.fallback
+      ? "Dialogue coverage · " + active.coverage + " · fallback subject"
+      : "Dialogue coverage · " + active.coverage;
+    return true;
+  }
+  const latestModeEvent = (shot.events || [])
+    .filter(
+      (event) => event.type === "cameraMode" && Number(event.time) <= playhead,
+    )
+    .sort((a, b) => Number(b.time) - Number(a.time))[0];
+  const lastAppliedCue = cues.find(
+    (cue) => cue.id === lastDialogueCoverageCueId,
+  );
+  if (
+    latestModeEvent &&
+    lastAppliedCue &&
+    Number(latestModeEvent.time) >= lastAppliedCue.start
+  ) {
+    const base = getBaseCameraGoal();
+    lastDialogueCoverageCueId = null;
+    if (base) applyDialogueCameraGoal(base);
+    return false;
+  }
+  const recentlyEnded = cues
+    .filter(
+      (cue) =>
+        cue.end <= playhead &&
+        cue.transitionOut > 0 &&
+        playhead - cue.end < cue.transitionOut,
+    )
+    .sort((a, b) => b.end - a.end || b.priority - a.priority)[0];
+  if (recentlyEnded) {
+    const from = createDialogueCoverageGoal(recentlyEnded);
+    const to = getBaseCameraGoal();
+    if (!from || !to) return false;
+    const progress =
+      (playhead - recentlyEnded.end) / recentlyEnded.transitionOut;
+    applyDialogueCameraGoal(
+      blendDialogueCameraGoals(from, to, ease(progress, "inOut")),
+    );
+    lastDialogueCoverageCueId = recentlyEnded.id;
+    status.textContent =
+      "Dialogue coverage transition · returning to camera shot";
+    return true;
+  }
+  if (lastDialogueCoverageCueId) {
+    const base = getBaseCameraGoal();
+    lastDialogueCoverageCueId = null;
+    if (base) {
+      applyDialogueCameraGoal(base);
+      status.textContent = "Dialogue coverage ended · camera shot restored";
+      return true;
+    }
+  }
+  return false;
+}
+
 function updateTrackingCamera(dt = 1 / 60) {
+  // Manual director work, orbit input, explicit camera overrides and manual
+  // performance takes always outrank authored automatic coverage.
+  if (
+    cameraOverride ||
+    manualRecordingActive ||
+    manualPerformancePlayback ||
+    freeLook ||
+    transformDragging
+  )
+    return;
+  if (updateDialogueCoverageCamera()) return;
   if (trackingMode === "freeOrbit") return;
   const declaredTarget =
     scriptedCamera(playhead)?.target || shot?.camera?.target || null;
@@ -5354,6 +5837,7 @@ function applyAssetAnimationTracks(time) {
 }
 function restart() {
   manualPerformancePlayback = false;
+  lastDialogueCoverageCueId = null;
   playhead = 0;
   playing = false;
   fired.clear();
@@ -5850,6 +6334,28 @@ if (new URLSearchParams(location.search).has("test")) {
     resolveCameraActor,
     validateSceneDraft,
     resolveDialogueCue,
+    getDialogueCueActivationTime,
+    resolveActiveDialogueCue(time = playhead) {
+      return resolveDialogueCue(shot?.dialogueCues || [], time);
+    },
+    getDialogueCoverageGoal(cue) {
+      const goal = createDialogueCoverageGoal(cue);
+      return goal
+        ? {
+            ...goal,
+            position: goal.position.toArray(),
+            target: goal.target.toArray(),
+          }
+        : null;
+    },
+    updateDialogueCoverageCamera,
+    getCameraSnapshot() {
+      return {
+        position: camera.position.toArray(),
+        target: controls.target.toArray(),
+        quaternion: camera.quaternion.toArray(),
+      };
+    },
     discoverRigAnchorsForTest(model) {
       const bones = [];
       model.traverse((node) => {

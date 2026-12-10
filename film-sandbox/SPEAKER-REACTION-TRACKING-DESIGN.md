@@ -1,6 +1,6 @@
 # Phase 3 — Speaker and Reaction Tracking Design
 
-**Status:** The first Phase 3 slice—authored dialogue-cue validation and a pure deterministic timeline resolver—is implemented and has passed current-head CI and browser smoke validation in draft PR #37. Camera coverage integration, transition/override integration, and authoring UI remain outstanding.
+**Status:** The cue schema and deterministic resolver were merged via PR #37 (`106ec07943e811419fef54bd67930c682a47ce1d`). The consolidated Phase 3 completion branch combines camera coverage integration, timeline-derived transitions and override arbitration, Scenes-panel authoring controls, and integrated regression coverage in one delivery.
 
 **Baseline:** Current `main` includes Phase 1 (PR #34) and Phase 2 (PR #35), with Phase 2 merge commit `a2ccb83ca9d952c8b2f26eb1f9109eab8a1309f0`. The reconciliation branch is based on that merged baseline.
 
@@ -56,10 +56,10 @@ Preserve the established order: active manual director operation/manual performa
 
 1. **Cue schema and validation — implemented:** optional `dialogueCues[]` scene field; stable unique IDs; strict numeric timestamps/priorities/transitions; explicit non-empty string speaker/listener actor references; coverage enum; default fades scale down for short cues, while explicitly authored transition windows cannot exceed the cue interval. Existing scenes without the field remain valid.
 2. **Pure cue resolver — implemented:** resolves directly from timeline time; gaps return `null`; interval end is exclusive; overlaps use priority descending, then latest start descending, then a locale-independent code-point cue-ID comparison. It does not depend on event-fire history or editor selection.
-3. **Coverage intent adapter:** translate cue to a declarative camera goal using Phase 1 target/framing only; no direct camera writes.
-4. **Transition and override integration:** blend cue changes through one camera authority; manual director and manual REC take precedence.
-5. **Authoring UI:** add/edit speaker, listener, coverage, timing, and transition settings without requiring hand-edited JSON for normal use.
-6. **Regression and device validation:** browser tests plus mobile performance and recording-boundary checks.
+3. **Coverage intent adapter:** the active implementation maps speaker close-up, listener reaction, two-shot, and over-the-shoulder cues to declarative camera goals. Phase 2 anchors are optional; actor bounds are the fallback.
+4. **Transition and override integration:** the active implementation derives cue transition progress from timeline time and calculates the actual winner-handoff boundary for overlapping cues, so a lower-priority cue does not skip its fade when it becomes active after a higher-priority cue ends. Camera transforms stay under the existing tracking-camera path. Manual director input, camera preset overrides, free-look, and manual performance REC/playback retain priority.
+5. **Authoring UI:** the active implementation adds local add/update/remove controls for cue identity, timing, speaker/listener, coverage, anchor, priority, and transitions.
+6. **Regression and device validation:** integrated Playwright coverage is being added for authoring and runtime priority; full CI/browser/formatter validation remains pending on the final branch head.
 
 ## 4. Acceptance criteria
 

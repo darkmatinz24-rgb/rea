@@ -43,6 +43,9 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
 
     if (!COVERAGE_TYPES.has(cue.coverage))
       fail('"' + id + '" has an unsupported coverage type.');
+    const anchor = cue.anchor === undefined ? "head" : cue.anchor;
+    if (!["body", "head", "face", "eyes"].includes(anchor))
+      fail('"' + id + '" has an unsupported framing anchor.');
     const speakerActorId =
       typeof cue.speakerActorId === "string" ? cue.speakerActorId.trim() : "";
     if (!speakerActorId || !knownActors.has(speakerActorId))
@@ -104,6 +107,7 @@ export function validateDialogueCues(cues, { duration, actorIds } = {}) {
       speakerActorId,
       ...(listenerActorId ? { listenerActorId } : {}),
       priority,
+      anchor,
       transitionIn,
       transitionOut,
     };
@@ -127,4 +131,31 @@ export function resolveDialogueCue(cues, time) {
           (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
       )[0] || null
   );
+}
+
+export function getDialogueCueActivationTime(cues, activeCue, time) {
+  if (!Array.isArray(cues))
+    throw new TypeError("Dialogue cues must be an array.");
+  if (!activeCue || typeof activeCue.id !== "string")
+    throw new TypeError("An active dialogue cue is required.");
+  if (!Number.isFinite(time))
+    throw new TypeError("Timeline time must be finite.");
+
+  const boundaries = [
+    ...new Set(
+      cues
+        .flatMap((cue) => [cue.start, cue.end])
+        .filter((boundary) => Number.isFinite(boundary) && boundary <= time),
+    ),
+  ].sort((a, b) => a - b);
+  let activationTime = activeCue.start;
+  for (const boundary of boundaries) {
+    if (boundary < activeCue.start) continue;
+    const epsilon = Number.EPSILON * Math.max(1, Math.abs(boundary)) * 8;
+    const before = resolveDialogueCue(cues, boundary - epsilon);
+    const after = resolveDialogueCue(cues, boundary + epsilon);
+    if (after?.id === activeCue.id && before?.id !== activeCue.id)
+      activationTime = boundary;
+  }
+  return activationTime;
 }

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   validateDialogueCues,
   resolveDialogueCue,
+  getDialogueCueActivationTime,
 } from "../src/dialogue-cues.js";
 
 test("dialogue cues validate explicit actors and resolve deterministically", () => {
@@ -46,6 +47,56 @@ test("dialogue cues validate explicit actors and resolve deterministically", () 
   expect(resolveDialogueCue(cues, 2)).toEqual(
     resolveDialogueCue([...cues].reverse(), 2),
   );
+});
+
+test("overlapping dialogue cue transitions begin at the actual winner handoff", () => {
+  const cues = validateDialogueCues(
+    [
+      {
+        id: "wide-speaker",
+        start: 0,
+        end: 5,
+        speakerActorId: "hero1",
+        coverage: "speaker",
+      },
+      {
+        id: "priority-reaction",
+        start: 1,
+        end: 2,
+        speakerActorId: "hero1",
+        listenerActorId: "enemy1",
+        coverage: "reaction",
+        priority: 10,
+      },
+    ],
+    { duration: 6, actorIds: ["hero1", "enemy1"] },
+  );
+  const reaction = resolveDialogueCue(cues, 1.5);
+  const resumedSpeaker = resolveDialogueCue(cues, 2.5);
+  expect(getDialogueCueActivationTime(cues, reaction, 1.5)).toBe(1);
+  expect(getDialogueCueActivationTime(cues, resumedSpeaker, 2.5)).toBe(2);
+});
+
+test("dialogue cues validate optional rig framing anchors", () => {
+  const cue = {
+    id: "anchored-speaker",
+    start: 0,
+    end: 2,
+    speakerActorId: "hero1",
+    coverage: "speaker",
+    anchor: "eyes",
+  };
+  const validated = validateDialogueCues([cue], {
+    duration: 5,
+    actorIds: ["hero1"],
+  });
+  expect(validated[0].anchor).toBe("eyes");
+  expect(() =>
+    validateDialogueCues([{ ...cue, anchor: "voice" }], {
+      duration: 5,
+      actorIds: ["hero1"],
+    }),
+  ).toThrow(/framing anchor/);
 });
 
 test("dialogue cue validation rejects ambiguous or unsafe actor references", () => {
@@ -366,6 +417,156 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
     overlap: "listener-reaction",
     invalidTargetRejected: true,
   });
+  await page.locator("#dialogue-cue-id").fill("ui-speaker-cue");
+  await page.locator("#dialogue-cue-start").fill("0");
+  await page.locator("#dialogue-cue-end").fill("2");
+  await page.locator("#dialogue-cue-speaker").selectOption({ index: 0 });
+  await page.locator("#dialogue-cue-coverage").selectOption("speaker");
+  await page.locator("#dialogue-cue-add").click();
+  await expect(page.locator("#dialogue-cue-select")).toHaveValue(
+    "ui-speaker-cue",
+  );
+  await page.locator("#dialogue-cue-coverage").selectOption("reaction");
+  await page.locator("#dialogue-cue-listener").selectOption({ index: 2 });
+  await page.locator("#dialogue-cue-anchor").selectOption("eyes");
+  await page.locator("#dialogue-cue-update").click();
+  const authoredCue = await page.evaluate(
+    () =>
+      JSON.parse(document.querySelector("#scene-json").value).dialogueCues[0],
+  );
+  expect(authoredCue).toMatchObject({
+    id: "ui-speaker-cue",
+    coverage: "reaction",
+    anchor: "eyes",
+    listenerActorId: expect.any(String),
+  });
+  await page.locator("#scene-apply").click();
+  const coverageResult = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const cue = d.shot.dialogueCues[0];
+    d.setCameraMode("chase");
+    d.setPlayhead(0.5);
+    const goal = d.getDialogueCoverageGoal(cue);
+    const [speakerId, listenerId] = d.shot.actors.map((actor) => actor.id);
+    const coverageGoals = [
+      {
+        id: "speaker",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        coverage: "speaker",
+      },
+      {
+        id: "reaction",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "reaction",
+      },
+      {
+        id: "two-shot",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "twoShot",
+      },
+      {
+        id: "ots",
+        start: 0,
+        end: 2,
+        speakerActorId: speakerId,
+        listenerActorId: listenerId,
+        coverage: "overShoulder",
+      },
+    ].map((item) => d.getDialogueCoverageGoal(item));
+    // Force a distinct starting pose so this assertion does not depend on
+    // which actor the scene's default camera shot happens to target.
+    d.camera.position.set(80, 25, -40);
+    d.controls.target.set(0, 1, 0);
+    d.camera.lookAt(d.controls.target);
+    const beforeOverride = d.getCameraSnapshot();
+    d.setCameraOverrideActive(true);
+    d.updateTrackingCamera();
+    const duringOverride = d.getCameraSnapshot();
+    d.setCameraOverrideActive(false);
+    d.updateTrackingCamera();
+    const afterCue = d.getCameraSnapshot();
+    d.setPlayhead(1.5);
+    d.updateTrackingCamera();
+    d.setPlayhead(0.5);
+    d.updateTrackingCamera();
+    const afterSeekBack = d.getCameraSnapshot();
+    const overlapCues = [
+      {
+        id: "base",
+        start: 0,
+        end: 5,
+        speakerActorId: cue.speakerActorId,
+        coverage: "speaker",
+        priority: 0,
+      },
+      {
+        id: "override",
+        start: 1,
+        end: 2,
+        speakerActorId: cue.speakerActorId,
+        listenerActorId: cue.listenerActorId,
+        coverage: "reaction",
+        priority: 10,
+      },
+    ];
+    const resumed = d.resolveDialogueCue(overlapCues, 2.5);
+    const activationTime = d.getDialogueCueActivationTime(
+      overlapCues,
+      resumed,
+      2.5,
+    );
+    d.setManualRecordingActive(true);
+    d.setPlayhead(0.75);
+    d.updateTrackingCamera();
+    const duringManualRecording = d.getCameraSnapshot();
+    d.setManualRecordingActive(false);
+    return {
+      goalTarget: goal?.targetActorId,
+      coverageTypes: coverageGoals.map((item) => item?.coverage),
+      allCoverageGoalsFinite: coverageGoals.every(
+        (item) =>
+          item && [...item.position, ...item.target].every(Number.isFinite),
+      ),
+      overrideHeld: beforeOverride.position.every(
+        (value, index) =>
+          Math.abs(value - duringOverride.position[index]) < 1e-5,
+      ),
+      coverageApplied: goal.position.every(
+        (value, index) => Math.abs(value - afterCue.position[index]) < 1e-4,
+      ),
+      seekStable: afterCue.position.every(
+        (value, index) =>
+          Math.abs(value - afterSeekBack.position[index]) < 1e-5,
+      ),
+      overlapActivationTime: activationTime,
+      manualRecordingHeld: afterSeekBack.position.every(
+        (value, index) =>
+          Math.abs(value - duringManualRecording.position[index]) < 1e-5,
+      ),
+    };
+  });
+  expect(coverageResult.goalTarget).toBeTruthy();
+  expect(coverageResult.coverageTypes).toEqual([
+    "speaker",
+    "reaction",
+    "twoShot",
+    "overShoulder",
+  ]);
+  expect(coverageResult.allCoverageGoalsFinite).toBe(true);
+  expect(coverageResult.overrideHeld).toBe(true);
+  expect(coverageResult.coverageApplied).toBe(true);
+  expect(coverageResult.seekStable).toBe(true);
+  expect(coverageResult.overlapActivationTime).toBe(2);
+  expect(coverageResult.manualRecordingHeld).toBe(true);
+
   expect(
     await page.evaluate(() => window.__filmSandboxDebug.shot.events[0]),
   ).toMatchObject({
