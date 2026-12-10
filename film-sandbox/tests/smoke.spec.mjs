@@ -83,7 +83,11 @@ test("multi-subject tracking authoring writes validated actor groups into the se
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
   await page.locator('[data-tab="scenes"]').click();
-  await page.locator("#multi-subject-actors").fill("hero1, enemy1");
+  const actorIds = await page.evaluate(() =>
+    [...window.__filmSandboxDebug.actors.keys()].slice(0, 2),
+  );
+  expect(actorIds).toHaveLength(2);
+  await page.locator("#multi-subject-actors").fill(actorIds.join(", "));
   await page.locator("#multi-subject-apply").click();
   await expect(page.locator("#multi-subject-status")).toContainText(
     "Group tracking added",
@@ -92,10 +96,7 @@ test("multi-subject tracking authoring writes validated actor groups into the se
     const draft = JSON.parse(node.value);
     return draft.cameraShots[0].multiSubjectTracking;
   });
-  expect(config.subjects.map((item) => item.actorId)).toEqual([
-    "hero1",
-    "enemy1",
-  ]);
+  expect(config.subjects.map((item) => item.actorId)).toEqual(actorIds);
   expect(config.subjects[0].priority).toBeGreaterThan(
     config.subjects[1].priority,
   );
@@ -112,8 +113,9 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
 
   const result = await page.evaluate(() => {
     const debug = window.__filmSandboxDebug;
-    const hero = debug.actors.get("hero1");
-    const enemy = debug.actors.get("enemy1");
+    const [heroId, enemyId] = [...debug.actors.keys()].slice(0, 2);
+    const hero = debug.actors.get(heroId);
+    const enemy = debug.actors.get(enemyId);
     hero.mixer.stopAllAction();
     enemy.mixer.stopAllAction();
     hero.model.position.set(-3, 0, 0);
@@ -128,8 +130,8 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
         multiSubjectTracking: {
           enabled: true,
           subjects: [
-            { actorId: "hero1", required: true, priority: 10 },
-            { actorId: "enemy1", required: true, priority: 1 },
+            { actorId: heroId, required: true, priority: 10 },
+            { actorId: enemyId, required: true, priority: 1 },
           ],
           margin: 1.2,
           spacing: 0.35,
@@ -145,8 +147,8 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.setPlayhead(1);
     debug.updateTrackingCamera(1);
     const bothBounds = [
-      debug.getSmartTrackingBounds("hero1"),
-      debug.getSmartTrackingBounds("enemy1"),
+      debug.getSmartTrackingBounds(heroId),
+      debug.getSmartTrackingBounds(enemyId),
     ];
     const expected = bothBounds[0].center
       .clone()
@@ -158,13 +160,13 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.updateTrackingCamera(1);
     const manualRecDelta = debug.camera.position.distanceTo(beforeManual);
     debug.setManualRecordingActive(false);
-    debug.actors.delete("enemy1");
+    debug.actors.delete(enemyId);
     debug.updateTrackingCamera(1);
     const remainingError = debug.controls.target.distanceTo(
-      debug.getSmartTrackingBounds("hero1").center,
+      debug.getSmartTrackingBounds(heroId).center,
     );
     const missingMessage = document.querySelector("#status").textContent;
-    debug.actors.set("enemy1", enemy);
+    debug.actors.set(enemyId, enemy);
     enemy.model.position.x = 120;
     enemy.model.updateWorldMatrix(true, true);
     debug.shot.cameraShots[0].multiSubjectTracking.maxDistance = 2.5;
@@ -174,6 +176,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
       manualRecDelta,
       remainingError,
       missingMessage,
+      enemyId,
       constrainedMessage: document.querySelector("#status").textContent,
       narrowAspectSupported: (() => {
         debug.camera.aspect = 0.42;
@@ -189,7 +192,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
   expect(result.bothError).toBeLessThan(0.15);
   expect(result.manualRecDelta).toBeLessThan(0.001);
   expect(result.remainingError).toBeLessThan(0.15);
-  expect(result.missingMessage).toContain("unavailable: enemy1");
+  expect(result.missingMessage).toContain("unavailable: " + result.enemyId);
   expect(result.constrainedMessage).toContain("max distance reached");
   expect(result.narrowAspectSupported).toBe(true);
 });
