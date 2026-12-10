@@ -82,6 +82,7 @@ test("multi-subject tracking authoring writes validated actor groups into the se
     waitUntil: "domcontentloaded",
   });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="scenes"]').click();
   await page.locator("#multi-subject-actors").fill("hero1, enemy1");
   await page.locator("#multi-subject-apply").click();
   await expect(page.locator("#multi-subject-status")).toContainText(
@@ -173,7 +174,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
       manualRecDelta,
       remainingError,
       missingMessage,
-      constrainedMessage: debug.status.textContent,
+      constrainedMessage: document.querySelector("#status").textContent,
       narrowAspectSupported: (() => {
         debug.camera.aspect = 0.42;
         debug.updateTrackingCamera(1);
