@@ -61,7 +61,7 @@ jobs:
         env:
           BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
-          if git diff --quiet -- film-sandbox/README.md film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md film-sandbox/SPEAKER-REACTION-TRACKING-DESIGN.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/dialogue-cues.js film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css; then
+          if git diff --quiet -- film-sandbox/README.md film-sandbox/SMART-VISUAL-TRACKING-ROADMAP.md film-sandbox/SPEAKER-REACTION-TRACKING-DESIGN.md film-sandbox/index.html film-sandbox/src/main.js film-sandbox/src/dialogue-cues.js film-sandbox/src/multi-subject-composition.js film-sandbox/src/animation-retargeting.js film-sandbox/src/physics-engine.js film-sandbox/tests/smoke.spec.mjs film-sandbox/tests/animation-retargeting.spec.mjs film-sandbox/style.css; then
             echo "No formatting changes were necessary."
             exit 0
           fi
