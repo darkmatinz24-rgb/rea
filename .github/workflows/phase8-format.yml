@@ -56,7 +56,7 @@ jobs:
       - name: Format Phase 8 files
         run: ./node_modules/.bin/oxfmt --write .
       - name: Verify formatting
-        run: npm run format:check
+        run: npm run check:ci:fast
       - name: Commit formatting changes
         env:
           BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
