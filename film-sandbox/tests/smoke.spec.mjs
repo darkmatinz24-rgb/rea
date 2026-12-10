@@ -72,6 +72,24 @@ test("multi-subject composition is deterministic, bounded and reports missing re
   expect(solveMultiSubjectComposition([], config)).toBeNull();
 });
 
+
+test("multi-subject tracking authoring writes validated actor groups into the selected shot", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator("#multi-subject-actors").fill("hero1, enemy1");
+  await page.locator("#multi-subject-apply").click();
+  await expect(page.locator("#multi-subject-status")).toContainText("Group tracking added");
+  const config = await page.locator("#scene-json").evaluate((node) => {
+    const draft = JSON.parse(node.value);
+    return draft.cameraShots[0].multiSubjectTracking;
+  });
+  expect(config.subjects.map((item) => item.actorId)).toEqual(["hero1", "enemy1"]);
+  expect(config.subjects[0].priority).toBeGreaterThan(config.subjects[1].priority);
+  expect(config.maxDistance).toBe(24);
+});
+
 test("multi-subject camera frames declared actors, degrades to remaining actors and reports max-distance limits", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/?test=1", {
     waitUntil: "domcontentloaded",
@@ -113,6 +131,11 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     const bothBounds = [debug.getSmartTrackingBounds("hero1"), debug.getSmartTrackingBounds("enemy1")];
     const expected = bothBounds[0].center.clone().add(bothBounds[1].center).multiplyScalar(0.5);
     const bothError = debug.controls.target.distanceTo(expected);
+    const beforeManual = debug.camera.position.clone();
+    debug.setManualRecordingActive(true);
+    debug.updateTrackingCamera(1);
+    const manualRecDelta = debug.camera.position.distanceTo(beforeManual);
+    debug.setManualRecordingActive(false);
     debug.actors.delete("enemy1");
     debug.updateTrackingCamera(1);
     const remainingError = debug.controls.target.distanceTo(debug.getSmartTrackingBounds("hero1").center);
@@ -124,6 +147,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.updateTrackingCamera(1);
     return {
       bothError,
+      manualRecDelta,
       remainingError,
       missingMessage,
       constrainedMessage: debug.status.textContent,
@@ -136,6 +160,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
   });
 
   expect(result.bothError).toBeLessThan(0.15);
+  expect(result.manualRecDelta).toBeLessThan(0.001);
   expect(result.remainingError).toBeLessThan(0.15);
   expect(result.missingMessage).toContain("unavailable: enemy1");
   expect(result.constrainedMessage).toContain("max distance reached");
