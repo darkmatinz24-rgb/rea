@@ -396,7 +396,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
   await page.locator("#dialogue-cue-add").click();
   await expect(page.locator("#dialogue-cue-select")).toHaveValue("ui-speaker-cue");
   await page.locator("#dialogue-cue-coverage").selectOption("reaction");
-  await page.locator("#dialogue-cue-listener").selectOption({ index: 1 });
+  await page.locator("#dialogue-cue-listener").selectOption({ index: 2 });
   await page.locator("#dialogue-cue-anchor").selectOption("eyes");
   await page.locator("#dialogue-cue-update").click();
   const authoredCue = await page.evaluate(() =>
