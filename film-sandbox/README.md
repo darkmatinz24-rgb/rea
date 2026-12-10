@@ -98,4 +98,15 @@ Phase 3 adds optional authored `dialogueCues[]` scene data, strict actor-referen
 
 ### Multi-subject tracking (Phase 4)
 
-Phase 4 adds an optional `multiSubjectTracking` object to an individual `cameraShots[]` entry. Configure it in the Scenes panel by selecting a shot, entering 2–8 comma-separated actor IDs, adjusting group spacing, framing margin, and maximum camera distance, then choosing **Apply Group Tracking to Selected Shot** followed by **Apply & Preview**. The first actor has the highest framing priority; all available declared actors contribute to the group frame. Missing required actors are skipped without losing the remaining group and are reported in the status line. If the group cannot fit at the maximum distance, the camera stops at that limit and reports the constraint rather than zooming out indefinitely. Camera control, Director Mode, and manual REC remain higher priority.
+Phase 4 adds an optional `multiSubjectTracking` object to an individual
+`cameraShots[]` entry. Configure it in the Scenes panel by selecting a shot,
+entering 2–8 comma-separated actor IDs, adjusting group spacing, framing margin,
+and maximum camera distance, then choosing **Apply Group Tracking to Selected
+Shot** followed by **Apply & Preview**. The first actor has the highest framing
+priority; all available declared actors contribute to the group frame. Missing
+required actors are skipped without losing the remaining group and are reported
+in the status line. If the group cannot fit at the maximum distance, the camera
+stops at that limit, biases framing modestly toward the highest-priority
+available actor, and reports the constraint rather than zooming out
+indefinitely. Camera control, Director Mode, and manual REC remain higher
+priority.
