@@ -118,10 +118,6 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     const enemy = debug.actors.get(enemyId);
     hero.mixer.stopAllAction();
     enemy.mixer.stopAllAction();
-    hero.model.position.set(-3, 0, 0);
-    enemy.model.position.set(3, 0, 0);
-    hero.model.updateWorldMatrix(true, true);
-    enemy.model.updateWorldMatrix(true, true);
     debug.shot.cameraShots = [
       {
         start: 0,
@@ -145,6 +141,12 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
     debug.setCameraOverrideActive(false);
     debug.controls.enabled = false;
     debug.applyTime(1, true);
+    // applyTime evaluates authored actor transforms, so place deterministic
+    // test subjects afterward and refresh their world matrices.
+    hero.model.position.set(-3, 0, 0);
+    enemy.model.position.set(3, 0, 0);
+    hero.model.updateWorldMatrix(true, true);
+    enemy.model.updateWorldMatrix(true, true);
     debug.setPlayhead(1);
     debug.updateMultiSubjectTrackingCamera(1);
     const bothBounds = [
