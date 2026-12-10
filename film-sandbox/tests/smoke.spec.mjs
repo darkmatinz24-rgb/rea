@@ -481,6 +481,11 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
         coverage: "overShoulder",
       },
     ].map((item) => d.getDialogueCoverageGoal(item));
+    // Force a distinct starting pose so this assertion does not depend on
+    // which actor the scene's default camera shot happens to target.
+    d.camera.position.set(80, 25, -40);
+    d.controls.target.set(0, 1, 0);
+    d.camera.lookAt(d.controls.target);
     const beforeOverride = d.getCameraSnapshot();
     d.setCameraOverrideActive(true);
     d.updateTrackingCamera();
@@ -534,8 +539,8 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
         (value, index) =>
           Math.abs(value - duringOverride.position[index]) < 1e-5,
       ),
-      coverageApplied: beforeOverride.position.some(
-        (value, index) => Math.abs(value - afterCue.position[index]) > 1e-4,
+      coverageApplied: goal.position.every(
+        (value, index) => Math.abs(value - afterCue.position[index]) < 1e-4,
       ),
       seekStable: afterCue.position.every(
         (value, index) =>
