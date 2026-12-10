@@ -1813,6 +1813,120 @@ function syncSmartTrackingControls(candidate) {
   if (anchorSelect) anchorSelect.disabled = disabled;
   shotSelect.disabled = !shots.length;
 }
+
+function syncDialogueCueControls(candidate) {
+  const cues = Array.isArray(candidate.dialogueCues) ? candidate.dialogueCues : [];
+  const cueSelect = document.querySelector("#dialogue-cue-select");
+  const previousId = cueSelect.value;
+  cueSelect.replaceChildren();
+  if (!cues.length) cueSelect.add(new Option("No dialogue cues", ""));
+  for (const cue of cues)
+    cueSelect.add(new Option(
+      cue.id + " · " + cue.coverage + " · " + cue.start.toFixed(1) + "–" + cue.end.toFixed(1) + "s",
+      cue.id,
+    ));
+  const selectedCue = cues.find((cue) => cue.id === previousId) || cues[0] || null;
+  if (selectedCue) cueSelect.value = selectedCue.id;
+
+  const actorSelects = [
+    ["#dialogue-cue-speaker", false],
+    ["#dialogue-cue-listener", true],
+  ];
+  const actorsInDraft = (candidate.actors || []).filter(
+    (actor) => typeof actor?.id === "string" && actor.id,
+  );
+  for (const [selector, allowNone] of actorSelects) {
+    const select = document.querySelector(selector);
+    const previous = select.value;
+    select.replaceChildren();
+    if (allowNone) select.add(new Option("No listener", ""));
+    for (const actor of actorsInDraft)
+      select.add(new Option(actor.label || actor.name || actor.id, actor.id));
+    if (actorsInDraft.some((actor) => actor.id === previous))
+      select.value = previous;
+    else if (allowNone) select.value = "";
+    else select.value = actorsInDraft[0]?.id || "";
+  }
+
+  const values = {
+    "#dialogue-cue-id": selectedCue?.id || "",
+    "#dialogue-cue-start": selectedCue?.start ?? 0,
+    "#dialogue-cue-end": selectedCue?.end ?? Math.min(2, candidate.duration || 10),
+    "#dialogue-cue-speaker": selectedCue?.speakerActorId || actorsInDraft[0]?.id || "",
+    "#dialogue-cue-listener": selectedCue?.listenerActorId || "",
+    "#dialogue-cue-coverage": selectedCue?.coverage || "speaker",
+    "#dialogue-cue-anchor": selectedCue?.anchor || "head",
+    "#dialogue-cue-priority": selectedCue?.priority ?? 0,
+    "#dialogue-cue-transition-in": selectedCue?.transitionIn ?? 0.25,
+    "#dialogue-cue-transition-out": selectedCue?.transitionOut ?? 0.25,
+  };
+  for (const [selector, value] of Object.entries(values)) {
+    const input = document.querySelector(selector);
+    if (input) input.value = String(value);
+  }
+  const hasActors = actorsInDraft.length > 0;
+  document.querySelector("#dialogue-cue-add").disabled = !hasActors;
+  document.querySelector("#dialogue-cue-update").disabled = !selectedCue || !hasActors;
+  document.querySelector("#dialogue-cue-remove").disabled = !selectedCue;
+  const listener = document.querySelector("#dialogue-cue-listener");
+  listener.disabled = !hasActors;
+  document.querySelector("#dialogue-cue-status").textContent = cues.length
+    ? cues.length + " authored cue(s). Same timeline time always resolves using cue priority and stable ID."
+    : "No cues yet. Add explicit speaker and listener cues; no audio or speech recognition is used.";
+}
+function saveDialogueCueFromControls(updateExisting) {
+  try {
+    const draft = readSceneDraft();
+    const cues = Array.isArray(draft.dialogueCues) ? [...draft.dialogueCues] : [];
+    let id = document.querySelector("#dialogue-cue-id").value.trim();
+    if (!id && !updateExisting) id = "dialogue-" + Date.now();
+    if (!id) throw new Error("Enter a stable cue ID.");
+    if (!updateExisting && cues.some((cue) => cue.id === id))
+      throw new Error("That cue ID already exists.");
+    const cue = {
+      id,
+      start: Number(document.querySelector("#dialogue-cue-start").value),
+      end: Number(document.querySelector("#dialogue-cue-end").value),
+      speakerActorId: document.querySelector("#dialogue-cue-speaker").value,
+      coverage: document.querySelector("#dialogue-cue-coverage").value,
+      anchor: document.querySelector("#dialogue-cue-anchor").value,
+      priority: Number(document.querySelector("#dialogue-cue-priority").value),
+      transitionIn: Number(document.querySelector("#dialogue-cue-transition-in").value),
+      transitionOut: Number(document.querySelector("#dialogue-cue-transition-out").value),
+    };
+    const listenerActorId = document.querySelector("#dialogue-cue-listener").value;
+    if (listenerActorId) cue.listenerActorId = listenerActorId;
+    if (updateExisting) {
+      const index = cues.findIndex((item) => item.id === id);
+      if (index < 0) throw new Error("Select an existing cue to update.");
+      cues[index] = cue;
+    } else cues.push(cue);
+    draft.dialogueCues = validateDialogueCues(cues, {
+      duration: draft.duration,
+      actorIds: draft.actors.map((actor) => actor?.id),
+    });
+    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    syncDialogueCueControls(draft);
+    status.textContent = (updateExisting ? "Updated " : "Added ") + "dialogue cue · apply to preview";
+  } catch (error) {
+    showToast("Dialogue cue could not be saved: " + error.message);
+    document.querySelector("#dialogue-cue-status").textContent = error.message;
+  }
+}
+function removeSelectedDialogueCue() {
+  try {
+    const draft = readSceneDraft();
+    const id = document.querySelector("#dialogue-cue-select").value;
+    if (!id) throw new Error("Choose a dialogue cue to remove.");
+    draft.dialogueCues = (draft.dialogueCues || []).filter((cue) => cue.id !== id);
+    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    syncDialogueCueControls(draft);
+    status.textContent = "Removed dialogue cue · apply to preview";
+  } catch (error) {
+    showToast("Dialogue cue could not be removed: " + error.message);
+  }
+}
+
 function updateSmartTrackingDraft() {
   try {
     const draft = readSceneDraft();
@@ -1866,6 +1980,7 @@ function writeSceneDraft(candidate) {
   );
   renderSceneEventList(candidate);
   syncSmartTrackingControls(candidate);
+  syncDialogueCueControls(candidate);
 }
 function activateScene(candidate) {
   shot = validateSceneDraft(candidate);
@@ -1930,6 +2045,19 @@ function initSceneEditor() {
       showToast("Could not read camera shots: " + error.message);
     }
   };
+  document.querySelector("#dialogue-cue-select").onchange = () => {
+    try {
+      syncDialogueCueControls(readSceneDraft());
+    } catch (error) {
+      showToast("Could not read dialogue cues: " + error.message);
+    }
+  };
+  document.querySelector("#dialogue-cue-add").onclick = () =>
+    saveDialogueCueFromControls(false);
+  document.querySelector("#dialogue-cue-update").onclick = () =>
+    saveDialogueCueFromControls(true);
+  document.querySelector("#dialogue-cue-remove").onclick =
+    removeSelectedDialogueCue;
   document.querySelector("#smart-tracking-enabled").onchange =
     updateSmartTrackingDraft;
   document.querySelector("#smart-tracking-anchor").onchange =
