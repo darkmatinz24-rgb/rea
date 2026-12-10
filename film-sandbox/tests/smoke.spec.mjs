@@ -4,6 +4,194 @@ import {
   resolveDialogueCue,
   getDialogueCueActivationTime,
 } from "../src/dialogue-cues.js";
+import {
+  validateMultiSubjectTracking,
+  solveMultiSubjectComposition,
+} from "../src/multi-subject-composition.js";
+
+test("multi-subject tracking validates explicit actor IDs and bounded composition settings", () => {
+  const valid = validateMultiSubjectTracking(
+    {
+      subjects: [
+        { actorId: "hero1", priority: 10 },
+        { actorId: "enemy1", required: false, priority: 2 },
+      ],
+      spacing: 0.5,
+      margin: 1.3,
+      maxDistance: 28,
+    },
+    ["hero1", "enemy1"],
+  );
+  expect(valid.subjects).toHaveLength(2);
+  expect(valid.subjects[0].required).toBe(true);
+  expect(() =>
+    validateMultiSubjectTracking(
+      { subjects: [{ actorId: "hero1" }, { actorId: "missing" }] },
+      ["hero1", "enemy1"],
+    ),
+  ).toThrow(/unknown actor ID/);
+  expect(() =>
+    validateMultiSubjectTracking(
+      { subjects: [{ actorId: "hero1" }, { actorId: "hero1" }] },
+      ["hero1"],
+    ),
+  ).toThrow(/duplicate actor/);
+  expect(() =>
+    validateMultiSubjectTracking(
+      {
+        subjects: [{ actorId: "hero1" }, { actorId: "enemy1" }],
+        minDistance: 10,
+        maxDistance: 4,
+      },
+      ["hero1", "enemy1"],
+    ),
+  ).toThrow(/maxDistance/);
+});
+
+test("multi-subject composition is deterministic, bounded and reports missing required actors", () => {
+  const config = {
+    spacing: 0.5,
+    subjects: [
+      { actorId: "hero1", required: true },
+      { actorId: "enemy1", required: true },
+      { actorId: "friend1", required: false },
+    ],
+  };
+  const subjects = [
+    { actorId: "hero1", center: { x: -2, y: 1, z: 0 }, radius: 1, priority: 3 },
+    { actorId: "enemy1", center: { x: 2, y: 1, z: 0 }, radius: 1, priority: 1 },
+  ];
+  const result = solveMultiSubjectComposition(subjects, config);
+  expect(result.center.x).toBe(0);
+  expect(result.radius).toBeCloseTo(3.5);
+  expect(result.primarySubjectId).toBe("hero1");
+  expect(result.missingRequiredIds).toEqual([]);
+  expect(solveMultiSubjectComposition([...subjects].reverse(), config)).toEqual(
+    result,
+  );
+  const missing = solveMultiSubjectComposition([subjects[0]], config);
+  expect(missing.subjectIds).toEqual(["hero1"]);
+  expect(missing.missingRequiredIds).toEqual(["enemy1"]);
+  expect(solveMultiSubjectComposition([], config)).toBeNull();
+});
+
+test("multi-subject tracking authoring writes validated actor groups into the selected shot", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator("#multi-subject-actors").fill("hero1, enemy1");
+  await page.locator("#multi-subject-apply").click();
+  await expect(page.locator("#multi-subject-status")).toContainText(
+    "Group tracking added",
+  );
+  const config = await page.locator("#scene-json").evaluate((node) => {
+    const draft = JSON.parse(node.value);
+    return draft.cameraShots[0].multiSubjectTracking;
+  });
+  expect(config.subjects.map((item) => item.actorId)).toEqual([
+    "hero1",
+    "enemy1",
+  ]);
+  expect(config.subjects[0].priority).toBeGreaterThan(
+    config.subjects[1].priority,
+  );
+  expect(config.maxDistance).toBe(24);
+});
+
+test("multi-subject camera frames declared actors, degrades to remaining actors and reports max-distance limits", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", {
+    waitUntil: "domcontentloaded",
+  });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const hero = debug.actors.get("hero1");
+    const enemy = debug.actors.get("enemy1");
+    hero.mixer.stopAllAction();
+    enemy.mixer.stopAllAction();
+    hero.model.position.set(-3, 0, 0);
+    enemy.model.position.set(3, 0, 0);
+    hero.model.updateWorldMatrix(true, true);
+    enemy.model.updateWorldMatrix(true, true);
+    debug.shot.cameraShots = [
+      {
+        start: 0,
+        end: 10,
+        preset: "wide",
+        multiSubjectTracking: {
+          enabled: true,
+          subjects: [
+            { actorId: "hero1", required: true, priority: 10 },
+            { actorId: "enemy1", required: true, priority: 1 },
+          ],
+          margin: 1.2,
+          spacing: 0.35,
+          minDistance: 2.5,
+          maxDistance: 30,
+          smoothing: 12,
+        },
+      },
+    ];
+    debug.setCameraMode("lookAt");
+    debug.controls.enabled = false;
+    debug.applyTime(1, true);
+    debug.setPlayhead(1);
+    debug.updateTrackingCamera(1);
+    const bothBounds = [
+      debug.getSmartTrackingBounds("hero1"),
+      debug.getSmartTrackingBounds("enemy1"),
+    ];
+    const expected = bothBounds[0].center
+      .clone()
+      .add(bothBounds[1].center)
+      .multiplyScalar(0.5);
+    const bothError = debug.controls.target.distanceTo(expected);
+    const beforeManual = debug.camera.position.clone();
+    debug.setManualRecordingActive(true);
+    debug.updateTrackingCamera(1);
+    const manualRecDelta = debug.camera.position.distanceTo(beforeManual);
+    debug.setManualRecordingActive(false);
+    debug.actors.delete("enemy1");
+    debug.updateTrackingCamera(1);
+    const remainingError = debug.controls.target.distanceTo(
+      debug.getSmartTrackingBounds("hero1").center,
+    );
+    const missingMessage = document.querySelector("#status").textContent;
+    debug.actors.set("enemy1", enemy);
+    enemy.model.position.x = 120;
+    enemy.model.updateWorldMatrix(true, true);
+    debug.shot.cameraShots[0].multiSubjectTracking.maxDistance = 2.5;
+    debug.updateTrackingCamera(1);
+    return {
+      bothError,
+      manualRecDelta,
+      remainingError,
+      missingMessage,
+      constrainedMessage: debug.status.textContent,
+      narrowAspectSupported: (() => {
+        debug.camera.aspect = 0.42;
+        debug.updateTrackingCamera(1);
+        return (
+          Number.isFinite(debug.camera.position.x) &&
+          Number.isFinite(debug.camera.position.z)
+        );
+      })(),
+    };
+  });
+
+  expect(result.bothError).toBeLessThan(0.15);
+  expect(result.manualRecDelta).toBeLessThan(0.001);
+  expect(result.remainingError).toBeLessThan(0.15);
+  expect(result.missingMessage).toContain("unavailable: enemy1");
+  expect(result.constrainedMessage).toContain("max distance reached");
+  expect(result.narrowAspectSupported).toBe(true);
+});
 
 test("dialogue cues validate explicit actors and resolve deterministically", () => {
   const cues = validateDialogueCues(
