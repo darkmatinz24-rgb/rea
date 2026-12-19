@@ -2442,6 +2442,11 @@ function activateScene(candidate) {
   writeSceneDraft(shot);
   timelineEditor?.setScene();
   renderAudioClipSelect();
+  for (const clip of shot.audioClips || []) {
+    const asset = audioAssets.get(clip.assetId);
+    if (asset && !decodedAudioBuffers.has(asset.id))
+      void decodeAudioAsset(asset).catch((error) => showToast("Audio media could not be loaded: " + error.message));
+  }
 }
 function refreshSceneLibrary() {
   const select = document.querySelector("#scene-library");
