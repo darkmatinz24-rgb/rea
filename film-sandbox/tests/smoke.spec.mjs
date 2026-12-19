@@ -4,6 +4,7 @@ import {
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
   moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, slipTimelineItem, createTimelineHistory,
 } from "../src/timeline-editor.js";
+import { validateAudioClip, buildWaveformPeaks } from "../src/audio-timeline.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -3733,4 +3734,69 @@ test("timeline ripple clamps against the furthest-ending earlier range", () => {
   const selected = collectTimelineTracks(scene)[0].items[2];
   expect(rippleMoveTimelineItem(scene, selected, -3)).toBe(true);
   expect(scene.cameraShots[2]).toMatchObject({ start: 6, end: 8 });
+});
+
+test("audio media clips appear as stable timeline ranges and support source slip", () => {
+  const scene = {
+    duration: 12,
+    cameraShots: [{ start: 0, end: 12 }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+    audioClips: [{
+      timelineId: "music-a",
+      assetId: "asset-a",
+      label: "Music bed",
+      start: 2,
+      end: 8,
+      sourceStart: 1,
+      sourceEnd: 20,
+      speed: 1.5,
+      gain: 0.8,
+      fadeIn: 0.5,
+      fadeOut: 1,
+      waveform: [0.1, 0.4, 0.8],
+    }],
+  };
+  const track = collectTimelineTracks(scene).find((item) => item.id === "audio");
+  expect(track.items[0]).toMatchObject({ collection: "audioClips", start: 2, end: 8, waveform: [0.1, 0.4, 0.8] });
+  expect(slipTimelineItem(scene, track.items[0], 2)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 2, end: 8, sourceStart: 3 });
+  expect(trimTimelineItem(scene, track.items[0], "start", 4)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 4, end: 8, sourceStart: 6 });
+});
+
+test("splitting audio clips advances the second clip source in-point", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [{ start: 0, end: 10 }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+    audioClips: [{ timelineId: "audio-split", assetId: "asset", start: 1, end: 7, sourceStart: 2, speed: 2 }],
+  };
+  const clip = collectTimelineTracks(scene).find((item) => item.id === "audio").items[0];
+  expect(splitTimelineItem(scene, clip, 4)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 1, end: 4, sourceStart: 2 });
+  expect(scene.audioClips[1]).toMatchObject({ start: 4, end: 7, sourceStart: 8 });
+});
+
+test("audio clip validation clamps mix controls and rejects invalid source ranges", () => {
+  const clip = validateAudioClip({
+    assetId: "asset", start: 1, end: 5, sourceStart: 2,
+    sourceEnd: 8, speed: 9, gain: -1, fadeIn: 20, fadeOut: 1,
+  }, 10);
+  expect(clip).toMatchObject({ speed: 4, gain: 0, fadeIn: 4, fadeOut: 1 });
+  expect(() => validateAudioClip({ assetId: "asset", start: 3, end: 2, sourceStart: 0 }, 10)).toThrow(/bounds/);
+  expect(() => validateAudioClip({ assetId: "asset", start: 1, end: 3, sourceStart: 4, sourceEnd: 2 }, 10)).toThrow(/out-point/);
+});
+
+test("audio waveform peaks are compact and preserve channel peaks", () => {
+  const channels = [new Float32Array([0, 0.25, -0.5, 0]), new Float32Array([0, -0.75, 0.1, 0])];
+  const buffer = {
+    numberOfChannels: 2,
+    length: 4,
+    getChannelData(index) { return channels[index]; },
+  };
+  expect(buildWaveformPeaks(buffer, 2)).toEqual([0.75, 0]);
 });
