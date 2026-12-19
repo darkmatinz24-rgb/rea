@@ -158,3 +158,30 @@ Example scene JSON:
 ```
 
 Object/action tracking is local and deterministic. It does not use pixel-level computer vision, AI inference, cloud processing, or scene-data uploads. Manual camera operation, Director Mode, manual REC, and manual performance playback retain priority.
+
+
+## Predictive motion tracking — Phase 6
+
+Smart Visual Tracking can optionally lead a moving subject instead of framing only its latest measured position. In **Scenes → Smart Visual Tracking → Predictive Motion**, enable **Anticipate target movement**, then tune the prediction horizon (0.05–0.75 seconds) and lead strength (0–100%). The same per-shot settings apply when that shot is following an authored prop/action target. Group tracking also accepts a `predictiveMotion` object in its `multiSubjectTracking` configuration.
+
+Prediction uses a small bounded history of world-space target centers and a filtered velocity estimate. Speed and acceleration are clamped; prediction is restrained during reversals and disabled when samples are stale or a target teleports. Timeline scrubbing and restart clear the history. A low-confidence or disabled predictor returns the ordinary measured target, so the existing framing system remains the fallback.
+
+Example:
+
+```json
+{
+  "smartTracking": {
+    "margin": 1.2,
+    "minDistance": 2.5,
+    "maxDistance": 18,
+    "smoothing": 5,
+    "predictiveMotion": {
+      "enabled": true,
+      "horizon": 0.3,
+      "strength": 0.65
+    }
+  }
+}
+```
+
+Predictive tracking is deterministic, local, opt-in, and does not use cloud inference or visual AI. It does not replace animation or physics, select camera shots, or override manual camera operation and manual REC.
