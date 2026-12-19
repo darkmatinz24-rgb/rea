@@ -18,6 +18,10 @@ import {
   resolveObjectActionCue,
   resolveObjectTrackingTarget,
 } from "./object-action-tracking.js";
+import {
+  createPredictiveMotionTracker,
+  validatePredictiveMotionConfig,
+} from "./predictive-motion-tracking.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1574,6 +1578,8 @@ function validateSceneDraft(candidate) {
               ".",
           );
       }
+      if (tracking.predictiveMotion !== undefined)
+        tracking.predictiveMotion = validatePredictiveMotionConfig(tracking.predictiveMotion);
       const minDistance = Number(tracking.minDistance ?? 2.5);
       const maxDistance = Number(
         tracking.maxDistance ?? Math.max(18, minDistance),
@@ -1634,10 +1640,15 @@ function validateSceneDraft(candidate) {
     try {
       return {
         ...cameraShot,
-        multiSubjectTracking: validateMultiSubjectTracking(
-          cameraShot.multiSubjectTracking,
-          sceneActorIds,
-        ),
+        multiSubjectTracking: {
+          ...validateMultiSubjectTracking(
+            cameraShot.multiSubjectTracking,
+            sceneActorIds,
+          ),
+          ...(cameraShot.multiSubjectTracking.predictiveMotion !== undefined
+            ? { predictiveMotion: validatePredictiveMotionConfig(cameraShot.multiSubjectTracking.predictiveMotion) }
+            : {}),
+        },
       };
     } catch (error) {
       throw new Error("Camera shot " + (index + 1) + ": " + error.message);
@@ -2207,6 +2218,7 @@ function writeSceneDraft(candidate) {
 function activateScene(candidate) {
   shot = validateSceneDraft(candidate);
   playhead = 0;
+  predictiveMotionTracker.reset();
   playing = false;
   fired.clear();
   actorOverrides.clear();
@@ -2923,6 +2935,7 @@ function buildUI() {
   document.querySelector("#timeline").oninput = (e) => {
     pause();
     playhead = Number(e.target.value);
+    predictiveMotionTracker.reset();
     fired.clear();
     shot.events.forEach((event, index) => {
       if (event.time <= playhead) fired.add(index);
@@ -4480,6 +4493,7 @@ function setCameraMode(value) {
   return true;
 }
 const smartTrackingBoundsCache = new WeakMap();
+const predictiveMotionTracker = createPredictiveMotionTracker();
 const smartTrackingScratch = {
   scale: new THREE.Vector3(),
   center: new THREE.Vector3(),
@@ -4488,6 +4502,7 @@ const smartTrackingScratch = {
   quaternion: new THREE.Quaternion(),
   direction: new THREE.Vector3(),
   desiredPosition: new THREE.Vector3(),
+  predictedCenter: new THREE.Vector3(),
   rootInverse: new THREE.Matrix4(),
   rootDelta: new THREE.Matrix4(),
   bounds: new THREE.Box3(),
@@ -4588,9 +4603,19 @@ function updateSmartTrackingCamera(actor, config, dt) {
           smartTrackingScratch,
         );
   const usingAnchor = Boolean(anchorResult?.available);
-  const { center, radius } = usingAnchor
-    ? anchorResult
-    : getSmartTrackingBounds(actor);
+  const boundsFrame = usingAnchor ? anchorResult : getSmartTrackingBounds(actor);
+  let center = boundsFrame.center;
+  const radius = boundsFrame.radius;
+  const predictive = config.predictiveMotion;
+  if (predictive && predictive.enabled !== false) {
+    const predicted = predictiveMotionTracker.sample(actor, center, performance.now(), {
+      horizon: predictive.horizon,
+      strength: predictive.strength,
+    });
+    center = smartTrackingScratch.predictedCenter.set(predicted.x, predicted.y, predicted.z);
+  } else {
+    predictiveMotionTracker.reset(actor);
+  }
   if (requestedAnchor !== "body" && !usingAnchor) {
     const fallbackMessage =
       "Rig anchor unavailable · using full-body framing (" +
@@ -4649,9 +4674,19 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
     const actor = actors.get(subject.actorId);
     if (!actor?.model) continue;
     const bounds = getSmartTrackingBounds(actor);
+    const predictive = config.predictiveMotion;
+    const predicted = predictive && predictive.enabled !== false
+      ? predictiveMotionTracker.sample(actor, bounds.center, performance.now(), {
+          horizon: predictive.horizon,
+          strength: predictive.strength,
+        })
+      : null;
+    if (!predicted) predictiveMotionTracker.reset(actor);
     frames.push({
       actorId: subject.actorId,
-      center: bounds.center,
+      center: predicted
+        ? new THREE.Vector3(predicted.x, predicted.y, predicted.z)
+        : bounds.center,
       radius: bounds.radius,
       priority: subject.priority || 0,
       required: subject.required !== false,
@@ -6800,6 +6835,7 @@ if (new URLSearchParams(location.search).has("test")) {
     },
     setPlayhead(time) {
       playhead = Math.max(0, Number(time) || 0);
+      predictiveMotionTracker.reset();
     },
     get selectedActorId() {
       return selected;
