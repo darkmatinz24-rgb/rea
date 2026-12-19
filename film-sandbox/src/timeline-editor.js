@@ -237,6 +237,17 @@ export function rippleMoveTimelineItem(scene, descriptor, delta) {
   return true;
 }
 
+export function slipTimelineItem(scene, descriptor, delta) {
+  if (!descriptor || descriptor.collection !== "actorClips" || descriptor.kind !== "range" || !Number.isFinite(Number(delta))) return false;
+  const item = resolveItem(scene, descriptor);
+  if (!item) return false;
+  const current = Math.max(0, num(item.sourceStart));
+  const next = Math.max(0, Math.min(600, current + Number(delta)));
+  if (Math.abs(next - current) < EPS) return false;
+  item.sourceStart = Number(next.toFixed(4));
+  return true;
+}
+
 export function trimTimelineItem(scene, descriptor, edge, time) {
   if (!descriptor || descriptor.kind !== "range" || descriptor.collection === "manualPerformance") return false;
   const item = resolveItem(scene, descriptor);
@@ -337,7 +348,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   const history = createTimelineHistory();
   let zoom = 1;
   let snapStep = 0.25;
-  let multiSelectMode = false;\n  let rippleMode = false;
+  let multiSelectMode = false;\n  let rippleMode = false;\n  let slipMode = false;
   const selected = new Set();
   const pps = () => 58 * zoom;
   const labelWidth = () => parseFloat(getComputedStyle(root).getPropertyValue("--timeline-label-width")) || 112;
@@ -379,6 +390,10 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   const ripple = button("Ripple: Off", () => {
     rippleMode = !rippleMode;
     ripple.textContent = rippleMode ? "Ripple: On" : "Ripple: Off";
+  });
+  const slip = button("Slip: Off", () => {
+    slipMode = !slipMode;
+    slip.textContent = slipMode ? "Slip: On" : "Slip: Off";
   });
   const remove = button("Delete", () => {
     const descriptors = editableSelection(getScene());
@@ -562,7 +577,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
             renderSelection();
             updateButtons();
             if (!trackState.locked && selected.has(item.id)) {
-              begin(event, clip, item, event.target.closest(".timeline-trim")?.dataset.edge || "move");
+              begin(event, clip, item, slipMode && item.collection === "actorClips" ? "slip" : event.target.closest(".timeline-trim")?.dataset.edge || "move");
             }
           };
           clip.onclick = (event) => {
@@ -612,7 +627,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
       const delta = (nextEvent.clientX - origin) / scale;
       if (Math.abs(delta) > 3 / scale) moved = true;
       const next = Math.max(0, quantize(initial + delta));
-      if (mode === "move") target.style.left = next * scale + "px";
+      if (mode === "slip") target.style.transform = "translateX(" + (nextEvent.clientX - origin) + "px)";\n      else if (mode === "move") target.style.left = next * scale + "px";
       else if (mode === "start") {
         const value = Math.min(next, initialEnd - 0.02);
         target.style.left = value * scale + "px";
