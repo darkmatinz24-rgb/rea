@@ -2471,6 +2471,7 @@ function initSceneEditor() {
     fresh.duration = 10;
     fresh.events = [];
     fresh.dialogueCues = [];
+    fresh.audioClips = [];
     activateScene(fresh);
     status.textContent = "New scene created · add events and preview";
   };
@@ -6519,7 +6520,6 @@ function setSlowMotion(enabled) {
 }
 function play() {
   if (playhead >= shot.duration) playhead = 0;
-  void audio.resume();
   manualPerformancePlayback =
     document.querySelector("#rec-mode")?.value === "manual" &&
     Array.isArray(shot?.manualPerformance) &&
