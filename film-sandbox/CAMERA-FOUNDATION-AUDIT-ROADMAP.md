@@ -182,3 +182,19 @@ This audit is a source-level design baseline. Browser tests, CI, device checks a
 - Focused tests have been added but have not been executed.
 
 **Still outstanding in Stage A:** a unified descriptor/resolver for actor, rig anchor, prop, group and point targets; explicit required/optional target fallback semantics; a shared camera-goal/priority contract; transition interruption and recovery behavior; and broader seek/restart regression coverage. Do not mark Stage A complete until those items are implemented and the later consolidated verification pass is authorized and completed.
+
+
+### Stage A follow-up implementation — PR #45 expanded
+
+The same Stage A implementation branch now adds a unified, additive `targetRef` contract while retaining legacy `cameraShot.target` and `objectTarget` fields:
+
+- Actor-body and rig-anchor targets (head, face, eyes).
+- Imported-prop targets resolved against the live imported-prop registry.
+- Explicit multi-actor group targets.
+- Fixed world-space point targets.
+- Authored recursive fallback descriptors; runtime resolution does not use editor selection.
+- Existing actor bounds, rig-anchor and imported-prop systems remain the runtime providers; no second camera or tracking engine was introduced.
+
+Target descriptors are validated as part of shot validation. Dynamic prop existence is intentionally checked at runtime because imported assets may not exist at scene-validation time. The implementation and tests are committed to PR #45; tests remain unexecuted under the implementation-only instruction.
+
+Still outstanding in Stage A: a fully explicit required/optional missing-target policy in the runtime UI, one shared camera-goal/priority arbitration contract across scripted shots and automatic tracking modes, and deterministic transition interruption/recovery semantics. The target descriptor is additive and is not yet a migration of dialogue, multi-subject or object-action cue schemas.
