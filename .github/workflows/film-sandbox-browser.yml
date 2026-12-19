@@ -1,6 +1,11 @@
 name: Film Sandbox browser smoke test
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "film-sandbox/**"
+      - ".github/workflows/film-sandbox-browser.yml"
   pull_request:
     paths:
       - "film-sandbox/**"
