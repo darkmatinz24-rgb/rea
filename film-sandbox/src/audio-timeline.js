@@ -83,7 +83,7 @@ export function createAudioTimelineController(context, destination) {
     const sourceDuration = Math.max(0, sourceLimit - effectiveOffset);
     const sceneRemaining = Math.max(0, clip.end - time);
     const duration = Math.min(sourceDuration / Math.max(0.05, clip.speed * scale), sceneRemaining / Math.max(0.05, scale));
-    active.set(clip.timelineId, { source, gain, startedAt: now, sourceOffset: effectiveOffset, speed: clip.speed * scale, clipStart: clip.start, sceneTime: time });
+    active.set(clip.timelineId, { source, gain, startedAt: now, sourceOffset: effectiveOffset, speed: clip.speed * scale, clipStart: clip.start, sceneTime: time, loop: clip.loop, loopStart: clip.sourceStart, loopEnd: sourceLimit });
     source.start(now, Math.min(effectiveOffset, Math.max(0, buffer.duration - 0.001)));
     if (!clip.loop && duration > 0) source.stop(now + duration + 0.01);
   }
@@ -103,8 +103,13 @@ export function createAudioTimelineController(context, destination) {
     }
     for (const [id, entry] of active) {
       const wanted = desired.get(id);
-      const expected = wanted && entry.sourceOffset + (context.currentTime - entry.startedAt) * entry.speed;
-      const actual = wanted ? wanted.clip.sourceStart + (time - wanted.clip.start) * wanted.clip.speed : NaN;
+      let expected = wanted ? entry.sourceOffset + (context.currentTime - entry.startedAt) * entry.speed : NaN;
+      let actual = wanted ? wanted.clip.sourceStart + (time - wanted.clip.start) * wanted.clip.speed : NaN;
+      if (wanted?.clip.loop) {
+        const span = Math.max(EPSILON, entry.loopEnd - entry.loopStart);
+        expected = entry.loopStart + (((expected - entry.loopStart) % span) + span) % span;
+        actual = entry.loopStart + (((actual - entry.loopStart) % span) + span) % span;
+      }
       if (!wanted || force || Math.abs(expected - actual) > 0.18) stop(id);
     }
     for (const [id, item] of desired) {
