@@ -3412,6 +3412,35 @@ test("unavailable requested rig anchor falls back to Phase 1 full-body framing",
   expect(result.status).toContain("Rig anchor unavailable");
 });
 
+test("object action cue editor writes validated pickup and handoff cues into the scene draft", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="world"]').click();
+  await page.locator("#spawn-crate").click();
+  await page.locator('[data-tab="scenes"]').click();
+  await expect(page.locator("#object-action-cue-editor")).toBeVisible();
+  await page.locator("#object-action-action").selectOption("handoff");
+  await page.locator("#object-action-actor").selectOption("hero1");
+  await page.locator("#object-action-receiver").selectOption("enemy1");
+  await page.locator("#object-action-prop").selectOption({ index: 0 });
+  const propId = await page.locator("#object-action-prop").inputValue();
+  await page.locator("#object-action-start").fill("1.5");
+  await page.locator("#object-action-end").fill("3");
+  await page.locator("#object-action-add").click();
+  const cue = await page.locator("#scene-json").evaluate((element) => {
+    const scene = JSON.parse(element.value);
+    return scene.objectActionCues?.[0];
+  });
+  expect(cue).toMatchObject({
+    action: "handoff",
+    start: 1.5,
+    end: 3,
+    actorId: "hero1",
+    toActorId: "enemy1",
+    propId,
+  });
+});
+
 test("object camera tracking follows an explicit prop and falls back only to its authored actor", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
