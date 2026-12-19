@@ -74,9 +74,14 @@ export function createAudioTimelineController(context, destination) {
     gain.gain.setValueAtTime(initial, now);
     if (fadeInRemaining > 0)
       gain.gain.linearRampToValueAtTime(clip.gain, now + fadeInRemaining / Math.max(0.05, scale));
-    if (clip.fadeOut > 0 && clipRemaining > 0)
-      gain.gain.setValueAtTime(clip.gain, now + fadeOutStart / Math.max(0.05, scale)),
+    if (clip.fadeOut > 0 && clipRemaining > 0) {
+      const fadeOutAt = now + fadeOutStart / Math.max(0.05, scale);
+      const fadeOutGain = clip.gain * (clip.fadeIn > 0
+        ? clamp((clipElapsed + fadeOutStart) / clip.fadeIn, 0, 1)
+        : 1);
+      gain.gain.setValueAtTime(fadeOutGain, fadeOutAt);
       gain.gain.linearRampToValueAtTime(0, now + clipRemaining / Math.max(0.05, scale));
+    }
     source.connect(gain);
     gain.connect(context.destination);
     gain.connect(destination);
@@ -134,9 +139,10 @@ export function buildWaveformPeaks(buffer, count = 160) {
     const from = Math.floor(bucket * length / peaks.length);
     const to = Math.max(from + 1, Math.floor((bucket + 1) * length / peaks.length));
     let peak = 0;
+    const stride = Math.max(1, Math.ceil((to - from) / 4096));
     for (let channel = 0; channel < channels; channel++) {
       const data = buffer.getChannelData(channel);
-      for (let i = from; i < Math.min(to, length); i++) peak = Math.max(peak, Math.abs(data[i] || 0));
+      for (let i = from; i < Math.min(to, length); i += stride) peak = Math.max(peak, Math.abs(data[i] || 0));
     }
     peaks[bucket] = Number(peak.toFixed(3));
   }
