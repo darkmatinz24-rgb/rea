@@ -144,7 +144,7 @@ The audio lane uses the same stable timeline identities and editing operations a
 
 Each clip supports source in/out, playback speed (0.25–4×), gain (0–2), fade-in, fade-out, and looping. The audio controller uses the existing Web Audio context and scene playhead. It reconciles active clip sources during playback and stops/repositions them on pause, restart, seek, and scene changes. Scene slow motion and speed ramps are mapped to audio playback rate. Each clip is routed both to the preview speakers and the existing REC audio destination, so the recorded mix includes imported media.
 
-**Device and runtime limitations:** original audio Blobs and decoded buffers are local to the current browser/device; scene JSON does not upload or embed them. Browser decoding and codec support vary. Imported files are limited to 20 MB, and waveform peaks are generated locally. Audio-media tests have been added for validation, waveform peaks, source slip, trim, and split semantics, but have not been run. Browser/mobile playback and REC synchronization remain unverified; no build, CI, deployment, or merge has been performed.
+**Device and runtime limitations:** original audio Blobs and decoded buffers are local to the current browser/device; scene JSON does not upload or embed them. Browser decoding and codec support vary. Imported files are limited to 20 MB and five minutes, and waveform peaks are generated locally. Audio-media tests have been added for validation, waveform peaks, source slip, trim, and split semantics, but have not been run. Browser/mobile playback and REC synchronization remain unverified; no build, CI, deployment, or merge has been performed.
 
 ## Object and action tracking — Phase 5
 
