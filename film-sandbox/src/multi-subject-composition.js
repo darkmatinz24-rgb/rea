@@ -67,8 +67,9 @@ export function validateMultiSubjectTracking(config, actorIds) {
   };
 }
 
-// Deterministic sphere fit over cached world-space subject bounds.
-// Plain data keeps this solver independent of Three.js and browser state.
+// Build a deterministic enclosing sphere from the union of subject spheres.
+// The AABB midpoint avoids the center-of-mass drift that can pull a group
+// composition toward a cluster when one subject is far from the others.
 export function solveMultiSubjectComposition(subjects, config = {}) {
   if (!Array.isArray(subjects))
     throw new TypeError("Subjects must be an array.");
@@ -92,16 +93,22 @@ export function solveMultiSubjectComposition(subjects, config = {}) {
     );
   if (!available.length) return null;
 
-  const center = { x: 0, y: 0, z: 0 };
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
   for (const item of available) {
-    center.x += item.center.x;
-    center.y += item.center.y;
-    center.z += item.center.z;
+    min.x = Math.min(min.x, item.center.x - item.radius);
+    min.y = Math.min(min.y, item.center.y - item.radius);
+    min.z = Math.min(min.z, item.center.z - item.radius);
+    max.x = Math.max(max.x, item.center.x + item.radius);
+    max.y = Math.max(max.y, item.center.y + item.radius);
+    max.z = Math.max(max.z, item.center.z + item.radius);
   }
-  center.x /= available.length;
-  center.y /= available.length;
-  center.z /= available.length;
 
+  const center = {
+    x: (min.x + max.x) * 0.5,
+    y: (min.y + max.y) * 0.5,
+    z: (min.z + max.z) * 0.5,
+  };
   let radius = 0;
   for (const item of available) {
     const dx = item.center.x - center.x;
@@ -111,19 +118,21 @@ export function solveMultiSubjectComposition(subjects, config = {}) {
   }
   radius += Math.max(0, Number(config.spacing) || 0);
 
+  const availableIds = new Set(available.map((item) => item.actorId));
   const missingRequiredIds = (config.subjects || [])
-    .filter(
-      (item) =>
-        item.required !== false &&
-        !available.some((found) => found.actorId === item.actorId),
-    )
+    .filter((item) => item.required !== false && !availableIds.has(item.actorId))
+    .map((item) => item.actorId);
+  const missingOptionalIds = (config.subjects || [])
+    .filter((item) => item.required === false && !availableIds.has(item.actorId))
     .map((item) => item.actorId);
 
   return {
     center,
     radius,
+    bounds: { min, max },
     subjectIds: available.map((item) => item.actorId),
     primarySubjectId: available[0].actorId,
     missingRequiredIds,
+    missingOptionalIds,
   };
 }
