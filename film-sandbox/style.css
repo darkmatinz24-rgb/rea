@@ -1064,7 +1064,7 @@ input:focus-visible {
 .timeline-lane-head { gap:4px; }
 .timeline-lane-title { flex:1; min-width:0; overflow-wrap:anywhere; }
 .timeline-track-control { flex:0 0 auto; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#1a2a3a; color:#a9bfd0; font-size:8px; font-weight:700; touch-action:manipulation; }
-.timeline-lane-hidden { display:none; }
+.timeline-lane-body-hidden { display:none; }
 .timeline-clip.locked { opacity:.72; cursor:not-allowed; }
 .timeline-snap { max-width:74px; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#172738; color:#c8d6e3; font-size:9px; }
 .timeline-clip.selected { outline:2px solid #e5fff7; outline-offset:1px; }
