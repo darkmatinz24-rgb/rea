@@ -253,7 +253,7 @@ export function rippleMoveTimelineItem(scene, descriptor, delta) {
 }
 
 export function slipTimelineItem(scene, descriptor, delta) {
-  if (!descriptor || descriptor.collection !== "actorClips" || descriptor.kind !== "range" || !Number.isFinite(Number(delta))) return false;
+  if (!descriptor || !["actorClips", "audioClips"].includes(descriptor.collection) || descriptor.kind !== "range" || !Number.isFinite(Number(delta))) return false;
   const item = resolveItem(scene, descriptor);
   if (!item) return false;
   const current = Math.max(0, num(item.sourceStart));
