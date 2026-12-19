@@ -6603,6 +6603,7 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    updateObjectActionTrackingCamera,
     updateMultiSubjectTrackingCamera,
     getSmartTrackingBounds(actorId) {
       const actor = actors.get(actorId);
