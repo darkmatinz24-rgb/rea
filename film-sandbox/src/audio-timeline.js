@@ -49,7 +49,10 @@ export function createAudioTimelineController(context, destination) {
     const sceneElapsed = Math.max(0, time - clip.start);
     const sourceOffset = clip.sourceStart + sceneElapsed * clip.speed;
     const sourceLimit = clip.sourceEnd == null ? buffer.duration : Math.min(buffer.duration, clip.sourceEnd);
-    if (sourceOffset >= sourceLimit) return;
+    const effectiveOffset = clip.loop && sourceLimit > clip.sourceStart
+      ? clip.sourceStart + ((sourceOffset - clip.sourceStart) % (sourceLimit - clip.sourceStart))
+      : sourceOffset;
+    if (effectiveOffset >= sourceLimit) return;
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
@@ -75,12 +78,13 @@ export function createAudioTimelineController(context, destination) {
       gain.gain.setValueAtTime(clip.gain, now + fadeOutStart / Math.max(0.05, scale)),
       gain.gain.linearRampToValueAtTime(0, now + clipRemaining / Math.max(0.05, scale));
     source.connect(gain);
+    gain.connect(context.destination);
     gain.connect(destination);
-    const sourceDuration = Math.max(0, sourceLimit - sourceOffset);
+    const sourceDuration = Math.max(0, sourceLimit - effectiveOffset);
     const sceneRemaining = Math.max(0, clip.end - time);
     const duration = Math.min(sourceDuration / Math.max(0.05, clip.speed * scale), sceneRemaining / Math.max(0.05, scale));
-    active.set(clip.timelineId, { source, gain, startedAt: now, sourceOffset, speed: clip.speed * scale, clipStart: clip.start, sceneTime: time });
-    source.start(now, Math.min(sourceOffset, Math.max(0, buffer.duration - 0.001)));
+    active.set(clip.timelineId, { source, gain, startedAt: now, sourceOffset: effectiveOffset, speed: clip.speed * scale, clipStart: clip.start, sceneTime: time });
+    source.start(now, Math.min(effectiveOffset, Math.max(0, buffer.duration - 0.001)));
     if (!clip.loop && duration > 0) source.stop(now + duration + 0.01);
   }
 
