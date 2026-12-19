@@ -3844,8 +3844,9 @@ test("audio playback follows scene time, speed scale, and seek reconciliation", 
   expect(sources[0].startArgs[1]).toBe(3.5);
   expect(sources[0].playbackRate.value).toBe(0.75);
   context.currentTime = 0.1;
-  controller.sync(scene, 1.1, true, 0.5);
+  controller.sync(scene, 1.1, true, 0.25);
   expect(sources).toHaveLength(1);
+  expect(sources[0].playbackRate.value).toBe(0.375);
   context.currentTime = 0.2;
   controller.sync(scene, 2, true, 0.5, true);
   expect(sources).toHaveLength(2);
