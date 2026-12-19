@@ -91,7 +91,7 @@ export function createPredictiveMotionTracker() {
     const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
     const samples = Math.min(4, previous.samples + 1);
     const confidence = samples < 2 ? 0 : clamp((1 - elapsed / maxGap) * (reversal ? 0.2 : 1), 0, 1);
-    const lead = horizon * strength * confidence;
+    const lead = confidence >= 0.35 ? horizon * strength * confidence : 0;
     const result = {
       x: current.x + velocity.x * lead,
       y: current.y + velocity.y * lead,
