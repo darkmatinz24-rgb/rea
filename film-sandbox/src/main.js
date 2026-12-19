@@ -6322,6 +6322,7 @@ function restart() {
   manualPerformancePlayback = false;
   lastDialogueCoverageCueId = null;
   playhead = 0;
+  predictiveMotionTracker.reset();
   playing = false;
   fired.clear();
   actorOverrides.clear();
