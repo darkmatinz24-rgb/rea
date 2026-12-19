@@ -2515,8 +2515,14 @@ function initSceneEditor() {
     catch (error) { showToast("Audio import failed: " + error.message); }
     event.target.value = "";
   };
-  document.querySelector("#audio-add-clip").onclick = addAudioClipFromAsset;
-  document.querySelector("#audio-relink-clip").onclick = relinkAudioClip;
+  document.querySelector("#audio-add-clip").onclick = async () => {
+    try { await addAudioClipFromAsset(); }
+    catch (error) { showToast("Audio clip could not be added: " + error.message); }
+  };
+  document.querySelector("#audio-relink-clip").onclick = async () => {
+    try { await relinkAudioClip(); }
+    catch (error) { showToast("Audio media could not be relinked: " + error.message); }
+  };
   document.querySelector("#audio-clip-select").onchange = syncAudioClipFields;
   document.querySelector("#audio-clip-loop").onchange = (event) => updateAudioClipLoop(event.target.checked);
   for (const [id, key] of [["audio-clip-gain","gain"],["audio-clip-speed","speed"],["audio-clip-fade-in","fadeIn"],["audio-clip-fade-out","fadeOut"]]) {
