@@ -257,6 +257,14 @@ export function slipTimelineItem(scene, descriptor, delta) {
   const item = resolveItem(scene, descriptor);
   if (!item) return false;
   const current = Math.max(0, num(item.sourceStart));
+  if (descriptor.collection === "audioClips") {
+    const sourceEnd = Math.max(current + EPS, num(item.sourceEnd, current + (num(item.end) - num(item.start)) * Math.max(0.25, num(item.speed, 1))));
+    const shift = Math.max(-current, Math.min(Number(delta), 600 - sourceEnd));
+    if (Math.abs(shift) < EPS) return false;
+    item.sourceStart = Number((current + shift).toFixed(4));
+    item.sourceEnd = Number((sourceEnd + shift).toFixed(4));
+    return true;
+  }
   const next = Math.max(0, Math.min(600, current + Number(delta)));
   if (Math.abs(next - current) < EPS) return false;
   item.sourceStart = Number(next.toFixed(4));
@@ -272,7 +280,11 @@ export function trimTimelineItem(scene, descriptor, edge, time) {
     const nextStart = Math.min(value, num(item.end) - EPS);
     if (descriptor.collection === "audioClips") item.sourceStart = num(item.sourceStart) + (nextStart - num(item.start)) * Math.max(0.25, num(item.speed, 1));
     item.start = nextStart;
-  } else if (edge === "end") item.end = Math.max(num(item.start) + EPS, value);
+  } else if (edge === "end") {
+    const nextEnd = Math.max(num(item.start) + EPS, value);
+    if (descriptor.collection === "audioClips") item.sourceEnd = num(item.sourceStart) + (nextEnd - num(item.start)) * Math.max(0.25, num(item.speed, 1));
+    item.end = nextEnd;
+  }
   else return false;
   return true;
 }
@@ -285,7 +297,11 @@ export function splitTimelineItem(scene, descriptor, time) {
   if (!item || value <= num(item.start) + EPS || value >= num(item.end) - EPS) return false;
   const copy = clone(item);
   copy.timelineId = createTimelineId();
-  if (descriptor.collection === "audioClips") copy.sourceStart = num(item.sourceStart) + (value - num(item.start)) * Math.max(0.25, num(item.speed, 1));
+  if (descriptor.collection === "audioClips") {
+    const sourceSplit = num(item.sourceStart) + (value - num(item.start)) * Math.max(0.25, num(item.speed, 1));
+    copy.sourceStart = sourceSplit;
+    item.sourceEnd = sourceSplit;
+  }
   copy.start = value;
   item.end = value;
   list.splice(list.indexOf(item) + 1, 0, copy);
