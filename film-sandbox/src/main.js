@@ -1007,6 +1007,46 @@ async function importAudioMedia(file) {
   document.querySelector("#audio-asset-select").value = id;
   status.textContent = "Audio imported locally · " + file.name;
 }
+function renderAudioClipSelect() {
+  const select = document.querySelector("#audio-clip-select");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = shot?.audioClips?.length ? "Choose timeline clip" : "No audio clips yet";
+  select.append(empty);
+  for (const clip of shot?.audioClips || []) {
+    const option = document.createElement("option");
+    option.value = clip.timelineId;
+    option.textContent = (clip.label || "Audio clip") + " · " + Number(clip.start).toFixed(2) + "s";
+    select.append(option);
+  }
+  if ((shot?.audioClips || []).some((clip) => clip.timelineId === previous)) select.value = previous;
+  syncAudioClipFields();
+}
+function syncAudioClipFields() {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  for (const [field, key] of [["gain","gain"],["speed","speed"],["fade-in","fadeIn"],["fade-out","fadeOut"]]) {
+    const input = document.querySelector("#audio-clip-" + field);
+    if (!input) continue;
+    input.disabled = !clip;
+    if (clip) input.value = String(clip[key] ?? (key === "gain" || key === "speed" ? 1 : 0));
+  }
+}
+function updateAudioClipField(key, rawValue) {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  if (!clip) return;
+  const value = Number(rawValue);
+  if (!Number.isFinite(value)) return;
+  const limits = { gain: [0, 2], speed: [0.25, 4], fadeIn: [0, clip.end - clip.start], fadeOut: [0, clip.end - clip.start] };
+  clip[key] = Math.max(limits[key][0], Math.min(limits[key][1], value));
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
+}
 function addAudioClipFromAsset() {
   const id = document.querySelector("#audio-asset-select")?.value;
   const asset = audioAssets.get(id);
@@ -1033,10 +1073,12 @@ function addAudioClipFromAsset() {
     gain: 1,
     fadeIn: 0,
     fadeOut: 0,
+    waveform: asset.waveform,
   }, shot.duration);
   shot.audioClips.push(clip);
   writeSceneDraft(shot);
   timelineEditor?.setScene();
+  renderAudioClipSelect();
   status.textContent = "Audio clip added at " + start.toFixed(2) + "s";
 }
 function playImpactSound() {
@@ -2415,6 +2457,11 @@ function initSceneEditor() {
     event.target.value = "";
   };
   document.querySelector("#audio-add-clip").onclick = addAudioClipFromAsset;
+  document.querySelector("#audio-clip-select").onchange = syncAudioClipFields;
+  for (const [id, key] of [["audio-clip-gain","gain"],["audio-clip-speed","speed"],["audio-clip-fade-in","fadeIn"],["audio-clip-fade-out","fadeOut"]]) {
+    document.querySelector("#" + id).onchange = (event) => updateAudioClipField(key, event.target.value);
+  }
+  renderAudioClipSelect();
   document.querySelector("#scene-new").onclick = () => {
     const fresh = cloneScene(shot);
     fresh.name = "Untitled Scene";
