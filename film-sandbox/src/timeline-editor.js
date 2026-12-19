@@ -131,7 +131,7 @@ export function collectTimelineTracks(scene) {
     kind: "range",
     start: num(item.start),
     end: num(item.end, num(item.start) + 1),
-    label: item.label || item.name || "Audio clip",
+    label: (item.label || item.name || "Audio clip") + " · IN " + num(item.sourceStart).toFixed(2) + "s" + (item.sourceEnd == null ? "" : " · OUT " + num(item.sourceEnd).toFixed(2) + "s"),
     waveform: Array.isArray(item.waveform) ? item.waveform : [],
   }));
   if (audio.length) tracks.push(lane("audio", "AUDIO MEDIA", "audio", "#e2a85c", audio));
