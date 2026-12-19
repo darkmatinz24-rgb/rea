@@ -175,7 +175,7 @@ Object/action tracking is local and deterministic. It does not use pixel-level c
 
 Smart Visual Tracking can optionally lead a moving subject instead of framing only its latest measured position. In **Scenes → Smart Visual Tracking → Predictive Motion**, enable **Anticipate target movement**, then tune the prediction horizon (0.05–0.75 seconds) and lead strength (0–100%). The same per-shot settings apply when that shot is following an authored prop/action target. Group tracking also accepts a `predictiveMotion` object in its `multiSubjectTracking` configuration.
 
-Prediction uses a small bounded history of world-space target centers and a filtered velocity estimate. Speed and acceleration are clamped; prediction is restrained during reversals and disabled when samples are stale or a target teleports. Timeline scrubbing and restart clear the history. A low-confidence or disabled predictor returns the ordinary measured target, so the existing framing system remains the fallback.
+Prediction uses a small bounded history of world-space target centers and a filtered velocity estimate. Speed and acceleration are clamped; prediction is restrained during reversals and disabled when samples are stale or a target teleports. Timeline scrubbing and restart clear the history. A low-confidence or disabled predictor returns the ordinary measured target, so the existing framing system remains the fallback. Numeric settings and world-transform samples must be finite numbers; malformed strings and null values are rejected instead of silently coerced. Advanced JSON may additionally set `maxSpeed` (0.5–30 m/s, default 12) and `maxAcceleration` (1–100 m/s², default 32). These limits are applied to both single-target and multi-subject prediction.
 
 Example:
 
@@ -189,7 +189,9 @@ Example:
     "predictiveMotion": {
       "enabled": true,
       "horizon": 0.3,
-      "strength": 0.65
+      "strength": 0.65,
+      "maxSpeed": 12,
+      "maxAcceleration": 32
     }
   }
 }
