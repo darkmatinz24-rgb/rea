@@ -882,6 +882,7 @@ const audio = new (window.AudioContext || window.webkitAudioContext)(),
   noiseGain = audio.createGain();
 const audioTimeline = createAudioTimelineController(audio, audioOut);
 const audioAssets = new Map();
+const decodedAudioBuffers = new Map();
 const noiseSamples = noiseBuffer.getChannelData(0);
 for (let i = 0; i < noiseSamples.length; i++)
   noiseSamples[i] = Math.random() * 2 - 1;
@@ -958,19 +959,28 @@ const MODEL_URL =
   "https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb";
 async function decodeAudioAsset(asset) {
   if (!asset?.blob) return null;
+  if (decodedAudioBuffers.has(asset.id)) return audioAssets.get(asset.id) || asset;
   const bytes = await asset.blob.arrayBuffer();
   const buffer = await audio.decodeAudioData(bytes.slice(0));
+  if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 || buffer.duration > 300)
+    throw new Error("Audio duration must be 5 minutes or less for reliable mobile playback.");
   const ready = { ...asset, duration: buffer.duration, waveform: buildWaveformPeaks(buffer) };
   audioAssets.set(asset.id, ready);
+  decodedAudioBuffers.set(asset.id, buffer);
   audioTimeline.setBuffer(asset.id, buffer);
+  await saveAudioAsset(ready);
   return ready;
 }
 async function loadSavedAudioAssets() {
   try {
     const records = await listAudioAssets();
-    for (const asset of records) {
+    for (const asset of records) audioAssets.set(asset.id, asset);
+    const referenced = new Set((shot?.audioClips || []).map((clip) => clip.assetId));
+    for (const id of referenced) {
+      const asset = audioAssets.get(id);
+      if (!asset) continue;
       try { await decodeAudioAsset(asset); }
-      catch (error) { console.warn("Saved audio asset could not be decoded:", asset.name, error); }
+      catch (error) { console.warn("Referenced audio asset could not be decoded:", asset.name, error); }
     }
     renderAudioAssetSelect();
   } catch (error) {
@@ -989,7 +999,7 @@ function renderAudioAssetSelect() {
   for (const asset of audioAssets.values()) {
     const option = document.createElement("option");
     option.value = asset.id;
-    option.textContent = asset.name + " · " + asset.duration.toFixed(1) + "s";
+    option.textContent = asset.name + (Number.isFinite(asset.duration) ? " · " + asset.duration.toFixed(1) + "s" : " · not decoded");
     select.append(option);
   }
   if ([...audioAssets.keys()].includes(previous)) select.value = previous;
@@ -1059,16 +1069,17 @@ function updateAudioClipField(key, rawValue) {
   timelineEditor?.render();
   audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
 }
-function relinkAudioClip() {
+async function relinkAudioClip() {
   const clipId = document.querySelector("#audio-clip-select")?.value;
   const assetId = document.querySelector("#audio-asset-select")?.value;
   const clip = shot?.audioClips?.find((item) => item.timelineId === clipId);
-  const asset = audioAssets.get(assetId);
+  let asset = audioAssets.get(assetId);
   if (!clip || !asset) {
     showToast("Choose a timeline clip and an imported audio asset to relink.");
     return;
   }
-  if (asset.duration <= 0.05) {
+  asset = await decodeAudioAsset(asset);
+  if (!asset || asset.duration <= 0.05) {
     showToast("The selected audio file is too short to relink.");
     return;
   }
@@ -1087,13 +1098,15 @@ function relinkAudioClip() {
   audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
   status.textContent = "Audio media relinked · " + asset.name;
 }
-function addAudioClipFromAsset() {
+async function addAudioClipFromAsset() {
   const id = document.querySelector("#audio-asset-select")?.value;
-  const asset = audioAssets.get(id);
+  let asset = audioAssets.get(id);
   if (!asset || !shot) {
     showToast("Import or select an audio asset first.");
     return;
   }
+  asset = await decodeAudioAsset(asset);
+  if (!asset) return;
   if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
   const start = Math.max(0, Math.min(playhead, shot.duration - 0.05));
   const duration = Math.min(asset.duration, shot.duration - start);
@@ -6821,6 +6834,7 @@ canvas.addEventListener("pointerup", (event) => {
 });
 window.addEventListener("pagehide", () => {
   audioTimeline.dispose();
+  decodedAudioBuffers.clear();
   for (const actor of actors.values()) void persistAnimationSetup(actor);
   for (const prop of importedProps) void persistAnimationSetup(prop);
 });
