@@ -118,3 +118,43 @@ The Director panel includes a visual, horizontally scrollable multi-track timeli
 Timeline editing supports quarter-second snapping, zoom, pointer/touch dragging, keyboard undo/redo, and bounded in-memory history. Edits update the existing scene JSON and live actor definitions. Timeline drafts are automatically persisted locally in IndexedDB and can be recovered after reload. Existing scene JSON remains compatible; no cloud service or scene upload is introduced.
 
 Seeking now reconstructs actor/prop animation tracks and manual performance frames in addition to actor transforms and camera state. The render loop selects either the post-processing composer or the direct renderer once per frame, preventing direct rendering from overwriting cinematic post-processing output.
+
+
+## Object and action tracking — Phase 5
+
+Camera shots can target a prop by its stable local prop ID. In **Scenes → Smart Visual Tracking → Prop / Scene Object Target**, choose a prop and an optional fallback actor, then select **Apply Object Target**. The camera uses the same cached world-bounds framing path as actor tracking, so props can be followed while moving independently, simulating physics, or remaining attached to a character bone. If the prop is deleted or unavailable, only the explicitly configured fallback actor is used; editor selection is never substituted.
+
+The **Object Action Cues** editor supports authored pickup, handoff, drop, throw, and impact intervals. Each cue identifies a prop and actor; handoffs also identify the receiving actor. Cues use start-inclusive/end-exclusive timing and deterministic priority resolution, so seeking and replaying the scene resolve the same action. During a cue, the camera follows the declared prop; if it is unavailable, the cue actor is used (the handoff receiver is used for a handoff). These cues describe camera intent and do not fabricate physical movement: use the existing animation, attachment, and physics tools to author the actual action.
+
+Example scene JSON:
+
+```json
+{
+  "objectActionCues": [
+    {
+      "id": "handoff-ball",
+      "action": "handoff",
+      "start": 2,
+      "end": 3.5,
+      "actorId": "hero1",
+      "toActorId": "enemy1",
+      "propId": "prop-unique-id",
+      "priority": 5
+    }
+  ],
+  "cameraShots": [
+    {
+      "start": 0,
+      "end": 8,
+      "preset": "medium",
+      "target": "hero1",
+      "objectTarget": {
+        "id": "prop-unique-id",
+        "fallbackActorId": "hero1"
+      }
+    }
+  ]
+}
+```
+
+Object/action tracking is local and deterministic. It does not use pixel-level computer vision, AI inference, cloud processing, or scene-data uploads. Manual camera operation, Director Mode, manual REC, and manual performance playback retain priority.
