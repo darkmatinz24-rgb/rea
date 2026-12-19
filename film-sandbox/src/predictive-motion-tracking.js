@@ -1,3 +1,10 @@
+function boundedNumber(value, fallback, min, max, label) {
+  if (value === undefined) return fallback;
+  if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+    throw new Error(label + " must be a finite number between " + min + " and " + max + ".");
+  return value;
+}
+
 export function validatePredictiveMotionConfig(config) {
   if (config === undefined || config === null || config === false) return null;
   if (config === true) return { enabled: true, horizon: 0.3, strength: 0.65 };
@@ -5,13 +12,17 @@ export function validatePredictiveMotionConfig(config) {
     throw new Error("predictiveMotion must be a boolean or configuration object.");
   if (config.enabled !== undefined && typeof config.enabled !== "boolean")
     throw new Error("predictiveMotion enabled must be true or false.");
-  const horizon = Number(config.horizon ?? 0.3);
-  const strength = Number(config.strength ?? 0.65);
-  if (!Number.isFinite(horizon) || horizon < 0.05 || horizon > 0.75)
-    throw new Error("predictiveMotion horizon must be between 0.05 and 0.75 seconds.");
-  if (!Number.isFinite(strength) || strength < 0 || strength > 1)
-    throw new Error("predictiveMotion strength must be between 0 and 1.");
-  return { ...config, enabled: config.enabled !== false, horizon, strength };
+  const horizon = boundedNumber(config.horizon, 0.3, 0.05, 0.75, "predictiveMotion horizon");
+  const strength = boundedNumber(config.strength, 0.65, 0, 1, "predictiveMotion strength");
+  const maxSpeed = boundedNumber(config.maxSpeed, 12, 0.5, 30, "predictiveMotion maxSpeed");
+  const maxAcceleration = boundedNumber(config.maxAcceleration, 32, 1, 100, "predictiveMotion maxAcceleration");
+  return {
+    enabled: config.enabled !== false,
+    horizon,
+    strength,
+    maxSpeed,
+    maxAcceleration,
+  };
 }
 
 function clamp(value, min, max) {
@@ -21,6 +32,8 @@ function clamp(value, min, max) {
 /**
  * Short-horizon, deterministic velocity prediction for a stable scene target.
  * The tracker stores only the previous sample and filtered velocity per target.
+ * Timestamp gaps, reverse motion, teleports and discontinuities reset or suppress
+ * lead rather than allowing stale velocity to steer the camera.
  */
 export function createPredictiveMotionTracker() {
   let history = new WeakMap();
@@ -35,17 +48,15 @@ export function createPredictiveMotionTracker() {
   function sample(target, position, timestamp, options = {}) {
     if (!target || (typeof target !== "object" && typeof target !== "function"))
       throw new Error("Predictive tracking needs a stable target object.");
-    const current = {
-      x: Number(position?.x),
-      y: Number(position?.y),
-      z: Number(position?.z),
-    };
-    if (![current.x, current.y, current.z, timestamp].every(Number.isFinite))
-      throw new Error("Predictive tracking samples must be finite.");
-    const horizon = clamp(Number(options.horizon) || 0, 0, 0.75);
-    const strength = clamp(Number(options.strength) || 0, 0, 1);
-    const maxSpeed = clamp(Number(options.maxSpeed) || 12, 0.5, 30);
-    const maxAcceleration = clamp(Number(options.maxAcceleration) || 32, 1, 100);
+    const current = { x: position?.x, y: position?.y, z: position?.z };
+    if (![current.x, current.y, current.z, timestamp].every(
+      (value) => typeof value === "number" && Number.isFinite(value),
+    ))
+      throw new Error("Predictive tracking samples need finite numeric positions and timestamp.");
+    const horizon = boundedNumber(options.horizon, 0.3, 0, 0.75, "Predictive sample horizon");
+    const strength = boundedNumber(options.strength, 0.65, 0, 1, "Predictive sample strength");
+    const maxSpeed = boundedNumber(options.maxSpeed, 12, 0.5, 30, "Predictive sample maxSpeed");
+    const maxAcceleration = boundedNumber(options.maxAcceleration, 32, 1, 100, "Predictive sample maxAcceleration");
     const maxGap = 0.5;
     const maxTeleport = 6;
     const previous = history.get(target);
