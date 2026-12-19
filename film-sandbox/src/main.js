@@ -5015,7 +5015,6 @@ function updateDialogueCoverageCamera() {
   return false;
 }
 
-const objectTrackingBoundsCache = new WeakMap();
 function updateObjectActionTrackingCamera(dt = 1 / 60) {
   const activeShot = scriptedCamera(playhead);
   const cue = resolveObjectActionCue(shot?.objectActionCues, playhead);
