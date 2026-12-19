@@ -1,0 +1,168 @@
+# Film Sandbox — Unified Virtual Camera Operator Audit and Roadmap
+
+**Audit baseline:** `main` at `1bfec3e9ee80621821e78c180f3423b6b9d29cd0` (2026-12-19).  
+**Purpose:** document the current camera architecture and the remaining work without creating a parallel camera engine. This is an implementation roadmap, not a claim that the proposed work is already complete.
+
+## 1. Audit summary
+
+The project already has a substantial camera foundation. The next step is not to rebuild camera tracking. It is to unify and extend the existing camera authority so authored shots, manual operation, tracking, dialogue coverage, object actions, performance recording and timeline playback cooperate predictably.
+
+### Existing capabilities found on `main`
+
+| Capability | Current implementation | Status |
+|---|---|---|
+| Camera foundation | One Three.js perspective camera, one OrbitControls instance, TransformControls integration, post-processing composer. | Implemented |
+| Shot timeline | `cameraShots[]` with start/end, preset and actor target; evaluated by `scriptedCamera()` and `updateCamera()`. | Implemented, limited shot semantics |
+| Camera presets | Wide, Medium, Close, Low and Dutch presets through the existing preset table and `applyCamera()`. | Implemented |
+| Manual / trackless mode | Free Orbit is intentionally trackless; optional manual orbit is available. Director Mode and manual recording have higher priority than automatic tracking. | Implemented |
+| Follow modes | Chase, Side and Look-At modes, with smoothed actor following. | Implemented, basic movement model |
+| Smart framing | Full-body and rig-anchor framing, cached bounds, FOV/viewport-aware fit, smoothing and distance limits. | Implemented; later tracking hardening is in PRs #41–#43 |
+| Dialogue coverage | Authored speaker/listener/reaction, two-shot and over-the-shoulder coverage with deterministic cue resolution and blended cue transitions. | Implemented |
+| Multi-subject coverage | Actor group framing and explicit primary-subject/required-subject concepts. | Phase 4 hardening is in PR #41 |
+| Prop/action coverage | Prop target descriptors and pickup/handoff/drop/throw/impact camera cues using existing cached bounds. | Phase 5 hardening is in PR #42 |
+| Predictive framing | Bounded short-horizon target lead with reset/fallback safeguards. | Phase 6 hardening is in PR #43 |
+| Manual camera capture | Manual performance samples include camera position, quaternion, FOV and controls target; playback interpolates the recorded camera. | Implemented foundation |
+| Timeline | Camera shot ranges and camera events are visible in the existing shared scene timeline. | Implemented foundation |
+
+### Concrete gaps and risks found
+
+1. **Shot transition behavior is inconsistent.** A change in the active shot key calls `applyCamera()`, which places the camera directly at the preset pose. Dialogue coverage has its own blending path, while tracking uses separate smoothing. There is no single transition contract covering preset cuts, actor/prop target changes, tracking-mode changes and authored camera movement.
+2. **Camera motion is not yet a first-class authored track.** The inspected shot schema exposes start/end, preset, target and tracking configuration. The camera does not yet expose a complete authorable movement path with position/orientation keyframes, dolly, truck, pedestal, crane, orbit, arc, handheld and spline motion.
+3. **Shot validation is incomplete as a camera contract.** The current validator checks shot object shape, numeric start/end ordering and target type. The inspected validation path does not establish a complete policy for sorted shots, overlapping shots, gaps, scene-duration bounds, target existence and transition overlap.
+4. **Target coordinate handling is not fully centralized.** The base preset path uses an actor model's local `position`, while dialogue goal construction uses `getWorldPosition()`. A shared target resolver should own world-space position, orientation, anchor and fallback semantics.
+5. **Target types are spread across multiple mechanisms.** Actor targets, rig anchors, actor groups, prop descriptors and dialogue cue actors exist, but there is not yet one explicit target descriptor covering actor, bone/face/eye anchor, prop, group, point and scene marker with consistent validation and fallback.
+6. **Composition guidance is limited.** Adaptive framing exists, but there is no complete director overlay set for rule-of-thirds, safe areas, headroom, lead room, horizon, centre crosshair, focus distance and shot-boundary preview.
+7. **Focus and depth-of-field are not integrated into shot authoring.** The Bokeh pass exists, but the inspected camera-shot authoring model does not define a complete focus target / focus distance / rack-focus track contract.
+8. **Camera modes are implemented as separate behavior branches.** The existing authority and priority rules should be made explicit before adding more modes, so new movement does not fight OrbitControls, tracking, dialogue cues or manual performance playback.
+
+These findings are based on the inspected `main` source and README. They are not claims that every possible runtime path has been exhaustively tested; verification is intentionally deferred.
+
+## 2. Architecture rule — extend one camera authority
+
+Do not add another camera, tracking loop, camera controller, timeline player or shot engine.
+
+Keep the existing Three.js camera and the existing scene-time evaluation path. Refactor toward one camera authority that accepts a resolved camera goal and applies it after priority arbitration.
+
+The shared camera goal should be able to describe:
+
+- World-space camera position and orientation (or position plus look target).
+- FOV and optional focus / depth-of-field settings.
+- Target descriptor and resolved target identity.
+- Composition settings and optional framing bounds.
+- Movement mode / path sample.
+- Transition settings and stable shot identity.
+- Source / priority (manual, manual performance, authored shot, dialogue cue, object action, smart tracking, basic tracking).
+
+The authority should resolve the winning source once per frame. Lower-priority systems may provide goals but must not independently overwrite the camera after a higher-priority source has won.
+
+### Required priority contract
+
+1. Active manual transform / OrbitControls input and active manual camera direction.
+2. Manual performance playback.
+3. Explicit temporary camera override.
+4. Authored camera movement / active camera shot.
+5. Active dialogue coverage cue.
+6. Active object/action target cue.
+7. Multi-subject or single-subject smart tracking.
+8. Basic Chase / Side / Look-At following.
+9. Static Free Orbit pose.
+
+The exact ordering between authored shots and dialogue/object cues should be retained from current product behavior or changed deliberately with regression coverage. This list is a proposed explicit contract, not permission to silently change current priority.
+
+## 3. Delivery roadmap
+
+These are coherent implementation stages. Related work should be grouped where contracts and touched files align; do not split work into artificial micro-phases.
+
+### Stage A — Camera contract and shot integrity
+
+**Goal:** make the existing camera behavior deterministic and safe before adding more movement types.
+
+- Define one normalized shot descriptor and one target descriptor while preserving existing scene JSON compatibility.
+- Validate shot start/end, scene duration, ordering, overlaps and gaps with explicit documented rules.
+- Validate actor and prop references against the scene's available identities, with clear optional / required semantics.
+- Resolve actor, rig-anchor, prop, group and point targets in world space through one resolver.
+- Preserve the current manual / recording / playback priority.
+- Ensure seek, restart, pause and replay reconstruct the same camera state.
+- Add diagnostics for missing targets, invalid target types, unsupported anchors and transition conflicts.
+
+**Acceptance:** legacy scenes still load; invalid shot data is rejected with actionable messages; gaps/overlaps resolve by a documented deterministic policy; targets resolve in world space; seeking and replay reproduce the same camera goal; manual controls and REC remain authoritative.
+
+### Stage B — Authored camera movement and path system
+
+**Goal:** let a director create purposeful camera movement rather than only switch presets or follow a subject.
+
+- Add camera position / look-target / orientation keyframes to a shot's movement track.
+- Add reusable motion primitives: dolly in/out, truck left/right, pedestal up/down, crane, orbit/arc and controlled handheld.
+- Add spline paths with editable control points and easing.
+- Support target-relative paths and world-space paths.
+- Allow a shot to combine a movement path with a target / framing constraint without two systems fighting over camera position.
+- Provide deterministic evaluation at arbitrary scene time; do not rely only on accumulated per-frame movement.
+- Add bounded smoothing and motion limits suitable for touch devices.
+
+**Acceptance:** a camera path can be authored, scrubbed, replayed and edited deterministically; all movement modes respect the shared camera authority; tracking and path constraints compose predictably; no camera snapping or unbounded drift occurs on seek or restart.
+
+### Stage C — Composition, focus and director overlays
+
+**Goal:** make framing decisions visible and controllable in the editor.
+
+- Add toggleable rule-of-thirds, centre crosshair, safe-area, horizon and framing guides.
+- Add configurable headroom, lead room and subject placement controls.
+- Add focus target / focus distance and rack-focus animation where supported by the existing Bokeh pass.
+- Preview active and upcoming shot framing and target bounds.
+- Keep overlays editor-only and exclude them from recorded scene output by default.
+- Provide a clear distinction between camera composition guides and renderable scene objects.
+
+**Acceptance:** overlays track the viewport and camera correctly, do not affect scene state, and do not appear in REC output unless a separate explicit renderable overlay is requested; focus controls are deterministic and degrade safely when depth-of-field is unavailable.
+
+### Stage D — Unified shot transitions and camera continuity
+
+**Goal:** replace inconsistent transition behavior with one transition model.
+
+- Support explicit cut, blend, ease-in/out and authored transition durations.
+- Blend position, orientation, look target, FOV and focus settings with stable interpolation.
+- Define interruption behavior when the target disappears, a higher-priority cue starts, manual input begins or a shot is edited during playback.
+- Make dialogue, object/action, group and single-subject tracking feed the same transition authority.
+- Preserve intentional hard cuts when selected by the director.
+- Make timeline seeking reconstruct transition state from scene time rather than prior event history.
+
+**Acceptance:** all camera goal sources transition consistently; explicit cuts remain exact; seeks into the middle of a transition produce the same pose as uninterrupted playback; target loss and manual takeover recover without snapping.
+
+### Stage E — Integration, regression and mobile readiness
+
+**Goal:** validate the complete camera system as one integrated feature.
+
+- Add unit tests for shot normalization, target resolution, priority arbitration, path evaluation and transition math.
+- Add browser tests for manual orbit, shot changes, target loss/recovery, camera path playback, dialogue/object/group tracking and REC exclusion of editor overlays.
+- Cover portrait and landscape viewports and representative Android performance.
+- Measure per-frame allocations and bound target / spline / overlay work.
+- Update the main README and this roadmap with actual merged status only after verification.
+
+**Acceptance:** the camera system remains responsive on representative mobile devices; no duplicate camera engine exists; no regression to existing scenes, manual direction, Smart Visual Tracking, timeline seek or manual REC.
+
+## 4. Explicit non-goals
+
+- Do not introduce pixel-level scene understanding or cloud AI to identify subjects.
+- Do not use microphone or private conversation data to infer who is speaking.
+- Do not replace manual directing with automatic shot selection.
+- Do not create a second camera object or independent playback clock.
+- Do not let camera tracking modify actor animation, physics or scene transforms.
+- Do not show editor-only guides, gizmos or controls in the recorded scene.
+- Do not merge or deploy a camera phase without the user's explicit authorization.
+
+## 5. Dependency and sequencing notes
+
+- PR #41 (Phase 4), #42 (Phase 5) and #43 (Phase 6) are open and form a stacked dependency chain. They are not part of `main` yet. Keep their merge order intact.
+- The camera contract work in Stage A should be reconciled with those tracking hardening changes before implementation touches shared target / shot validation code.
+- Stage B movement paths should build on the shared target and camera-goal contract, not precede it.
+- Stage C overlays can be developed independently only if they remain presentation-only and do not modify camera ownership.
+- Stage D depends on the normalized camera goal and deterministic path evaluation.
+- Stage E is the later consolidated verification pass; tests and device checks are not run as part of the current implementation-only instruction.
+
+## 6. Source areas inspected
+
+- `film-sandbox/src/main.js`: camera creation, OrbitControls / TransformControls, shot validation, `scriptedCamera()`, `applyCamera()`, `updateCamera()`, camera-mode switching, dialogue coverage, object/action tracking, Smart Visual Tracking and manual performance camera sampling / playback.
+- `film-sandbox/src/timeline-editor.js`: camera shot lanes and existing timeline editing operations.
+- `film-sandbox/scenes/shot-01.json`: current example of timed camera shots and camera events.
+- `film-sandbox/README.md`: documented camera modes, presets, Smart Visual Tracking, recording and current scene workflow.
+
+This audit is a source-level design baseline. Browser tests, CI, device checks and deployments have not been run.
