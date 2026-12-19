@@ -627,7 +627,8 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
       const delta = (nextEvent.clientX - origin) / scale;
       if (Math.abs(delta) > 3 / scale) moved = true;
       const next = Math.max(0, quantize(initial + delta));
-      if (mode === "slip") target.style.transform = "translateX(" + (nextEvent.clientX - origin) + "px)";\n      else if (mode === "move") target.style.left = next * scale + "px";
+      if (mode === "slip") target.style.transform = "translateX(" + (nextEvent.clientX - origin) + "px)";
+      else if (mode === "move") target.style.left = next * scale + "px";
       else if (mode === "start") {
         const value = Math.min(next, initialEnd - 0.02);
         target.style.left = value * scale + "px";
