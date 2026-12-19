@@ -33,6 +33,7 @@ function ensureTimelineItemIds(scene) {
   }
   ensureCollectionIds(scene.events, used);
   ensureCollectionIds(scene.dialogueCues, used);
+  ensureCollectionIds(scene.audioClips, used);
 }
 
 function lane(id, label, kind, color, items) {
@@ -121,6 +122,18 @@ export function collectTimelineTracks(scene) {
     label: item.coverage || "Dialogue cue",
   }));
   if (dialogue.length) tracks.push(lane("dialogue", "DIALOGUE / COVERAGE", "dialogue", "#c084fc", dialogue));
+
+  const audio = (scene.audioClips || []).map((item, index) => ({
+    id: "audio:" + item.timelineId,
+    timelineId: item.timelineId,
+    collection: "audioClips",
+    index,
+    kind: "range",
+    start: num(item.start),
+    end: num(item.end, num(item.start) + 1),
+    label: item.label || item.name || "Audio clip",
+  }));
+  if (audio.length) tracks.push(lane("audio", "AUDIO MEDIA", "audio", "#e2a85c", audio));
 
   if (scene.manualPerformance?.length) {
     const frames = [...scene.manualPerformance].sort((a, b) => num(a.time) - num(b.time));
@@ -254,8 +267,11 @@ export function trimTimelineItem(scene, descriptor, edge, time) {
   const item = resolveItem(scene, descriptor);
   if (!item) return false;
   const value = Math.max(0, Math.min(Math.max(1, num(scene.duration, 600)), num(time)));
-  if (edge === "start") item.start = Math.min(value, num(item.end) - EPS);
-  else if (edge === "end") item.end = Math.max(num(item.start) + EPS, value);
+  if (edge === "start") {
+    const nextStart = Math.min(value, num(item.end) - EPS);
+    if (descriptor.collection === "audioClips") item.sourceStart = num(item.sourceStart) + (nextStart - num(item.start)) * Math.max(0.25, num(item.speed, 1));
+    item.start = nextStart;
+  } else if (edge === "end") item.end = Math.max(num(item.start) + EPS, value);
   else return false;
   return true;
 }
@@ -268,6 +284,7 @@ export function splitTimelineItem(scene, descriptor, time) {
   if (!item || value <= num(item.start) + EPS || value >= num(item.end) - EPS) return false;
   const copy = clone(item);
   copy.timelineId = createTimelineId();
+  if (descriptor.collection === "audioClips") copy.sourceStart = num(item.sourceStart) + (value - num(item.start)) * Math.max(0.25, num(item.speed, 1));
   copy.start = value;
   item.end = value;
   list.splice(list.indexOf(item) + 1, 0, copy);
