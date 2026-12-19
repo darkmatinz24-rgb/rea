@@ -5,7 +5,7 @@ const TARGET_TYPES = new Set(["actor", "prop"]);
  * Validate authored prop-action cues. IDs are explicit so playback and seeking
  * never depend on viewport selection or scene traversal order.
  */
-export function validateObjectActionCues(cues, options = {}) {
+export function compareIds(a, b) {\n  return a < b ? -1 : a > b ? 1 : 0;\n}\n\nfunction validateObjectActionCues(cues, options = {}) {
   if (!Array.isArray(cues)) throw new Error("objectActionCues must be an array.");
   const duration = Number(options.duration ?? Infinity);
   const actorIds = new Set(options.actorIds || []);
@@ -40,7 +40,7 @@ export function validateObjectActionCues(cues, options = {}) {
     if (!Number.isInteger(priority) || priority < -100 || priority > 100)
       throw new Error("Object action cue " + id + " priority must be an integer from -100 to 100.");
     return { ...cue, id, start, end, priority };
-  }).sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+  }).sort((a, b) => a.start - b.start || compareIds(a.id, b.id));
 }
 
 /** Start-inclusive, end-exclusive deterministic cue resolution. */
