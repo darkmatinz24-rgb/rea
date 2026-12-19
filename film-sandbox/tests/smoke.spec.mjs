@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   collectTimelineTracks, moveTimelineItem, trimTimelineItem,
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
-  moveTimelineItems, deleteTimelineItems, createTimelineHistory,
+  moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, createTimelineHistory,
 } from "../src/timeline-editor.js";
 import {
   validateDialogueCues,
@@ -3680,4 +3680,28 @@ test("split and duplicate create distinct persistent timeline identities", () =>
   expect(duplicateTimelineItem(scene, second, 1)).toBe(true);
   expect(new Set(scene.cameraShots.map((item) => item.timelineId)).size).toBe(3);
   expect(scene.cameraShots[0].timelineId).toBe(originalId);
+});
+
+
+test("timeline ripple move shifts only downstream ranges in the same lane and preserves gaps", () => {
+  const scene = { duration: 12, cameraShots: [
+    { start: 0, end: 2, preset: "wide" },
+    { start: 3, end: 5, preset: "medium" },
+    { start: 6, end: 8, preset: "close" },
+  ], actors: [{ id: "other", clips: [{ start: 3, end: 5, anim: "Walk" }] }], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[1];
+  expect(rippleMoveTimelineItem(scene, selected, 2)).toBe(true);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[0, 2], [5, 7], [8, 10]]);
+  expect(scene.actors[0].clips[0]).toMatchObject({ start: 3, end: 5 });
+});
+
+test("timeline ripple move clamps downstream ranges to scene duration without changing clip lengths", () => {
+  const scene = { duration: 10, cameraShots: [
+    { start: 1, end: 3 }, { start: 4, end: 7 }, { start: 8, end: 10 },
+  ], actors: [], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[1];
+  expect(rippleMoveTimelineItem(scene, selected, 5)).toBe(false);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [4, 7], [8, 10]]);
+  expect(rippleMoveTimelineItem(scene, selected, -2)).toBe(true);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [2, 5], [6, 8]]);
 });
