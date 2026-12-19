@@ -208,7 +208,7 @@ The target contract now distinguishes required and optional descriptors. Require
 The implementation branch now adds a timeline-derived transition sampler and central authority ranking:
 
 - Per-shot `transition.duration` (0–30 seconds) and easing (`linear`, `smooth`, `easeIn`, `easeOut`). Omitted transition data keeps immediate changes.
-- Transition interpolation samples camera position, look target and FOV from absolute timeline elapsed time. Seeking does not accumulate frame-delta drift.
+- Transition interpolation samples camera position, look target, FOV and roll from absolute timeline elapsed time. Seeking does not accumulate frame-delta drift.
 - Transition origin is reconstructed from the preceding authored shot goal, so an interrupted transition can be re-entered deterministically after a seek/restart instead of inheriting an arbitrary previous rendered frame.
 - Automatic authority order is dialogue coverage → object/action tracking → multi-subject tracking → smart tracking → scripted/base shot.
 - Manual camera override, manual recording/playback, orbit input and transform dragging remain above automatic tracking.
