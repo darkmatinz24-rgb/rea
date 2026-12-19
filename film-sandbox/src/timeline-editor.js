@@ -211,6 +211,31 @@ export function moveTimelineItems(scene, descriptors, delta) {
   return changed;
 }
 
+
+export function rippleMoveTimelineItem(scene, descriptor, delta) {
+  if (!descriptor || descriptor.kind !== "range" || descriptor.collection === "manualPerformance" || !Number.isFinite(Number(delta))) return false;
+  const list = getCollection(scene, descriptor);
+  const item = resolveItem(scene, descriptor);
+  if (!item || !Array.isArray(list)) return false;
+  const ordered = list.filter((entry) => entry && Number.isFinite(Number(entry.start)) && Number.isFinite(Number(entry.end)) && Number(entry.end) > Number(entry.start)).slice().sort((a, b) => Number(a.start) - Number(b.start));
+  const index = ordered.indexOf(item);
+  if (index < 0) return false;
+  const duration = Math.max(1, num(scene.duration, 600));
+  const previous = ordered[index - 1];
+  const downstream = ordered.slice(index);
+  const downstreamEnd = Math.max(...downstream.map((entry) => Number(entry.end)));
+  const requested = Number(delta);
+  const minimum = previous ? Number(previous.end) - Number(item.start) : -Number(item.start);
+  const maximum = duration - downstreamEnd;
+  const shift = Math.max(minimum, Math.min(requested, maximum));
+  if (Math.abs(shift) < EPS) return false;
+  for (const entry of downstream) {
+    entry.start = Number(entry.start) + shift;
+    entry.end = Number(entry.end) + shift;
+  }
+  return true;
+}
+
 export function trimTimelineItem(scene, descriptor, edge, time) {
   if (!descriptor || descriptor.kind !== "range" || descriptor.collection === "manualPerformance") return false;
   const item = resolveItem(scene, descriptor);
@@ -311,7 +336,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   const history = createTimelineHistory();
   let zoom = 1;
   let snapStep = 0.25;
-  let multiSelectMode = false;
+  let multiSelectMode = false;\n  let rippleMode = false;
   const selected = new Set();
   const pps = () => 58 * zoom;
   const labelWidth = () => parseFloat(getComputedStyle(root).getPropertyValue("--timeline-label-width")) || 112;
@@ -349,6 +374,10 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   const multiSelect = button("Multi-select: Off", () => {
     multiSelectMode = !multiSelectMode;
     multiSelect.textContent = multiSelectMode ? "Multi-select: On" : "Multi-select: Off";
+  });
+  const ripple = button("Ripple: Off", () => {
+    rippleMode = !rippleMode;
+    ripple.textContent = rippleMode ? "Ripple: On" : "Ripple: Off";
   });
   const remove = button("Delete", () => {
     const descriptors = editableSelection(getScene());
@@ -599,7 +628,11 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
       const delta = quantize((nextEvent.clientX - origin) / scale);
       if (mode === "move") {
         const descriptors = ids.map((id) => find(getScene(), id)).filter((descriptor) => descriptor && !isLocked(getScene(), descriptor));
-        edit((scene) => moveTimelineItems(scene, descriptors, delta));
+        if (rippleMode && descriptors.length === 1) {
+          edit((scene) => rippleMoveTimelineItem(scene, descriptors[0], delta));
+        } else {
+          edit((scene) => moveTimelineItems(scene, descriptors, delta));
+        }
       } else {
         edit((scene) => {
           const descriptor = find(scene, item.id);
