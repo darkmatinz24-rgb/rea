@@ -349,7 +349,8 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   let zoom = 1;
   let snapStep = 0.25;
   let multiSelectMode = false;
-  let rippleMode = false;\n  let slipMode = false;
+  let rippleMode = false;
+  let slipMode = false;
   const selected = new Set();
   const pps = () => 58 * zoom;
   const labelWidth = () => parseFloat(getComputedStyle(root).getPropertyValue("--timeline-label-width")) || 112;
