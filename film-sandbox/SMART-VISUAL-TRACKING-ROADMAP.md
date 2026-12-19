@@ -203,7 +203,7 @@ Phase 3 cue validation and resolution do not call or depend on Phase 2 rig-ancho
 
 ## Phase 4 — Multi-subject tracking
 
-**Status:** Implementation in progress on [the Phase 4 branch](https://github.com/darkmatinz24-rgb/rea/tree/work/film-sandbox-phase-4-multisubject-20261210). The first integrated slice adds explicit per-shot subject declarations, strict validation, a deterministic group-bounds solver, cached actor-bounds reuse, group camera framing, and local editor controls. Final regression, device checks, and CI are pending.
+**Status:** Integrated on `main` as the Phase 4 multi-subject tracking implementation. Browser regression, device checks, and CI verification are pending.
 
 **Dependencies:** Phase 1 is merged and stable. The existing throttled `getSmartTrackingBounds()` path is reused as the shared world-space bounds provider; the new `multi-subject-composition.js` module solves the group composition. Phase 2 anchors are not required for group framing because the subject bounds are full-body bounds.
 
