@@ -1029,12 +1029,23 @@ function renderAudioClipSelect() {
 function syncAudioClipFields() {
   const id = document.querySelector("#audio-clip-select")?.value;
   const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  const loop = document.querySelector("#audio-clip-loop");
+  if (loop) { loop.disabled = !clip; loop.checked = !!clip?.loop; }
   for (const [field, key] of [["gain","gain"],["speed","speed"],["fade-in","fadeIn"],["fade-out","fadeOut"]]) {
     const input = document.querySelector("#audio-clip-" + field);
     if (!input) continue;
     input.disabled = !clip;
     if (clip) input.value = String(clip[key] ?? (key === "gain" || key === "speed" ? 1 : 0));
   }
+}
+function updateAudioClipLoop(enabled) {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  if (!clip) return;
+  clip.loop = !!enabled;
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
 }
 function updateAudioClipField(key, rawValue) {
   const id = document.querySelector("#audio-clip-select")?.value;
@@ -2461,6 +2472,7 @@ function initSceneEditor() {
   };
   document.querySelector("#audio-add-clip").onclick = addAudioClipFromAsset;
   document.querySelector("#audio-clip-select").onchange = syncAudioClipFields;
+  document.querySelector("#audio-clip-loop").onchange = (event) => updateAudioClipLoop(event.target.checked);
   for (const [id, key] of [["audio-clip-gain","gain"],["audio-clip-speed","speed"],["audio-clip-fade-in","fadeIn"],["audio-clip-fade-out","fadeOut"]]) {
     document.querySelector("#" + id).onchange = (event) => updateAudioClipField(key, event.target.value);
   }
