@@ -17,6 +17,7 @@ import {
   validateObjectActionCues,
   resolveObjectActionCue,
   resolveObjectTrackingTarget,
+  validateObjectTargetDescriptor,
 } from "../src/object-action-tracking.js";
 import {
   createPredictiveMotionTracker,
@@ -87,6 +88,43 @@ test("object action cues validate explicit prop/actor IDs and deterministic inte
   expect(() => validateObjectActionCues([
     { id: "bad", action: "handoff", start: 0, end: 2, actorId: "hero1", toActorId: "hero1", propId: "ball" },
   ], { duration: 8, actorIds: ["hero1"] })).toThrow(/different valid toActorId/);
+});
+
+test("object action cue validation rejects coercible values and invalid framing limits", () => {
+  const base = {
+    id: "pickup-1", action: "pickup", start: 0, end: 2,
+    actorId: "hero1", propId: "ball",
+  };
+  const options = { duration: 8, actorIds: ["hero1"] };
+  for (const malformed of [
+    { ...base, start: "0" },
+    { ...base, end: null },
+    { ...base, priority: "4" },
+    { ...base, margin: "1.2" },
+    { ...base, minDistance: 4, maxDistance: 3 },
+    { ...base, toActorId: "hero1" },
+  ]) {
+    expect(() => validateObjectActionCues([malformed], options)).toThrow();
+  }
+  expect(validateObjectActionCues([base], options)[0]).toMatchObject({
+    margin: 1.2, minDistance: 2.5, maxDistance: 24, smoothing: 5,
+  });
+});
+
+test("object target descriptor preserves bounded framing configuration", () => {
+  expect(validateObjectTargetDescriptor({
+    id: "ball", fallbackActorId: "hero1",
+    margin: 1.4, minDistance: 3, maxDistance: 20, smoothing: 8,
+  }, ["hero1"])).toEqual({
+    id: "ball", fallbackActorId: "hero1",
+    margin: 1.4, minDistance: 3, maxDistance: 20, smoothing: 8,
+  });
+  expect(() => validateObjectTargetDescriptor({
+    id: "ball", minDistance: 12, maxDistance: 8,
+  }, ["hero1"])).toThrow(/at least minDistance/);
+  expect(() => validateObjectTargetDescriptor({
+    id: "ball", fallbackActorId: "missing",
+  }, ["hero1"])).toThrow(/unknown fallback actor/);
 });
 
 test("object action cue resolution is seek-safe and priority-stable", () => {
