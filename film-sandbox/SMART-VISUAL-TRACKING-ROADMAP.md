@@ -237,6 +237,16 @@ Frame two or more declared subjects as a coherent composition.
 
 ## Phase 5 — Object and action tracking
 
+**Status:** Core implementation integrated on `main`; browser regression verification is pending.
+
+**Implemented on main:**
+- Added `src/object-action-tracking.js` with strict cue validation, start-inclusive/end-exclusive resolution, deterministic priority and ID tie-breaking, and explicit prop/actor fallback resolution.
+- Added per-shot `objectTarget` descriptors and root-level `objectActionCues[]` scene data. Cue types are pickup, handoff, drop, throw, and impact; handoffs require an explicit receiving actor.
+- Added prop target and fallback-actor authoring controls, plus an object-action cue editor in the Scenes panel.
+- Reused the existing throttled world-bounds framing path for props, including bone-attached and physics-driven prop transforms. No per-frame scene-wide search is introduced.
+- Added regression tests for validation, overlap priority, deterministic seeking semantics, missing-prop fallback, and browser camera framing.
+- Existing prop animation, bone attachment, and physics remain responsible for the actual object motion; action cues provide deterministic camera intent and do not invent motion.
+
 **Dependencies:** Generalized target descriptors, shared bounds provider, cue/event contract, and transition manager.
 
 ### Goal
