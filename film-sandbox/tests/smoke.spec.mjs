@@ -89,6 +89,17 @@ test("predictive motion leads stable movement but clamps speed and horizon", () 
   expect(restrained.predicted).toBe(false);
 });
 
+test("predictive motion suppresses lead on abrupt direction reversals", () => {
+  const tracker = createPredictiveMotionTracker();
+  const target = {};
+  tracker.sample(target, { x: 0, y: 0, z: 0 }, 1000, { horizon: 0.5, strength: 1 });
+  tracker.sample(target, { x: 0.2, y: 0, z: 0 }, 1100, { horizon: 0.5, strength: 1 });
+  tracker.sample(target, { x: 0.4, y: 0, z: 0 }, 1200, { horizon: 0.5, strength: 1 });
+  const reversal = tracker.sample(target, { x: 0.3, y: 0, z: 0 }, 1300, { horizon: 0.5, strength: 1 });
+  expect(reversal.predicted).toBe(false);
+  expect(reversal.x).toBeCloseTo(0.3, 6);
+});
+
 test("predictive motion resets on teleports, stale samples and explicit seeks", () => {
   const tracker = createPredictiveMotionTracker();
   const target = {};
