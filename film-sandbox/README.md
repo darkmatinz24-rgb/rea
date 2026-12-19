@@ -113,7 +113,7 @@ priority.
 
 ## Visual multi-track timeline editor
 
-The Director panel includes a visual, horizontally scrollable multi-track timeline using the existing scene data rather than a second playback engine. It exposes camera shots, actor animation clips, pose keyframes, dialogue coverage cues, manual performance recordings, prop actions, camera cues, animation cues, and VFX/sound events in separate lanes. Clips can be selected, dragged, trimmed, split, duplicated, or deleted where the underlying source data supports the operation. Point events remain markers; manual performance recordings remain one sampled take and can be moved or removed, not split into synthetic takes.
+The Director panel includes a visual, horizontally scrollable multi-track timeline using the existing scene data rather than a second playback engine. Imported audio clips use the existing scene playhead and Web Audio context; they do not introduce a second playback clock. It exposes camera shots, actor animation clips, pose keyframes, dialogue coverage cues, imported audio media, manual performance recordings, prop actions, camera cues, animation cues, and VFX/sound events in separate lanes. Clips can be selected, dragged, trimmed, split, duplicated, or deleted where the underlying source data supports the operation. Point events remain markers; manual performance recordings remain one sampled take and can be moved or removed, not split into synthetic takes.
 
 Timeline editing supports quarter-second snapping, zoom, pointer/touch dragging, keyboard undo/redo, and bounded in-memory history. Edits update the existing scene JSON and live actor definitions. Timeline drafts are automatically persisted locally in IndexedDB and can be recovered after reload. Existing scene JSON remains compatible; no cloud service or scene upload is introduced.
 
@@ -136,24 +136,15 @@ The timeline toolbar includes **Ripple: Off/On**. With Ripple enabled, dragging 
 Actor animation overlaps now resolve deterministically: among clips active at the current scene time, the one with the latest start wins; if none is active, the most recently ended clip remains the fallback, preserving the existing end-of-scene behavior. This makes overlap precedence explicit without silently shifting or deleting authored ranges.
 
 
-#### Phase 11C — audio-media editing audit and next implementation
+#### Phase 11C — audio-media timeline implementation
 
-The current source does **not** contain an imported-audio clip model. The existing Web Audio context is used for generated impact sounds and as the audio input to the REC `MediaStreamDestination`; REC captures that generated audio alongside the WebGL canvas. Scene `sfx` entries are point events that trigger the procedural impact sound. They are not imported media clips. The local asset database stores 3D assets, while the timeline-draft database stores scene JSON; neither currently stores audio source files. There is no audio file picker, decoded-source cache, waveform data, or audio clip lane.
+Imported audio media now has a dedicated local IndexedDB store (`film-sandbox-audio`) separate from the 3D asset store. The Director panel can import browser-supported audio files up to 20 MB, decode them for playback, and add clips to the scene timeline. Scene JSON stores only asset IDs, clip settings, and compact waveform peaks; the original Blob remains device-local. If a scene is opened on another device without its source file, the clip editor marks the media reference as **MISSING MEDIA** rather than silently substituting another sound.
 
-The next implementation must add an explicit `audioClips[]` scene collection and a separate IndexedDB audio-asset store for the source Blob and metadata. Each clip should reference an asset ID and carry scene `start`, source `sourceStart`, optional `sourceEnd`, `speed`, `gain`, `fadeIn`, `fadeOut`, and loop settings. The timeline editor should expose audio clips as range items with stable `timelineId` values and support move, trim, split, duplicate, delete, ripple, and source-slip without duplicating the audio bytes in scene JSON. Source media must remain device-local; exported scene JSON should report unresolved asset references rather than silently embedding large binary data.
+The audio lane uses the same stable timeline identities and editing operations as other range lanes. Audio clips can be moved, trimmed, split, duplicated, deleted, ripple-moved, and source-slipped. Trimming the left edge advances the source in-point; trimming the right edge updates the source out-point; splitting advances the second clip's source in-point while keeping the original source range intact. Waveform peaks are compact scene metadata, not decoded PCM samples.
 
-Playback must be driven by the existing scene playhead and the existing Web Audio context. A single audio-timeline controller should reconcile active clip sources on play, pause, restart, seek, and scene changes; it must stop or reposition sources deterministically after scrubbing and avoid creating a new AudioContext or independent playback clock. Clip speed and scene slow-motion/ramp behaviour must be explicitly mapped to audio playback rate. Gain and fade automation must be applied through per-clip GainNodes, and the REC destination must receive the same mix heard during preview. Waveforms should be generated from decoded audio data and cached as compact peaks, not stored as full PCM arrays in scene JSON.
+Each clip supports source in/out, playback speed (0.25–4×), gain (0–2), fade-in, fade-out, and looping. The audio controller uses the existing Web Audio context and scene playhead. It reconciles active clip sources during playback and stops/repositions them on pause, restart, seek, and scene changes. Scene slow motion and speed ramps are mapped to audio playback rate. Each clip is routed both to the preview speakers and the existing REC audio destination, so the recorded mix includes imported media.
 
-Implementation acceptance criteria:
-- import common browser audio formats with size/type validation and persist the original Blob locally;
-- preserve asset references across scene save/reload and show a clear missing-media state when a scene is opened on another device;
-- add an audio lane with source in/out, clip gain, fades, speed, and waveform preview;
-- keep audio aligned during play, pause, restart, seeking, slow motion, and REC capture;
-- release source nodes, object URLs, decoded buffers, and database connections when no longer needed;
-- add focused unit tests for clip bounds, source offsets, gain/fades, and seek reconciliation.
-
-This is an audit and implementation specification, not a claim that audio editing has been implemented. Identity, group-editing, ripple, and source-slip test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
-
+**Device and runtime limitations:** original audio Blobs and decoded buffers are local to the current browser/device; scene JSON does not upload or embed them. Browser decoding and codec support vary. Imported files are limited to 20 MB, and waveform peaks are generated locally. Audio-media tests have been added for validation, waveform peaks, source slip, trim, and split semantics, but have not been run. Browser/mobile playback and REC synchronization remain unverified; no build, CI, deployment, or merge has been performed.
 
 ## Object and action tracking — Phase 5
 
