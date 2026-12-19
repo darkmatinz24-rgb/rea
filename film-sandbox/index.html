@@ -218,6 +218,18 @@
               <input id="smart-tracking-enabled" type="checkbox" />
               <i aria-hidden="true"></i>
             </label>
+            <div class="control-subsection" id="object-tracking-fields">
+              <label class="field-label" for="object-tracking-prop">PROP / SCENE OBJECT TARGET</label>
+              <select id="object-tracking-prop" class="studio-select">
+                <option value="">Use actor target</option>
+              </select>
+              <label class="field-label" for="object-tracking-fallback">FALLBACK ACTOR</label>
+              <select id="object-tracking-fallback" class="studio-select">
+                <option value="">No fallback</option>
+              </select>
+              <button id="object-tracking-apply" class="secondary-button" type="button">Apply Object Target</button>
+              <small class="hint-text">Tracks an explicitly selected prop, including attached or physics-driven movement. If the prop is deleted, only the selected fallback actor is used.</small>
+            </div>
             <div id="smart-tracking-fields">
               <label class="field-label" for="smart-tracking-anchor"
                 >FRAMING TARGET</label
