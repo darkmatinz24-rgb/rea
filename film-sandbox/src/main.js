@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
 import { createTimelineEditor } from "./timeline-editor.js";
+import { listAudioAssets, saveAudioAsset } from "./audio-storage.js";
+import { createAudioTimelineController, buildWaveformPeaks, validateAudioClip } from "./audio-timeline.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -878,6 +880,8 @@ const audio = new (window.AudioContext || window.webkitAudioContext)(),
   noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate),
   noiseSource = audio.createBufferSource(),
   noiseGain = audio.createGain();
+const audioTimeline = createAudioTimelineController(audio, audioOut);
+const audioAssets = new Map();
 const noiseSamples = noiseBuffer.getChannelData(0);
 for (let i = 0; i < noiseSamples.length; i++)
   noiseSamples[i] = Math.random() * 2 - 1;
@@ -952,6 +956,89 @@ const PRESETS = {
 const v = (a) => new THREE.Vector3(...a);
 const MODEL_URL =
   "https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb";
+async function decodeAudioAsset(asset) {
+  if (!asset?.blob) return null;
+  const bytes = await asset.blob.arrayBuffer();
+  const buffer = await audio.decodeAudioData(bytes.slice(0));
+  const ready = { ...asset, duration: buffer.duration, waveform: buildWaveformPeaks(buffer) };
+  audioAssets.set(asset.id, ready);
+  audioTimeline.setBuffer(asset.id, buffer);
+  return ready;
+}
+async function loadSavedAudioAssets() {
+  try {
+    const records = await listAudioAssets();
+    for (const asset of records) {
+      try { await decodeAudioAsset(asset); }
+      catch (error) { console.warn("Saved audio asset could not be decoded:", asset.name, error); }
+    }
+    renderAudioAssetSelect();
+  } catch (error) {
+    showToast("Local audio storage is unavailable: " + error.message);
+  }
+}
+function renderAudioAssetSelect() {
+  const select = document.querySelector("#audio-asset-select");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = audioAssets.size ? "Choose audio media" : "Import audio first";
+  select.append(empty);
+  for (const asset of audioAssets.values()) {
+    const option = document.createElement("option");
+    option.value = asset.id;
+    option.textContent = asset.name + " · " + asset.duration.toFixed(1) + "s";
+    select.append(option);
+  }
+  if ([...audioAssets.keys()].includes(previous)) select.value = previous;
+}
+async function importAudioMedia(file) {
+  if (!file) return;
+  if (!file.type.startsWith("audio/")) throw new Error("Choose a supported audio file.");
+  if (file.size > 40 * 1024 * 1024) throw new Error("Audio files must be 40 MB or smaller.");
+  await audio.resume();
+  const id = globalThis.crypto?.randomUUID?.() || "audio-asset-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const asset = { id, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() };
+  await saveAudioAsset(asset);
+  await decodeAudioAsset(asset);
+  renderAudioAssetSelect();
+  document.querySelector("#audio-asset-select").value = id;
+  status.textContent = "Audio imported locally · " + file.name;
+}
+function addAudioClipFromAsset() {
+  const id = document.querySelector("#audio-asset-select")?.value;
+  const asset = audioAssets.get(id);
+  if (!asset || !shot) {
+    showToast("Import or select an audio asset first.");
+    return;
+  }
+  if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+  const start = Math.max(0, Math.min(playhead, shot.duration - 0.05));
+  const duration = Math.min(asset.duration, shot.duration - start);
+  if (duration <= 0.05) {
+    showToast("There is no remaining scene time for this audio clip.");
+    return;
+  }
+  const clip = validateAudioClip({
+    timelineId: "audio-clip-" + Date.now().toString(36),
+    assetId: id,
+    label: asset.name,
+    start,
+    end: start + duration,
+    sourceStart: 0,
+    sourceEnd: asset.duration,
+    speed: 1,
+    gain: 1,
+    fadeIn: 0,
+    fadeOut: 0,
+  }, shot.duration);
+  shot.audioClips.push(clip);
+  writeSceneDraft(shot);
+  timelineEditor?.setScene();
+  status.textContent = "Audio clip added at " + start.toFixed(2) + "s";
+}
 function playImpactSound() {
   const now = audio.currentTime,
     osc = audio.createOscillator(),
@@ -974,6 +1061,8 @@ async function load() {
     return r.json();
   });
   if (!Array.isArray(shot.events)) shot.events = [];
+  if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+  await loadSavedAudioAssets();
   shot.events = shot.events
     .filter(
       (event) =>
@@ -2288,6 +2377,7 @@ function initSceneEditor() {
     getPlayhead: () => playhead,
     onSeek: (time) => {
       pause();
+      audioTimeline.sync(shot, time, false, 1, true);
       predictiveMotionTracker.reset();
       playhead = time;
       fired.clear();
@@ -2296,11 +2386,14 @@ function initSceneEditor() {
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);
       if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length) applyManualPerformanceAt(playhead);
+      audioTimeline.sync(shot, playhead, false, 1, true);
       updateTimeline();
     },
     onChange: (next) => {
       predictiveMotionTracker.reset();
       shot = next;
+      if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+      audioTimeline.sync(shot, playhead, false, 1, true);
       for (const actor of actors.values()) {
         const definition = shot.actors.find((item) => item.id === actor.def.id);
         if (definition) actor.def = definition;
@@ -2315,6 +2408,13 @@ function initSceneEditor() {
     },
   });
   refreshSceneLibrary();
+  document.querySelector("#audio-import").onclick = () => document.querySelector("#audio-file").click();
+  document.querySelector("#audio-file").onchange = async (event) => {
+    try { await importAudioMedia(event.target.files?.[0]); }
+    catch (error) { showToast("Audio import failed: " + error.message); }
+    event.target.value = "";
+  };
+  document.querySelector("#audio-add-clip").onclick = addAudioClipFromAsset;
   document.querySelector("#scene-new").onclick = () => {
     const fresh = cloneScene(shot);
     fresh.name = "Untitled Scene";
@@ -6203,6 +6303,7 @@ function applyTime(t, force = false) {
   // tracking mode enables the shot's declared preset and target.
   updateCamera(t, force);
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
+  audioTimeline.sync(shot, t, playing, updateMixerTimeScales(), force);
 }
 function applyPropAnimationTracks(time) {
   for (const prop of importedProps) {
@@ -6337,6 +6438,7 @@ function applyAssetAnimationTracks(time) {
   }
 }
 function restart() {
+  audioTimeline.sync(shot, 0, false, 1, true);
   manualPerformancePlayback = false;
   lastDialogueCoverageCueId = null;
   playhead = 0;
@@ -6367,6 +6469,7 @@ function setSlowMotion(enabled) {
 }
 function play() {
   if (playhead >= shot.duration) playhead = 0;
+  void audio.resume();
   manualPerformancePlayback =
     document.querySelector("#rec-mode")?.value === "manual" &&
     Array.isArray(shot?.manualPerformance) &&
@@ -6377,6 +6480,7 @@ function play() {
 }
 function pause() {
   playing = false;
+  audioTimeline.sync(shot, playhead, false);
   status.textContent = "Paused";
 }
 transformControls.addEventListener("dragging-changed", (event) => {
@@ -6621,6 +6725,7 @@ canvas.addEventListener("pointerup", (event) => {
   if (moved < 9) raycastStage(event);
 });
 window.addEventListener("pagehide", () => {
+  audioTimeline.dispose();
   for (const actor of actors.values()) void persistAnimationSetup(actor);
   for (const prop of importedProps) void persistAnimationSetup(prop);
 });
@@ -6653,6 +6758,7 @@ function loop(now) {
     applyTime(playhead);
     if (playhead >= shot.duration) {
       playing = false;
+      audioTimeline.sync(shot, playhead, false);
       status.textContent = "Shot complete";
     }
   }
