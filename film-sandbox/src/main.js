@@ -5050,6 +5050,7 @@ function updateObjectActionTrackingCamera(dt = 1 / 60) {
   const actor = resolved.type === "actor" ? actors.get(resolved.id) : null;
   const target = prop || actor;
   if (!target?.model) return true;
+  cameraTargetUnavailable = false;
   const config = {
     margin: cue?.margin ?? descriptor?.margin ?? 1.2,
     minDistance: cue?.minDistance ?? descriptor?.minDistance ?? 2.5,
