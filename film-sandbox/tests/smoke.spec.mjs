@@ -3798,5 +3798,5 @@ test("audio waveform peaks are compact and preserve channel peaks", () => {
     length: 4,
     getChannelData(index) { return channels[index]; },
   };
-  expect(buildWaveformPeaks(buffer, 2)).toEqual([0.75, 0]);
+  expect(buildWaveformPeaks(buffer, 2)).toEqual([0.75, 0.5]);
 });
