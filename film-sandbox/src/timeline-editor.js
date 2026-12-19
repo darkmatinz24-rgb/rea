@@ -496,6 +496,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
           const end = item.kind === "point" ? start : item.end;
           const clip = make("button", "timeline-clip" + (selected.has(item.id) ? " selected" : "") + (item.kind === "point" ? " point" : "") + (trackState.locked ? " locked" : ""));
           clip.type = "button";
+          clip.dataset.timelineItemId = item.id;
           clip.style.left = start * scale + "px";
           clip.style.width = Math.max(item.kind === "point" ? 13 : 18, (end - start) * scale) + "px";
           clip.style.setProperty("--clip-color", track.color);
