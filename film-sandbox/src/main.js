@@ -6290,9 +6290,12 @@ function applyAssetAnimationTracks(time) {
         if (kind === "actor") {
           actorOverrides.delete(id);
           const clip =
-            target.def.clips.find(
-              (item) => time >= item.start && time < item.end,
-            ) || target.def.clips.filter((item) => item.end <= time).at(-1);
+            target.def.clips
+              .filter((item) => time >= Number(item.start) && time < Number(item.end))
+              .sort((left, right) => Number(right.start) - Number(left.start))[0] ||
+            target.def.clips
+              .filter((item) => Number(item.end) <= time)
+              .sort((left, right) => Number(right.end) - Number(left.end))[0];
           if (clip) playActor(target, clip.anim, 0, !!clip.loop);
         }
       }
