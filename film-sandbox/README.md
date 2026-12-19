@@ -127,6 +127,13 @@ Select one item normally. On touch devices, turn on **Multi-select** in the time
 
 Each lane has **Hide/Show** and **Lock/Unlock** controls. Hiding affects only timeline presentation; it does not mute, disable, or remove scene playback. Locking prevents edits on that lane while leaving its scene data and playback intact. Snapping is configurable as Off, 0.1, 0.25, 0.5, or 1 second. The selected interval is stored in the scene's local `timelineSettings` object and follows existing local scene-draft persistence.
 
+### Phase 11C — bounded ripple editing
+
+The timeline toolbar includes **Ripple: Off/On**. With Ripple enabled, dragging one selected range shifts that range and all later ranges in the same source collection by the same bounded offset. Earlier items and other actor/prop collections are not shifted. The operation preserves each range's duration and the gaps between downstream ranges, clamps at the scene start/end, and refuses a no-op when the requested movement cannot fit. Ripple is intentionally unavailable for point events and the single manual-performance take.
+
+**Slip editing remains deferred:** current actor/prop animation cues select named GLB animation clips and do not define a source-media in-point or trim-able source interval. Adding a decorative offset field without changing the authoritative playback resolver would create edits that appear to work but have no effect on playback. A real slip workflow must first establish source-time semantics and be consumed by the existing seek/playback path. Camera shot ranges also retain their current first-match resolver semantics; this phase does not silently rewrite overlapping authored shots.
+
+
 This phase does not add ripple/slip editing, audio-media tracks, waveform editing, or a second playback engine. Existing imported audio/media and generalized keyframe-curve authoring remain separate roadmap work. The new identity and group-editing test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
 
 
