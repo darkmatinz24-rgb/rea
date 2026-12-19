@@ -6774,6 +6774,8 @@ if (new URLSearchParams(location.search).has("test")) {
     spawnVFX,
     setCameraMode,
     updateTrackingCamera,
+    updateSmartTrackingCamera,
+    predictiveMotionTracker,
     updateObjectActionTrackingCamera,
     updateMultiSubjectTrackingCamera,
     getSmartTrackingBounds(actorId) {
