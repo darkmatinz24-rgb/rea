@@ -842,14 +842,16 @@ function importBackgroundPlane(file) {
       plane.position.set(0, 32, -100);
       plane.userData.isBackgroundPlane = true;
       scene.add(plane);
-      importedProps.push({
+      const backgroundProp = {
         id: "background-plane-" + Date.now(),
         name: "Background · " + file.name,
         model: plane,
         kind: "native",
         attachment: { backgroundPlane: true },
         collisionBox: new THREE.Box3(),
-      });
+      };
+      importedProps.push(backgroundProp);
+      importedPropById.set(backgroundProp.id, backgroundProp);
       renderWorldProps();
       if (!directorMode) setDirectorMode(true);
       setSelectedSceneObject(plane, "Prop");
@@ -905,6 +907,7 @@ let shot,
   timelineEditor = null,
   actors = new Map(),
   importedProps = [],
+  importedPropById = new Map(),
   backgroundPlate = null,
   locatorPing = null,
   nextImportedActor = 1,
@@ -1282,6 +1285,7 @@ async function deleteSelectedSceneObject() {
     const index = importedProps.findIndex((prop) => prop.model === object);
     if (index >= 0) {
       const [prop] = importedProps.splice(index, 1);
+      importedPropById.delete(prop.id);
       physicsSystem?.removeProp(prop.id);
       prop.model.parent?.remove(prop.model);
       disposeObjectResources(prop.model);
@@ -3764,6 +3768,7 @@ async function addImportedProp(
     if (!attachment && !persist) snapObjectToGround(model);
     if (!persist) ensurePropCollision(prop);
     importedProps.push(prop);
+    importedPropById.set(prop.id, prop);
     if (persist && !attachment) {
       if (!directorMode) setDirectorMode(true);
       placementPending = { object: model, kind: "Prop", prop };
@@ -4123,6 +4128,7 @@ function spawnNativeProp(type, restoreRecord = null) {
   }
   ensurePropCollision(prop, true);
   importedProps.push(prop);
+  importedPropById.set(prop.id, prop);
   if (!restoreRecord) placementPending = { object: model, kind: "Prop", prop };
   renderWorldProps();
   renderAttachmentControls();
@@ -5029,8 +5035,8 @@ function updateObjectActionTrackingCamera(dt = 1 / 60) {
   const descriptor = activeShot?.objectTarget || null;
   if (!cue && !descriptor) return false;
   const availability = {
-    props: new Set(importedProps.map((prop) => prop.id)),
-    actors: new Set(actors.keys()),
+    props: importedPropById,
+    actors,
   };
   const resolved = resolveObjectTrackingTarget(descriptor, cue, availability);
   if (!resolved) {
@@ -5039,7 +5045,7 @@ function updateObjectActionTrackingCamera(dt = 1 / 60) {
     return true;
   }
   const prop = resolved.type === "prop"
-    ? importedProps.find((item) => item.id === resolved.id)
+    ? importedPropById.get(resolved.id)
     : null;
   const actor = resolved.type === "actor" ? actors.get(resolved.id) : null;
   const target = prop || actor;
