@@ -2071,6 +2071,97 @@ function updateSmartTrackingDraft() {
     showToast("Smart tracking could not be updated: " + error.message);
   }
 }
+function syncObjectActionCueControls(candidate) {
+  const actorSelect = document.querySelector("#object-action-actor");
+  const receiverSelect = document.querySelector("#object-action-receiver");
+  const propSelect = document.querySelector("#object-action-prop");
+  const previousActor = actorSelect.value;
+  const previousReceiver = receiverSelect.value;
+  const previousProp = propSelect.value;
+  actorSelect.replaceChildren();
+  receiverSelect.replaceChildren(new Option("Not applicable", ""));
+  propSelect.replaceChildren();
+  for (const actor of candidate.actors || []) {
+    const id = actor?.id;
+    if (!id) continue;
+    const label = actor.label || id;
+    actorSelect.add(new Option(label, id));
+    receiverSelect.add(new Option(label, id));
+  }
+  for (const prop of importedProps)
+    propSelect.add(new Option(prop.name || prop.id, prop.id));
+  if ([...actorSelect.options].some((option) => option.value === previousActor))
+    actorSelect.value = previousActor;
+  if ([...receiverSelect.options].some((option) => option.value === previousReceiver))
+    receiverSelect.value = previousReceiver;
+  if ([...propSelect.options].some((option) => option.value === previousProp))
+    propSelect.value = previousProp;
+  const receiverField = document.querySelector("#object-action-receiver");
+  receiverField.disabled = document.querySelector("#object-action-action").value !== "handoff";
+  const list = document.querySelector("#object-action-cue-list");
+  list.replaceChildren();
+  const cues = candidate.objectActionCues || [];
+  if (!cues.length) {
+    const empty = document.createElement("p");
+    empty.className = "scene-empty";
+    empty.textContent = "No object action cues authored yet.";
+    list.append(empty);
+    return;
+  }
+  for (const cue of cues) {
+    const row = document.createElement("div");
+    row.className = "scene-event-row";
+    const label = document.createElement("span");
+    label.textContent = cue.start.toFixed(1) + "–" + cue.end.toFixed(1) + "s · " +
+      cue.action + " · " + cue.propId;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.onclick = () => {
+      try {
+        const draft = readSceneDraft();
+        draft.objectActionCues = (draft.objectActionCues || []).filter((item) => item.id !== cue.id);
+        document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+        syncObjectActionCueControls(draft);
+      } catch (error) {
+        showToast("Could not remove object cue: " + error.message);
+      }
+    };
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+function addObjectActionCueFromControls() {
+  try {
+    const draft = readSceneDraft();
+    const action = document.querySelector("#object-action-action").value;
+    const actorId = document.querySelector("#object-action-actor").value;
+    const propId = document.querySelector("#object-action-prop").value;
+    if (!actorId || !propId) throw new Error("Choose an actor and a prop first.");
+    const cue = {
+      id: "object-action-" + Date.now(),
+      action,
+      start: Number(document.querySelector("#object-action-start").value),
+      end: Number(document.querySelector("#object-action-end").value),
+      actorId,
+      propId,
+      priority: Number(document.querySelector("#object-action-priority").value),
+    };
+    if (action === "handoff") {
+      cue.toActorId = document.querySelector("#object-action-receiver").value;
+      if (!cue.toActorId) throw new Error("Choose the receiving actor for a handoff.");
+    }
+    draft.objectActionCues = validateObjectActionCues(
+      [...(draft.objectActionCues || []), cue],
+      { duration: draft.duration, actorIds: draft.actors.map((actor) => actor?.id) },
+    );
+    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    syncObjectActionCueControls(draft);
+    status.textContent = "Object action cue authored · apply to preview";
+  } catch (error) {
+    showToast("Object action cue could not be added: " + error.message);
+  }
+}
 function updateObjectTrackingDraft() {
   try {
     const draft = readSceneDraft();
@@ -2107,6 +2198,7 @@ function writeSceneDraft(candidate) {
   renderSceneEventList(candidate);
   syncSmartTrackingControls(candidate);
   syncDialogueCueControls(candidate);
+  syncObjectActionCueControls(candidate);
 }
 function activateScene(candidate) {
   shot = validateSceneDraft(candidate);
@@ -2220,6 +2312,9 @@ function initSceneEditor() {
     updateSmartTrackingDraft;
   document.querySelector("#object-tracking-apply").onclick =
     updateObjectTrackingDraft;
+  document.querySelector("#object-action-action").onchange = () =>
+    syncObjectActionCueControls(readSceneDraft());
+  document.querySelector("#object-action-add").onclick = addObjectActionCueFromControls;
   document.querySelector("#smart-tracking-anchor").onchange =
     updateSmartTrackingDraft;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
