@@ -3787,6 +3787,7 @@ test("audio clip validation clamps mix controls and rejects invalid source range
     sourceEnd: 8, speed: 9, gain: -1, fadeIn: 20, fadeOut: 1,
   }, 10);
   expect(clip).toMatchObject({ speed: 4, gain: 0, fadeIn: 4, fadeOut: 1 });
+  expect(validateAudioClip({ assetId: "asset", start: 1, end: 2, loop: true }, 10).loop).toBe(true);
   expect(() => validateAudioClip({ assetId: "asset", start: 3, end: 2, sourceStart: 0 }, 10)).toThrow(/bounds/);
   expect(() => validateAudioClip({ assetId: "asset", start: 1, end: 3, sourceStart: 4, sourceEnd: 2 }, 10)).toThrow(/out-point/);
 });
