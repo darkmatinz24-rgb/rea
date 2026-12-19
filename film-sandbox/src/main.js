@@ -1019,7 +1019,8 @@ function renderAudioClipSelect() {
   for (const clip of shot?.audioClips || []) {
     const option = document.createElement("option");
     option.value = clip.timelineId;
-    option.textContent = (clip.label || "Audio clip") + " · " + Number(clip.start).toFixed(2) + "s";
+    const missing = !audioAssets.has(clip.assetId);
+    option.textContent = (clip.label || "Audio clip") + (missing ? " · MISSING MEDIA" : "") + " · " + Number(clip.start).toFixed(2) + "s";
     select.append(option);
   }
   if ((shot?.audioClips || []).some((clip) => clip.timelineId === previous)) select.value = previous;
