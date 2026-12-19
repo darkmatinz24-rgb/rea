@@ -201,3 +201,17 @@ Still outstanding in Stage A: a fully explicit required/optional missing-target 
 
 
 The target contract now distinguishes required and optional descriptors. Required targets do not silently switch subjects when unavailable. Optional targets may fall back to the explicitly authored legacy actor target; neither path consults editor selection. Nested explicit fallback descriptors remain available when a different target is intended. This establishes target-missing semantics for the initial shot contract, but it does not yet define priority arbitration between all automatic camera systems or camera transition interruption behavior.
+
+
+### Stage A follow-up — deterministic transitions and camera authority (PR #45)
+
+The implementation branch now adds a timeline-derived transition sampler and central authority ranking:
+
+- Per-shot `transition.duration` (0–30 seconds) and easing (`linear`, `smooth`, `easeIn`, `easeOut`). Omitted transition data keeps immediate changes.
+- Transition interpolation samples camera position, look target and FOV from absolute timeline elapsed time. Seeking does not accumulate frame-delta drift.
+- Transition origin is reconstructed from the preceding authored shot goal, so an interrupted transition can be re-entered deterministically after a seek/restart instead of inheriting an arbitrary previous rendered frame.
+- Automatic authority order is dialogue coverage → object/action tracking → multi-subject tracking → smart tracking → scripted/base shot.
+- Manual camera override, manual recording/playback, orbit input and transform dragging remain above automatic tracking.
+- Authority handlers can yield when their target is unavailable, allowing the next eligible authority to take over.
+
+The new transition sampler and priority ranking have corresponding tests added in PR #45. They have not been run. This is a first authority consolidation: dialogue/object/group/smart tracking still retain their existing domain-specific goal calculations. The next stage should unify those goals into a shared camera-goal structure and make their priorities configurable at the shot level without weakening the manual override boundary.
