@@ -2103,6 +2103,7 @@ function initSceneEditor() {
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);
       updateTimeline();
+      if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length) applyManualPerformanceAt(playhead);
     },
   });
   refreshSceneLibrary();
