@@ -227,6 +227,7 @@ export function rippleMoveTimelineItem(scene, descriptor, delta) {
   const requested = Number(delta);
   const minimum = previous ? Number(previous.end) - Number(item.start) : -Number(item.start);
   const maximum = duration - downstreamEnd;
+  if (maximum < minimum - EPS) return false;
   const shift = Math.max(minimum, Math.min(requested, maximum));
   if (Math.abs(shift) < EPS) return false;
   for (const entry of downstream) {
