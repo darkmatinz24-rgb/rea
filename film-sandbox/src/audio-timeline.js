@@ -114,14 +114,17 @@ export function createAudioTimelineController(context, destination) {
     }
     for (const [id, entry] of active) {
       const wanted = desired.get(id);
-      let expected = wanted ? entry.sourceOffset + (context.currentTime - entry.startedAt) * entry.speed : NaN;
-      let actual = wanted ? wanted.clip.sourceStart + (time - wanted.clip.start) * wanted.clip.speed : NaN;
-      if (wanted?.clip.loop) {
-        const span = Math.max(EPSILON, entry.loopEnd - entry.loopStart);
-        expected = entry.loopStart + (((expected - entry.loopStart) % span) + span) % span;
-        actual = entry.loopStart + (((actual - entry.loopStart) % span) + span) % span;
+      if (!wanted || force) {
+        stop(id);
+        continue;
       }
-      if (!wanted || force || Math.abs(entry.speed - wanted.clip.speed * scale) > 0.01 || Math.abs(expected - actual) > 0.18) stop(id);
+      const nextRate = wanted.clip.speed * scale;
+      if (Math.abs(entry.speed - nextRate) > 0.01) {
+        if (typeof entry.source.playbackRate.setTargetAtTime === "function")
+          entry.source.playbackRate.setTargetAtTime(nextRate, context.currentTime, 0.04);
+        else entry.source.playbackRate.value = nextRate;
+        entry.speed = nextRate;
+      }
     }
     for (const [id, item] of desired) {
       if (!active.has(id)) startClip(item.clip, item.buffer, time, scale);
