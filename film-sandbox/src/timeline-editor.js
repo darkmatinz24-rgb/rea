@@ -642,7 +642,10 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
       if (!moved) return;
       target.dataset.dragged = "true";
       const delta = quantize((nextEvent.clientX - origin) / scale);
-      if (mode === "move") {
+      if (mode === "slip") {
+        const descriptor = find(getScene(), item.id);
+        if (descriptor && !isLocked(getScene(), descriptor)) edit((scene) => slipTimelineItem(scene, descriptor, delta));
+      } else if (mode === "move") {
         const descriptors = ids.map((id) => find(getScene(), id)).filter((descriptor) => descriptor && !isLocked(getScene(), descriptor));
         if (rippleMode && descriptors.length === 1) {
           edit((scene) => rippleMoveTimelineItem(scene, descriptors[0], delta));
