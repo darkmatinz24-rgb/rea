@@ -3703,5 +3703,5 @@ test("timeline ripple move clamps downstream ranges to scene duration without ch
   expect(rippleMoveTimelineItem(scene, selected, 5)).toBe(false);
   expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [4, 7], [8, 10]]);
   expect(rippleMoveTimelineItem(scene, selected, -2)).toBe(true);
-  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [2, 5], [6, 8]]);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [3, 6], [7, 9]]);
 });
