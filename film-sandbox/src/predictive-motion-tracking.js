@@ -1,3 +1,19 @@
+export function validatePredictiveMotionConfig(config) {
+  if (config === undefined || config === null || config === false) return null;
+  if (config === true) return { enabled: true, horizon: 0.3, strength: 0.65 };
+  if (typeof config !== "object" || Array.isArray(config))
+    throw new Error("predictiveMotion must be a boolean or configuration object.");
+  if (config.enabled !== undefined && typeof config.enabled !== "boolean")
+    throw new Error("predictiveMotion enabled must be true or false.");
+  const horizon = Number(config.horizon ?? 0.3);
+  const strength = Number(config.strength ?? 0.65);
+  if (!Number.isFinite(horizon) || horizon < 0.05 || horizon > 0.75)
+    throw new Error("predictiveMotion horizon must be between 0.05 and 0.75 seconds.");
+  if (!Number.isFinite(strength) || strength < 0 || strength > 1)
+    throw new Error("predictiveMotion strength must be between 0 and 1.");
+  return { ...config, enabled: config.enabled !== false, horizon, strength };
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
