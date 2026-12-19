@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   collectTimelineTracks, moveTimelineItem, trimTimelineItem,
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
-  createTimelineHistory,
+  moveTimelineItems, deleteTimelineItems, createTimelineHistory,
 } from "../src/timeline-editor.js";
 import {
   validateDialogueCues,
@@ -3605,4 +3605,79 @@ test("timeline history restores and redoes snapshots", () => {
   history.push(before);
   expect(history.undo(after).events[0].time).toBe(1);
   expect(history.redo(before).events[0].time).toBe(2);
+});
+
+
+test("timeline item identity survives insertion and index changes", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [
+      { start: 1, end: 3, preset: "wide" },
+      { start: 4, end: 6, preset: "close" },
+    ],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+  };
+  const original = collectTimelineTracks(scene)[0].items[1];
+  const stableId = original.timelineId;
+  scene.cameraShots.unshift({ start: 0, end: 0.5, preset: "inserted" });
+  const refreshed = collectTimelineTracks(scene)[0].items.find((item) => item.timelineId === stableId);
+  expect(refreshed).toBeTruthy();
+  expect(refreshed.index).toBe(2);
+  expect(moveTimelineItem(scene, original, 1)).toBe(true);
+  expect(scene.cameraShots[2]).toMatchObject({ start: 5, end: 7 });
+});
+
+test("timeline group move applies one shared clamped offset", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [],
+    actors: [],
+    events: [
+      { time: 1, type: "vfx" },
+      { time: 5, type: "vfx" },
+    ],
+    dialogueCues: [],
+  };
+  const items = collectTimelineTracks(scene).flatMap((track) => track.items);
+  expect(moveTimelineItems(scene, items, 8)).toBe(true);
+  expect(scene.events.map((item) => item.time)).toEqual([6, 10]);
+});
+
+test("timeline group delete resolves stable IDs after earlier removals", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [],
+    actors: [],
+    events: [
+      { time: 1, type: "vfx" },
+      { time: 2, type: "vfx" },
+      { time: 3, type: "vfx" },
+    ],
+    dialogueCues: [],
+  };
+  const items = collectTimelineTracks(scene)[0].items;
+  expect(deleteTimelineItems(scene, [items[0], items[2]])).toBe(true);
+  expect(scene.events).toHaveLength(1);
+  expect(scene.events[0].time).toBe(2);
+});
+
+test("split and duplicate create distinct persistent timeline identities", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [{ start: 1, end: 5, preset: "wide" }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+  };
+  const original = collectTimelineTracks(scene)[0].items[0];
+  const originalId = original.timelineId;
+  expect(splitTimelineItem(scene, original, 3)).toBe(true);
+  const splitIds = scene.cameraShots.map((item) => item.timelineId);
+  expect(new Set(splitIds).size).toBe(2);
+  const second = collectTimelineTracks(scene)[0].items[1];
+  expect(duplicateTimelineItem(scene, second, 1)).toBe(true);
+  expect(new Set(scene.cameraShots.map((item) => item.timelineId)).size).toBe(3);
+  expect(scene.cameraShots[0].timelineId).toBe(originalId);
 });
