@@ -90,6 +90,11 @@ export function createAudioTimelineController(context, destination) {
     const sceneRemaining = Math.max(0, clip.end - time);
     const duration = Math.min(sourceDuration / Math.max(0.05, clip.speed * scale), sceneRemaining / Math.max(0.05, scale));
     active.set(clip.timelineId, { source, gain, startedAt: now, sourceOffset: effectiveOffset, speed: clip.speed * scale, clipStart: clip.start, sceneTime: time, loop: clip.loop, loopStart: clip.sourceStart, loopEnd: sourceLimit });
+    source.onended = () => {
+      const current = active.get(clip.timelineId);
+      if (current?.source === source) active.delete(clip.timelineId);
+      try { source.disconnect(); gain.disconnect(); } catch {}
+    };
     source.start(now, Math.min(effectiveOffset, Math.max(0, buffer.duration - 0.001)));
     if (!clip.loop && duration > 0) source.stop(now + duration + 0.01);
   }
@@ -116,7 +121,7 @@ export function createAudioTimelineController(context, destination) {
         expected = entry.loopStart + (((expected - entry.loopStart) % span) + span) % span;
         actual = entry.loopStart + (((actual - entry.loopStart) % span) + span) % span;
       }
-      if (!wanted || force || Math.abs(expected - actual) > 0.18) stop(id);
+      if (!wanted || force || Math.abs(entry.speed - wanted.clip.speed * scale) > 0.01 || Math.abs(expected - actual) > 0.18) stop(id);
     }
     for (const [id, item] of desired) {
       if (!active.has(id)) startClip(item.clip, item.buffer, time, scale);
