@@ -1059,6 +1059,34 @@ function updateAudioClipField(key, rawValue) {
   timelineEditor?.render();
   audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
 }
+function relinkAudioClip() {
+  const clipId = document.querySelector("#audio-clip-select")?.value;
+  const assetId = document.querySelector("#audio-asset-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === clipId);
+  const asset = audioAssets.get(assetId);
+  if (!clip || !asset) {
+    showToast("Choose a timeline clip and an imported audio asset to relink.");
+    return;
+  }
+  if (asset.duration <= 0.05) {
+    showToast("The selected audio file is too short to relink.");
+    return;
+  }
+  clip.assetId = asset.id;
+  clip.label = asset.name;
+  clip.waveform = asset.waveform;
+  clip.sourceStart = Math.min(Math.max(0, Number(clip.sourceStart) || 0), Math.max(0, asset.duration - 0.05));
+  const existingOut = Number(clip.sourceEnd);
+  clip.sourceEnd = Number.isFinite(existingOut) && existingOut > clip.sourceStart
+    ? Math.min(existingOut, asset.duration)
+    : asset.duration;
+  if (clip.sourceEnd <= clip.sourceStart) clip.sourceEnd = asset.duration;
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  renderAudioClipSelect();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
+  status.textContent = "Audio media relinked · " + asset.name;
+}
 function addAudioClipFromAsset() {
   const id = document.querySelector("#audio-asset-select")?.value;
   const asset = audioAssets.get(id);
@@ -2471,6 +2499,7 @@ function initSceneEditor() {
     event.target.value = "";
   };
   document.querySelector("#audio-add-clip").onclick = addAudioClipFromAsset;
+  document.querySelector("#audio-relink-clip").onclick = relinkAudioClip;
   document.querySelector("#audio-clip-select").onchange = syncAudioClipFields;
   document.querySelector("#audio-clip-loop").onchange = (event) => updateAudioClipLoop(event.target.checked);
   for (const [id, key] of [["audio-clip-gain","gain"],["audio-clip-speed","speed"],["audio-clip-fade-in","fadeIn"],["audio-clip-fade-out","fadeOut"]]) {
