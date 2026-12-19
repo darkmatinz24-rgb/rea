@@ -18,6 +18,10 @@ import {
   resolveObjectActionCue,
   resolveObjectTrackingTarget,
 } from "../src/object-action-tracking.js";
+import {
+  createPredictiveMotionTracker,
+  validatePredictiveMotionConfig,
+} from "../src/predictive-motion-tracking.js";
 
 
 test("object action cues validate explicit prop/actor IDs and deterministic intervals", () => {
@@ -55,6 +59,50 @@ test("object target resolver follows props and uses only explicit actor fallback
   expect(resolveObjectTrackingTarget(null, {
     action: "handoff", propId: "missing", actorId: "hero1", toActorId: "enemy1",
   }, availability)).toEqual({ type: "actor", id: "enemy1", fallback: true });
+});
+
+
+test("predictive motion validates bounded per-shot settings", () => {
+  expect(validatePredictiveMotionConfig(true)).toEqual({
+    enabled: true, horizon: 0.3, strength: 0.65,
+  });
+  expect(validatePredictiveMotionConfig({ horizon: 0.5, strength: 0.8 }))
+    .toMatchObject({ enabled: true, horizon: 0.5, strength: 0.8 });
+  expect(() => validatePredictiveMotionConfig({ horizon: 1 }))
+    .toThrow(/between 0.05 and 0.75/);
+  expect(() => validatePredictiveMotionConfig({ strength: 1.2 }))
+    .toThrow(/between 0 and 1/);
+});
+
+test("predictive motion leads stable movement but clamps speed and horizon", () => {
+  const tracker = createPredictiveMotionTracker();
+  const target = {};
+  tracker.sample(target, { x: 0, y: 0, z: 0 }, 1000, { horizon: 0.75, strength: 1 });
+  tracker.sample(target, { x: 0.1, y: 0, z: 0 }, 1100, { horizon: 0.75, strength: 1 });
+  const predicted = tracker.sample(target, { x: 0.2, y: 0, z: 0 }, 1200, { horizon: 0.75, strength: 1 });
+  expect(predicted.predicted).toBe(true);
+  expect(predicted.x).toBeGreaterThan(0.2);
+  expect(predicted.x).toBeLessThan(1.5);
+  expect(predicted.speed).toBeLessThanOrEqual(12.001);
+  const restrained = tracker.sample(target, { x: 0.3, y: 0, z: 0 }, 1300, { horizon: 0.05, strength: 0 });
+  expect(restrained.x).toBeCloseTo(0.3, 6);
+  expect(restrained.predicted).toBe(false);
+});
+
+test("predictive motion resets on teleports, stale samples and explicit seeks", () => {
+  const tracker = createPredictiveMotionTracker();
+  const target = {};
+  tracker.sample(target, { x: 0, y: 0, z: 0 }, 1000, { horizon: 0.5, strength: 1 });
+  const teleport = tracker.sample(target, { x: 9, y: 0, z: 0 }, 1100, { horizon: 0.5, strength: 1 });
+  expect(teleport.reset).toBe(true);
+  expect(teleport.predicted).toBe(false);
+  const stale = tracker.sample(target, { x: 9.1, y: 0, z: 0 }, 1800, { horizon: 0.5, strength: 1 });
+  expect(stale.reset).toBe(true);
+  tracker.sample(target, { x: 9.2, y: 0, z: 0 }, 1900, { horizon: 0.5, strength: 1 });
+  tracker.reset(target);
+  const afterSeek = tracker.sample(target, { x: 9.3, y: 0, z: 0 }, 2000, { horizon: 0.5, strength: 1 });
+  expect(afterSeek.predicted).toBe(false);
+  expect(afterSeek.confidence).toBe(0);
 });
 
 test("multi-subject tracking validates explicit actor IDs and bounded composition settings", () => {
