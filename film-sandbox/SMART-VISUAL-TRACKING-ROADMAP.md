@@ -278,11 +278,16 @@ Track explicitly selected props and scene objects, including objects involved in
 
 ## Phase 6 — Predictive motion tracking
 
-**Dependencies:** Stable shared target identity, bounded motion history, and reliable camera transitions. Phases 1 and 2 are foundational; Phases 3–5 provide additional event/target inputs.
+**Status:** Core implementation integrated on `main`; browser regression verification is pending.
 
-### Goal
-
-Anticipate short-term movement to preserve cinematic lead room and reduce reactive camera lag.
+**Implemented on main:**
+- Added `src/predictive-motion-tracking.js` with bounded per-target motion history, filtered velocity estimation, speed/acceleration clamps, and a configurable prediction horizon/strength.
+- Integrated predicted framing into the shared single-subject camera path, which also covers explicit prop/action targets, and the multi-subject composition path.
+- Added per-shot authoring controls for prediction enablement, horizon (0.05–0.75 s), and lead strength (0–100%).
+- Added strict scene validation for predictive settings.
+- Reset motion history on timeline scrubbing and restart; stale samples, target teleports, abrupt reversals, and low-confidence motion reduce or remove prediction.
+- Added unit regression coverage for settings bounds, restrained lead, speed limits, teleports, stale samples, and explicit reset, plus a browser regression for actual camera lead.
+- Prediction remains opt-in and uses the existing camera framing/authority system. Manual camera control and manual REC retain priority.
 
 ### Capabilities
 
