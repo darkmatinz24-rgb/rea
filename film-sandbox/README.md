@@ -136,7 +136,23 @@ The timeline toolbar includes **Ripple: Off/On**. With Ripple enabled, dragging 
 Actor animation overlaps now resolve deterministically: among clips active at the current scene time, the one with the latest start wins; if none is active, the most recently ended clip remains the fallback, preserving the existing end-of-scene behavior. This makes overlap precedence explicit without silently shifting or deleting authored ranges.
 
 
-This phase does not add audio-media tracks, waveform editing, or a second playback engine. Existing imported audio/media and generalized keyframe-curve authoring remain separate roadmap work. Identity, group-editing, ripple, and source-slip test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
+#### Phase 11C — audio-media editing audit and next implementation
+
+The current source does **not** contain an imported-audio clip model. The existing Web Audio context is used for generated impact sounds and as the audio input to the REC `MediaStreamDestination`; REC captures that generated audio alongside the WebGL canvas. Scene `sfx` entries are point events that trigger the procedural impact sound. They are not imported media clips. The local asset database stores 3D assets, while the timeline-draft database stores scene JSON; neither currently stores audio source files. There is no audio file picker, decoded-source cache, waveform data, or audio clip lane.
+
+The next implementation must add an explicit `audioClips[]` scene collection and a separate IndexedDB audio-asset store for the source Blob and metadata. Each clip should reference an asset ID and carry scene `start`, source `sourceStart`, optional `sourceEnd`, `speed`, `gain`, `fadeIn`, `fadeOut`, and loop settings. The timeline editor should expose audio clips as range items with stable `timelineId` values and support move, trim, split, duplicate, delete, ripple, and source-slip without duplicating the audio bytes in scene JSON. Source media must remain device-local; exported scene JSON should report unresolved asset references rather than silently embedding large binary data.
+
+Playback must be driven by the existing scene playhead and the existing Web Audio context. A single audio-timeline controller should reconcile active clip sources on play, pause, restart, seek, and scene changes; it must stop or reposition sources deterministically after scrubbing and avoid creating a new AudioContext or independent playback clock. Clip speed and scene slow-motion/ramp behaviour must be explicitly mapped to audio playback rate. Gain and fade automation must be applied through per-clip GainNodes, and the REC destination must receive the same mix heard during preview. Waveforms should be generated from decoded audio data and cached as compact peaks, not stored as full PCM arrays in scene JSON.
+
+Implementation acceptance criteria:
+- import common browser audio formats with size/type validation and persist the original Blob locally;
+- preserve asset references across scene save/reload and show a clear missing-media state when a scene is opened on another device;
+- add an audio lane with source in/out, clip gain, fades, speed, and waveform preview;
+- keep audio aligned during play, pause, restart, seeking, slow motion, and REC capture;
+- release source nodes, object URLs, decoded buffers, and database connections when no longer needed;
+- add focused unit tests for clip bounds, source offsets, gain/fades, and seek reconciliation.
+
+This is an audit and implementation specification, not a claim that audio editing has been implemented. Identity, group-editing, ripple, and source-slip test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
 
 
 ## Object and action tracking — Phase 5
