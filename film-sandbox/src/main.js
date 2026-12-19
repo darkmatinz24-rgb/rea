@@ -2288,6 +2288,7 @@ function initSceneEditor() {
     getPlayhead: () => playhead,
     onSeek: (time) => {
       pause();
+      predictiveMotionTracker.reset();
       playhead = time;
       fired.clear();
       shot.events.forEach((event, index) => { if (event.time <= playhead) fired.add(index); });
@@ -2298,6 +2299,7 @@ function initSceneEditor() {
       updateTimeline();
     },
     onChange: (next) => {
+      predictiveMotionTracker.reset();
       shot = next;
       for (const actor of actors.values()) {
         const definition = shot.actors.find((item) => item.id === actor.def.id);
