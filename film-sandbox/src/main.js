@@ -1846,6 +1846,10 @@ function validateSceneDraft(candidate) {
       throw new Error("Camera shot " + (index + 1) + " objectTarget has an unknown fallback actor.");
     return { ...cameraShot, objectTarget: { id: target.id, ...(target.fallbackActorId ? { fallbackActorId: target.fallbackActorId } : {}) } };
   });
+  candidate.audioClips = (Array.isArray(candidate.audioClips) ? candidate.audioClips : []).map((clip, index) => {
+    try { return validateAudioClip(clip, candidate.duration); }
+    catch (error) { throw new Error("Audio clip " + (index + 1) + ": " + error.message); }
+  });
   return candidate;
 }
 function renderSceneEventList(candidate) {
