@@ -1204,7 +1204,7 @@ test("workflow studio controls, atmosphere, free look and WebM recording", async
 
   const take = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
-      const req = indexedDB.open("film-sandbox-takes", 1);
+      const req = indexedDB.open("film-sandbox-takes", 2);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
     });
