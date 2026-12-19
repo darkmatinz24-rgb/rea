@@ -1835,6 +1835,17 @@ function syncSmartTrackingControls(candidate) {
   document.querySelector("#smart-tracking-enabled").checked = enabled;
   const anchorSelect = document.querySelector("#smart-tracking-anchor");
   if (anchorSelect) anchorSelect.value = config.anchor || "body";
+  const predictiveConfig = config.predictiveMotion || {};
+  const predictiveEnabled = document.querySelector("#smart-tracking-predictive-enabled");
+  const predictiveHorizon = document.querySelector("#smart-tracking-predictive-horizon");
+  const predictiveStrength = document.querySelector("#smart-tracking-predictive-strength");
+  if (predictiveEnabled) predictiveEnabled.checked = predictiveConfig.enabled === true;
+  if (predictiveHorizon) predictiveHorizon.value = String(predictiveConfig.horizon ?? 0.3);
+  if (predictiveStrength) predictiveStrength.value = String(predictiveConfig.strength ?? 0.65);
+  const horizonOutput = document.querySelector("#smart-tracking-predictive-horizon-value");
+  const strengthOutput = document.querySelector("#smart-tracking-predictive-strength-value");
+  if (horizonOutput) horizonOutput.textContent = Number(predictiveHorizon?.value ?? 0.3).toFixed(2) + " s";
+  if (strengthOutput) strengthOutput.textContent = Math.round(Number(predictiveStrength?.value ?? 0.65) * 100) + "%";
   const diagnostics = document.querySelector("#smart-tracking-rig-diagnostics");
   if (diagnostics) {
     const targetActor = entry?.target ? actors.get(entry.target) : null;
@@ -2072,6 +2083,15 @@ function updateSmartTrackingDraft() {
         smoothing: Number(
           document.querySelector("#smart-tracking-smoothing").value,
         ),
+        ...(document.querySelector("#smart-tracking-predictive-enabled").checked
+          ? {
+              predictiveMotion: {
+                enabled: true,
+                horizon: Number(document.querySelector("#smart-tracking-predictive-horizon").value),
+                strength: Number(document.querySelector("#smart-tracking-predictive-strength").value),
+              },
+            }
+          : {}),
       };
     }
     document.querySelector("#scene-json").value = JSON.stringify(
@@ -2326,6 +2346,8 @@ function initSceneEditor() {
     removeSelectedDialogueCue;
   document.querySelector("#smart-tracking-enabled").onchange =
     updateSmartTrackingDraft;
+  document.querySelector("#smart-tracking-predictive-enabled").onchange =
+    updateSmartTrackingDraft;
   document.querySelector("#object-tracking-apply").onclick =
     updateObjectTrackingDraft;
   document.querySelector("#object-action-action").onchange = () =>
@@ -2341,6 +2363,10 @@ function initSceneEditor() {
         max.value = min.value;
       if (input === max && Number(max.value) < Number(min.value))
         max.value = min.value;
+      const horizonOutput = document.querySelector("#smart-tracking-predictive-horizon-value");
+      const strengthOutput = document.querySelector("#smart-tracking-predictive-strength-value");
+      if (horizonOutput) horizonOutput.textContent = Number(document.querySelector("#smart-tracking-predictive-horizon").value).toFixed(2) + " s";
+      if (strengthOutput) strengthOutput.textContent = Math.round(Number(document.querySelector("#smart-tracking-predictive-strength").value) * 100) + "%";
       updateSmartTrackingDraft();
     };
   });
@@ -5091,6 +5117,7 @@ function updateObjectActionTrackingCamera(dt = 1 / 60) {
     minDistance: cue?.minDistance ?? descriptor?.minDistance ?? 2.5,
     maxDistance: cue?.maxDistance ?? descriptor?.maxDistance ?? 24,
     smoothing: cue?.smoothing ?? descriptor?.smoothing ?? 5,
+    predictiveMotion: activeShot?.smartTracking?.predictiveMotion,
   };
   // Reuse the throttled bounds/framing path for actors and props. Prop records
   // are stable cache keys, including while parented to a character bone.
