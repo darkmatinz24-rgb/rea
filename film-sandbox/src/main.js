@@ -2449,28 +2449,45 @@ function initSceneEditor() {
       );
       if (!Number.isInteger(shotIndex) || !draft.cameraShots[shotIndex])
         throw new Error("Choose a camera shot first.");
-      const actorIds = document
+      const requiredActorIds = document
         .querySelector("#multi-subject-actors")
         .value.split(",")
         .map((id) => id.trim())
         .filter(Boolean);
+      const optionalActorIds = document
+        .querySelector("#multi-subject-optional-actors")
+        .value.split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const subjects = [
+        ...requiredActorIds.map((actorId, index) => ({
+          actorId,
+          required: true,
+          priority: Math.max(51, 100 - index),
+        })),
+        ...optionalActorIds.map((actorId, index) => ({
+          actorId,
+          required: false,
+          priority: Math.max(0, 50 - index),
+        })),
+      ];
       const config = validateMultiSubjectTracking(
         {
           enabled: true,
-          subjects: actorIds.map((actorId, index) => ({
-            actorId,
-            required: true,
-            priority: Math.max(0, 100 - index),
-          })),
+          subjects,
           spacing: Number(
             document.querySelector("#multi-subject-spacing").value,
           ),
           margin: Number(document.querySelector("#multi-subject-margin").value),
-          minDistance: 2.5,
+          minDistance: Number(
+            document.querySelector("#multi-subject-min").value,
+          ),
           maxDistance: Number(
             document.querySelector("#multi-subject-max").value,
           ),
-          smoothing: 5,
+          smoothing: Number(
+            document.querySelector("#multi-subject-smoothing").value,
+          ),
         },
         draft.actors.map((actor) => actor?.id),
       );
