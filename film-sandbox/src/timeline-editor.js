@@ -311,6 +311,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
   const history = createTimelineHistory();
   let zoom = 1;
   let snapStep = 0.25;
+  let multiSelectMode = false;
   const selected = new Set();
   const pps = () => 58 * zoom;
   const labelWidth = () => parseFloat(getComputedStyle(root).getPropertyValue("--timeline-label-width")) || 112;
@@ -344,6 +345,10 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
     const ids = [...selected];
     if (ids.length !== 1) return;
     edit((scene) => splitTimelineItem(scene, find(scene, ids[0]), getPlayhead()), false, true);
+  });
+  const multiSelect = button("Multi-select: Off", () => {
+    multiSelectMode = !multiSelectMode;
+    multiSelect.textContent = multiSelectMode ? "Multi-select: On" : "Multi-select: Off";
   });
   const remove = button("Delete", () => {
     const descriptors = editableSelection(getScene());
@@ -511,10 +516,16 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
           }
           clip.onpointerdown = (event) => {
             event.stopPropagation();
-            if (event.ctrlKey || event.metaKey || event.shiftKey) {
-              if (selected.has(item.id)) selected.delete(item.id);
+            const modifierSelection = event.ctrlKey || event.metaKey || event.shiftKey;
+            const wasSelected = selected.has(item.id);
+            clip.dataset.wasSelected = String(wasSelected);
+            clip.dataset.modifierSelection = String(modifierSelection);
+            if (modifierSelection) {
+              if (wasSelected) selected.delete(item.id);
               else selected.add(item.id);
-            } else if (!selected.has(item.id)) {
+            } else if (multiSelectMode) {
+              if (!wasSelected) selected.add(item.id);
+            } else if (!wasSelected) {
               selected.clear();
               selected.add(item.id);
             }
@@ -527,7 +538,12 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
           clip.onclick = (event) => {
             event.stopPropagation();
             if (clip.dataset.dragged === "true") { clip.dataset.dragged = "false"; return; }
-            if (!event.ctrlKey && !event.metaKey && !event.shiftKey) seek(start);
+            if (multiSelectMode && clip.dataset.wasSelected === "true" && clip.dataset.modifierSelection !== "true") {
+              selected.delete(item.id);
+              render();
+              return;
+            }
+            if (!multiSelectMode && !event.ctrlKey && !event.metaKey && !event.shiftKey) seek(start);
           };
           body.append(clip);
         }
