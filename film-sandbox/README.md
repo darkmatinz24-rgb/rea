@@ -119,6 +119,16 @@ Timeline editing supports quarter-second snapping, zoom, pointer/touch dragging,
 
 Seeking now reconstructs actor/prop animation tracks and manual performance frames in addition to actor transforms and camera state. The render loop selects either the post-processing composer or the direct renderer once per frame, preventing direct rendering from overwriting cinematic post-processing output.
 
+### Phase 11C — stable identity and multi-selection
+
+The timeline editor assigns a persistent `timelineId` to editable scene items the first time they are discovered. Timeline operations resolve items by this identity rather than trusting a lane's current array index, so an insertion or deletion elsewhere in the same collection does not silently redirect an existing selection. Splitting and duplicating an item create a new identity for the new item; the original keeps its identity.
+
+Select one item normally. Use Ctrl-click, Cmd-click, or Shift-click to add or remove items from a multi-selection. Dragging a selected item moves the selected, unlocked items together using one shared time offset; the group is clamped as a unit at the scene boundaries. Delete removes the selected editable items while retaining the existing protection against deleting the final camera shot. Duplicate and Split remain single-item operations. Escape clears selection; Delete/Backspace removes the current editable selection.
+
+Each lane has **Hide/Show** and **Lock/Unlock** controls. Hiding affects only timeline presentation; it does not mute, disable, or remove scene playback. Locking prevents edits on that lane while leaving its scene data and playback intact. Snapping is configurable as Off, 0.1, 0.25, 0.5, or 1 second. The selected interval is stored in the scene's local `timelineSettings` object and follows existing local scene-draft persistence.
+
+This phase does not add ripple/slip editing, audio-media tracks, waveform editing, or a second playback engine. Existing imported audio/media and generalized keyframe-curve authoring remain separate roadmap work. The new identity and group-editing test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
+
 
 ## Object and action tracking — Phase 5
 
