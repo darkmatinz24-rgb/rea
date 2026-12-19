@@ -6054,7 +6054,7 @@ function triggerActorAction(event) {
     console.warn("Script action clip not found:", id, requested);
     return;
   }
-  const next = actor.def.clips.find((clip) => clip.start > playhead + 1e-4);
+  const next = actor.def.clips.filter((clip) => Number(clip.start) > playhead + 1e-4).sort((left, right) => Number(left.start) - Number(right.start))[0];
   actorOverrides.set(id, { name, until: next?.start ?? shot.duration });
   playActor(actor, name, event.fadeIn ?? 0.08, !!event.loop);
 }
@@ -6159,8 +6159,12 @@ function applyTime(t, force = false) {
       clampActorToFloor(a);
     }
     const clip =
-      def.clips.find((c) => t >= c.start && t < c.end) ||
-      def.clips.filter((c) => c.end <= t).at(-1);
+      def.clips
+        .filter((candidate) => t >= Number(candidate.start) && t < Number(candidate.end))
+        .sort((left, right) => Number(right.start) - Number(left.start))[0] ||
+      def.clips
+        .filter((candidate) => Number(candidate.end) <= t)
+        .sort((left, right) => Number(right.end) - Number(left.end))[0];
     applyActorPoseKeyframes(a, t);
     if (clip) {
       let overrideEnded = false;
@@ -6177,6 +6181,17 @@ function applyTime(t, force = false) {
         (force || overrideEnded || a.activeName !== clip.anim)
       )
         playActor(a, clip.anim, clip.fadeIn ?? 0.18, !!clip.loop);
+      if (!actorOverrides.has(id) && a.activeName === clip.anim && a.active) {
+        const source = a.clips.get(clip.anim);
+        const sourceDuration = Math.max(0, Number(source?.duration) || 0);
+        const sourceStart = THREE.MathUtils.clamp(Number(clip.sourceStart) || 0, 0, sourceDuration);
+        const speed = THREE.MathUtils.clamp(Number(clip.speed) || 1, 0.05, 4);
+        const elapsed = Math.max(0, t - Number(clip.start)) * speed;
+        a.active.time = clip.loop && sourceDuration > 0
+          ? (sourceStart + elapsed) % sourceDuration
+          : Math.min(sourceStart + elapsed, sourceDuration);
+        a.active.timeScale = speed;
+      }
     }
   }
   if (cameraOverride && t >= cameraOverrideAt) {
