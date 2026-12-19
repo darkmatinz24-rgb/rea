@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import {
   collectTimelineTracks, moveTimelineItem, trimTimelineItem,
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
-  moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, createTimelineHistory,
+  moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, slipTimelineItem, createTimelineHistory,
 } from "../src/timeline-editor.js";
 import {
   validateDialogueCues,
@@ -3704,4 +3704,23 @@ test("timeline ripple move clamps downstream ranges to scene duration without ch
   expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [4, 7], [8, 10]]);
   expect(rippleMoveTimelineItem(scene, selected, -2)).toBe(true);
   expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [3, 6], [7, 9]]);
+});
+
+
+test("timeline slip edits actor animation source in-point without moving its timeline range", () => {
+  const scene = { duration: 10, cameraShots: [{ start: 0, end: 10 }], actors: [{ id: "hero1", clips: [{ anim: "Run", start: 2, end: 5 }] }], events: [], dialogueCues: [] };
+  const clip = collectTimelineTracks(scene).find((track) => track.id === "actor:hero1").items[0];
+  expect(slipTimelineItem(scene, clip, 1.25)).toBe(true);
+  expect(scene.actors[0].clips[0]).toMatchObject({ start: 2, end: 5, sourceStart: 1.25 });
+  expect(slipTimelineItem(scene, clip, -5)).toBe(true);
+  expect(scene.actors[0].clips[0].sourceStart).toBe(0);
+});
+
+test("timeline slip refuses non-animation ranges and unchanged source offsets", () => {
+  const scene = { duration: 8, cameraShots: [{ start: 0, end: 8 }], actors: [{ id: "hero1", clips: [{ anim: "Idle", start: 0, end: 8 }] }], events: [], dialogueCues: [] };
+  const tracks = collectTimelineTracks(scene);
+  const camera = tracks.find((track) => track.id === "camera").items[0];
+  const actor = tracks.find((track) => track.id === "actor:hero1").items[0];
+  expect(slipTimelineItem(scene, camera, 1)).toBe(false);
+  expect(slipTimelineItem(scene, actor, 0)).toBe(false);
 });
