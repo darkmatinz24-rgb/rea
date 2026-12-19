@@ -110,3 +110,11 @@ stops at that limit, biases framing modestly toward the highest-priority
 available actor, and reports the constraint rather than zooming out
 indefinitely. Camera control, Director Mode, and manual REC remain higher
 priority.
+
+## Visual multi-track timeline editor
+
+The Director panel includes a visual, horizontally scrollable multi-track timeline using the existing scene data rather than a second playback engine. It exposes camera shots, actor animation clips, pose keyframes, dialogue coverage cues, manual performance recordings, prop actions, camera cues, animation cues, and VFX/sound events in separate lanes. Clips can be selected, dragged, trimmed, split, duplicated, or deleted where the underlying source data supports the operation. Point events remain markers; manual performance recordings remain one sampled take and can be moved or removed, not split into synthetic takes.
+
+Timeline editing supports quarter-second snapping, zoom, pointer/touch dragging, keyboard undo/redo, and bounded in-memory history. Edits update the existing scene JSON and live actor definitions. Timeline drafts are automatically persisted locally in IndexedDB and can be recovered after reload. Existing scene JSON remains compatible; no cloud service or scene upload is introduced.
+
+Seeking now reconstructs actor/prop animation tracks and manual performance frames in addition to actor transforms and camera state. The render loop selects either the post-processing composer or the direct renderer once per frame, preventing direct rendering from overwriting cinematic post-processing output.

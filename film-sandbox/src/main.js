@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
+import { createTimelineEditor } from "./timeline-editor.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -892,6 +893,7 @@ const recorder = new TakeRecorder(canvas, audio, audioOut, (state, message) => {
   }
 });
 let shot,
+  timelineEditor = null,
   actors = new Map(),
   importedProps = [],
   backgroundPlate = null,
@@ -2044,6 +2046,7 @@ function activateScene(candidate) {
   updateMixerTimeScales();
   status.textContent = "Scene applied · " + (shot.name || "Untitled Scene");
   writeSceneDraft(shot);
+  timelineEditor?.setScene();
 }
 function refreshSceneLibrary() {
   const select = document.querySelector("#scene-library");
@@ -2073,6 +2076,35 @@ function refreshSceneLibrary() {
 }
 function initSceneEditor() {
   writeSceneDraft(shot);
+  timelineEditor = createTimelineEditor({
+    root: document.querySelector("#timeline-editor"),
+    getScene: () => shot,
+    getPlayhead: () => playhead,
+    onSeek: (time) => {
+      pause();
+      playhead = time;
+      fired.clear();
+      shot.events.forEach((event, index) => { if (event.time <= playhead) fired.add(index); });
+      applyTime(playhead, true);
+      applyPropAnimationTracks(playhead);
+      applyAssetAnimationTracks(playhead);
+      if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length) applyManualPerformanceAt(playhead);
+      updateTimeline();
+    },
+    onChange: (next) => {
+      shot = next;
+      for (const actor of actors.values()) {
+        const definition = shot.actors.find((item) => item.id === actor.def.id);
+        if (definition) actor.def = definition;
+      }
+      playhead = Math.min(playhead, shot.duration);
+      writeSceneDraft(shot);
+      applyTime(playhead, true);
+      applyPropAnimationTracks(playhead);
+      applyAssetAnimationTracks(playhead);
+      updateTimeline();
+    },
+  });
   refreshSceneLibrary();
   document.querySelector("#scene-new").onclick = () => {
     const fresh = cloneScene(shot);
@@ -2663,6 +2695,9 @@ function buildUI() {
       if (event.time <= playhead) fired.add(index);
     });
     applyTime(playhead, true);
+    applyPropAnimationTracks(playhead);
+    applyAssetAnimationTracks(playhead);
+    if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length) applyManualPerformanceAt(playhead);
     updateTimeline();
   };
   document.querySelector("#rec").onclick = startRecording;
@@ -2760,6 +2795,7 @@ function updateTimeline() {
     slider.value = playhead;
     document.querySelector("#timeline-time").textContent =
       playhead.toFixed(1) + "s / " + shot.duration.toFixed(1) + "s";
+    timelineEditor?.setPlayhead();
   }
 }
 function manualBoneNodes(object) {
@@ -6228,14 +6264,13 @@ function loop(now) {
       camera.position.distanceTo(focusPoint),
     );
   }
-  if (cinematicBlur) composer.render();
-  else renderer.render(scene, camera);
   document.querySelector("#timer").textContent =
     String(Math.floor(playhead / 60)).padStart(2, "0") +
     ":" +
     String(Math.floor(playhead % 60)).padStart(2, "0");
   updateTimeline();
-  renderer.render(scene, camera);
+  if (cinematicBlur) composer.render();
+  else renderer.render(scene, camera);
   recorder.captureFrame();
 }
 window.addEventListener("resize", () => {

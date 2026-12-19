@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
 import {
+  collectTimelineTracks, moveTimelineItem, trimTimelineItem,
+  splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
+  createTimelineHistory,
+} from "../src/timeline-editor.js";
+import {
   validateDialogueCues,
   resolveDialogueCue,
   getDialogueCueActivationTime,
@@ -3167,4 +3172,38 @@ test("unavailable requested rig anchor falls back to Phase 1 full-body framing",
 
   expect(result.targetError).toBeLessThan(0.1);
   expect(result.status).toContain("Rig anchor unavailable");
+});
+
+test("multi-track timeline discovers camera, actor, pose, event and dialogue lanes", () => {
+  const scene = {
+    duration: 12,
+    cameraShots: [{ start: 0, end: 5, preset: "wide" }],
+    actors: [{ id: "hero", clips: [{ start: 1, end: 4, anim: "Walk" }], poseKeyframes: [{ time: 2, name: "Reach" }] }],
+    events: [{ time: 3, type: "vfx" }, { time: 4, type: "assetAnimation", clip: "Run" }],
+    dialogueCues: [{ start: 5, end: 8, coverage: "speaker" }],
+  };
+  const tracks = collectTimelineTracks(scene);
+  expect(tracks.map((track) => track.id)).toEqual(["camera", "actor:hero", "pose:hero", "animation", "effects", "dialogue"]);
+  expect(tracks.flatMap((track) => track.items)).toHaveLength(6);
+});
+test("timeline operations move, trim, split, duplicate and delete source data", () => {
+  const scene = { duration: 10, cameraShots: [{ start: 1, end: 5, preset: "wide" }], actors: [{ id: "hero", clips: [{ start: 2, end: 6, anim: "Walk" }] }], events: [{ time: 3, type: "vfx" }], dialogueCues: [] };
+  const camera = collectTimelineTracks(scene)[0].items[0];
+  expect(moveTimelineItem(scene, camera, 1)).toBe(true);
+  expect(scene.cameraShots[0]).toMatchObject({ start: 2, end: 6 });
+  expect(trimTimelineItem(scene, camera, "start", 2.5)).toBe(true);
+  expect(splitTimelineItem(scene, camera, 4)).toBe(true);
+  expect(scene.cameraShots.map((x) => [x.start, x.end])).toEqual([[2.5, 4], [4, 6]]);
+  const second = collectTimelineTracks(scene)[0].items[1];
+  expect(duplicateTimelineItem(scene, second, 1)).toBe(true);
+  expect(scene.cameraShots).toHaveLength(3);
+  expect(deleteTimelineItem(scene, { ...second, index: 1 })).toBe(true);
+  expect(scene.cameraShots).toHaveLength(2);
+});
+test("timeline history restores and redoes snapshots", () => {
+  const history = createTimelineHistory();
+  const before = { events: [{ time: 1 }] }, after = { events: [{ time: 2 }] };
+  history.push(before);
+  expect(history.undo(after).events[0].time).toBe(1);
+  expect(history.redo(before).events[0].time).toBe(2);
 });
