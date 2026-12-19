@@ -221,11 +221,12 @@ export function rippleMoveTimelineItem(scene, descriptor, delta) {
   const index = ordered.indexOf(item);
   if (index < 0) return false;
   const duration = Math.max(1, num(scene.duration, 600));
-  const previous = ordered[index - 1];
+  const previous = ordered.slice(0, index);
   const downstream = ordered.slice(index);
   const downstreamEnd = Math.max(...downstream.map((entry) => Number(entry.end)));
+  const previousEnd = previous.length ? Math.max(...previous.map((entry) => Number(entry.end))) : 0;
   const requested = Number(delta);
-  const minimum = previous ? Number(previous.end) - Number(item.start) : -Number(item.start);
+  const minimum = previous.length ? previousEnd - Number(item.start) : -Number(item.start);
   const maximum = duration - downstreamEnd;
   if (maximum < minimum - EPS) return false;
   const shift = Math.max(minimum, Math.min(requested, maximum));
