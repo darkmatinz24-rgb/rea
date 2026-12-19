@@ -1894,6 +1894,36 @@ function syncSmartTrackingControls(candidate) {
             : value.toFixed(1).replace(/\.0$/, "");
     }
   }
+  const group = entry?.multiSubjectTracking || {};
+  const groupSubjects = Array.isArray(group.subjects) ? group.subjects : [];
+  const requiredGroupIds = groupSubjects
+    .filter((subject) => subject.required !== false)
+    .map((subject) => subject.actorId);
+  const optionalGroupIds = groupSubjects
+    .filter((subject) => subject.required === false)
+    .map((subject) => subject.actorId);
+  document.querySelector("#multi-subject-actors").value = requiredGroupIds.join(", ");
+  document.querySelector("#multi-subject-optional-actors").value = optionalGroupIds.join(", ");
+  const groupValues = {
+    spacing: Number(group.spacing ?? 0.35),
+    margin: Number(group.margin ?? 1.2),
+    min: Number(group.minDistance ?? 2.5),
+    max: Number(group.maxDistance ?? 24),
+    smoothing: Number(group.smoothing ?? 5),
+  };
+  for (const [key, value] of Object.entries(groupValues)) {
+    const input = document.querySelector("#multi-subject-" + key);
+    if (input) input.value = String(value);
+    const output = document.querySelector("#multi-subject-" + key + "-value");
+    if (output) {
+      output.textContent =
+        key === "margin"
+          ? value.toFixed(2) + "×"
+          : key === "smoothing"
+            ? value.toFixed(1).replace(/\\.0$/, "")
+            : value.toFixed(1) + " m";
+    }
+  }
   const disabled = !enabled || !entry;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
     input.disabled = disabled;
