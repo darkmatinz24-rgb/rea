@@ -4790,7 +4790,9 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
     config.subjects.length +
     " subjects";
   if (composition.missingRequiredIds.length)
-    message += " · unavailable: " + composition.missingRequiredIds.join(", ");
+    message += " · required unavailable: " + composition.missingRequiredIds.join(", ");
+  if (composition.missingOptionalIds.length)
+    message += " · optional unavailable: " + composition.missingOptionalIds.join(", ");
   if (requestedDistance > maxDistance)
     message += " · max distance reached; full group cannot fit";
   if (status.textContent !== message) status.textContent = message;
