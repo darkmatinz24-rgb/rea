@@ -131,12 +131,12 @@ Each lane has **Hide/Show** and **Lock/Unlock** controls. Hiding affects only ti
 
 The timeline toolbar includes **Ripple: Off/On**. With Ripple enabled, dragging one selected range shifts that range and all later ranges in the same source collection by the same bounded offset. Earlier items and other actor/prop collections are not shifted. The operation preserves each range's duration and the gaps between downstream ranges, clamps at the scene start/end, and refuses a no-op when the requested movement cannot fit. Ripple is intentionally unavailable for point events and the single manual-performance take.
 
-**Animation clip ranges now support a source in-point through **Slip: On**: select an actor animation clip and drag horizontally to change which part of its named GLB animation is played, without changing the clip's scene start/end. The source in-point is stored as `sourceStart` in seconds, clamped to the available GLB clip duration during playback, and applied by the existing scene-time resolver so seeking and playback use the same offset. The lane label displays the active source in-point.
+**Animation clip ranges now support a source in-point through Slip mode:** select an actor animation clip and drag horizontally to change which part of its named GLB animation is played, without changing the clip's scene start/end. The source in-point is stored as `sourceStart` in seconds, clamped to the available GLB clip duration during playback, and applied by the existing scene-time resolver so seeking and playback use the same offset. The lane label displays the active source in-point.
 
 Actor animation overlaps now resolve deterministically: among clips active at the current scene time, the one with the latest start wins; if none is active, the most recently ended clip remains the fallback, preserving the existing end-of-scene behavior. This makes overlap precedence explicit without silently shifting or deleting authored ranges.
 
 
-This phase does not add ripple/slip editing, audio-media tracks, waveform editing, or a second playback engine. Existing imported audio/media and generalized keyframe-curve authoring remain separate roadmap work. The new identity and group-editing test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
+This phase does not add audio-media tracks, waveform editing, or a second playback engine. Existing imported audio/media and generalized keyframe-curve authoring remain separate roadmap work. Identity, group-editing, ripple, and source-slip test cases are present in `tests/smoke.spec.mjs`; they have not yet been run, and browser/mobile validation remains pending.
 
 
 ## Object and action tracking — Phase 5
