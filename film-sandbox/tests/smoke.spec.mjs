@@ -3724,3 +3724,13 @@ test("timeline slip refuses non-animation ranges and unchanged source offsets", 
   expect(slipTimelineItem(scene, camera, 1)).toBe(false);
   expect(slipTimelineItem(scene, actor, 0)).toBe(false);
 });
+
+
+test("timeline ripple clamps against the furthest-ending earlier range", () => {
+  const scene = { duration: 12, cameraShots: [
+    { start: 0, end: 6 }, { start: 3, end: 5 }, { start: 7, end: 9 },
+  ], actors: [], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[2];
+  expect(rippleMoveTimelineItem(scene, selected, -3)).toBe(true);
+  expect(scene.cameraShots[2]).toMatchObject({ start: 6, end: 8 });
+});
