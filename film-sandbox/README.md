@@ -185,3 +185,9 @@ Example:
 ```
 
 Predictive tracking is deterministic, local, opt-in, and does not use cloud inference or visual AI. It does not replace animation or physics, select camera shots, or override manual camera operation and manual REC.
+
+## Camera foundation audit and roadmap
+
+The existing camera system already includes timed shots, presets, Free Orbit, Chase / Side / Look-At, smart actor and prop framing, dialogue coverage, group tracking, predictive framing and manual camera performance capture. The next camera work should unify these capabilities rather than introduce a second camera engine.
+
+See [CAMERA-FOUNDATION-AUDIT-ROADMAP.md](./CAMERA-FOUNDATION-AUDIT-ROADMAP.md) for the source-level audit, identified gaps, shared camera-authority contract, implementation stages and acceptance criteria. The audit is based on the current `main` source; it does not claim the proposed movement paths, composition overlays or unified transition system are implemented.
