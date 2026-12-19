@@ -2471,6 +2471,19 @@ function initSceneEditor() {
       showToast("Could not add event: " + error.message);
     }
   };
+  for (const [inputId, outputId, formatter] of [
+    ["multi-subject-spacing", "multi-subject-spacing-value", (value) => value.toFixed(2) + " m"],
+    ["multi-subject-margin", "multi-subject-margin-value", (value) => value.toFixed(2) + "×"],
+    ["multi-subject-min", "multi-subject-min-value", (value) => value.toFixed(1) + " m"],
+    ["multi-subject-max", "multi-subject-max-value", (value) => value.toFixed(1) + " m"],
+    ["multi-subject-smoothing", "multi-subject-smoothing-value", (value) => value.toFixed(1).replace(/\\.0$/, "")],
+  ]) {
+    const input = document.querySelector("#" + inputId);
+    const output = document.querySelector("#" + outputId);
+    input.addEventListener("input", () => {
+      if (output) output.textContent = formatter(Number(input.value));
+    });
+  }
   document.querySelector("#multi-subject-apply").onclick = () => {
     try {
       const draft = readSceneDraft();
