@@ -4,7 +4,7 @@ import {
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
   moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, slipTimelineItem, createTimelineHistory,
 } from "../src/timeline-editor.js";
-import { validateAudioClip, buildWaveformPeaks } from "../src/audio-timeline.js";
+import { validateAudioClip, buildWaveformPeaks, createAudioTimelineController } from "../src/audio-timeline.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -3799,4 +3799,58 @@ test("audio waveform peaks are compact and preserve channel peaks", () => {
     getChannelData(index) { return channels[index]; },
   };
   expect(buildWaveformPeaks(buffer, 2)).toEqual([0.75, 0.5]);
+});
+
+test("audio playback follows scene time, speed scale, and seek reconciliation", () => {
+  const sources = [];
+  const context = {
+    currentTime: 0,
+    destination: { kind: "monitor" },
+    createBufferSource() {
+      const source = {
+        playbackRate: { value: 1 },
+        connect() {},
+        start(...args) { this.startArgs = args; },
+        stop() { this.stopCalls = (this.stopCalls || 0) + 1; },
+        disconnect() {},
+      };
+      sources.push(source);
+      return source;
+    },
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+        },
+        connect() {},
+        disconnect() {},
+      };
+    },
+  };
+  const controller = createAudioTimelineController(context, { kind: "recording" });
+  controller.setBuffer("asset", { duration: 10 });
+  const scene = {
+    duration: 8,
+    audioClips: [{
+      timelineId: "clip", assetId: "asset", start: 0, end: 5,
+      sourceStart: 2, sourceEnd: 8, speed: 1.5, gain: 1,
+      fadeIn: 0, fadeOut: 0, loop: false,
+    }],
+  };
+  controller.sync(scene, 1, true, 0.5);
+  expect(sources).toHaveLength(1);
+  expect(sources[0].startArgs[1]).toBe(3.5);
+  expect(sources[0].playbackRate.value).toBe(0.75);
+  context.currentTime = 0.1;
+  controller.sync(scene, 1.1, true, 0.5);
+  expect(sources).toHaveLength(1);
+  context.currentTime = 0.2;
+  controller.sync(scene, 2, true, 0.5, true);
+  expect(sources).toHaveLength(2);
+  expect(sources[0].stopCalls).toBe(1);
+  expect(sources[1].startArgs[1]).toBe(5);
+  controller.sync(scene, 2, false);
+  expect(sources[1].stopCalls).toBe(1);
+  controller.dispose();
 });
