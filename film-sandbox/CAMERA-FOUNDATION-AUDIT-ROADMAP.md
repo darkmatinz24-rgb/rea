@@ -198,3 +198,6 @@ The same Stage A implementation branch now adds a unified, additive `targetRef` 
 Target descriptors are validated as part of shot validation. Dynamic prop existence is intentionally checked at runtime because imported assets may not exist at scene-validation time. The implementation and tests are committed to PR #45; tests remain unexecuted under the implementation-only instruction.
 
 Still outstanding in Stage A: a fully explicit required/optional missing-target policy in the runtime UI, one shared camera-goal/priority arbitration contract across scripted shots and automatic tracking modes, and deterministic transition interruption/recovery semantics. The target descriptor is additive and is not yet a migration of dialogue, multi-subject or object-action cue schemas.
+
+
+The target contract now distinguishes required and optional descriptors. Required targets do not silently switch subjects when unavailable. Optional targets may fall back to the explicitly authored legacy actor target; neither path consults editor selection. Nested explicit fallback descriptors remain available when a different target is intended. This establishes target-missing semantics for the initial shot contract, but it does not yet define priority arbitration between all automatic camera systems or camera transition interruption behavior.
