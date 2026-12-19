@@ -3412,6 +3412,39 @@ test("unavailable requested rig anchor falls back to Phase 1 full-body framing",
   expect(result.status).toContain("Rig anchor unavailable");
 });
 
+test("object camera tracking follows an explicit prop and falls back only to its authored actor", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  await page.locator('[data-tab="world"]').click();
+  await page.locator("#spawn-crate").click();
+  const result = await page.evaluate(() => {
+    const d = window.__filmSandboxDebug;
+    const prop = d.importedProps.at(-1);
+    d.setCameraOverrideActive(false);
+    d.setManualRecordingActive(false);
+    d.setCameraMode("lookAt");
+    d.shot.cameraShots = [{
+      start: 0, end: 10, preset: "wide", target: "hero1",
+      objectTarget: { id: prop.id, fallbackActorId: "hero1", margin: 1.2 },
+    }];
+    d.setPlayhead(1);
+    d.updateObjectActionTrackingCamera(1);
+    const propCenter = prop.model.getWorldPosition(new d.THREE.Vector3());
+    const propError = d.controls.target.distanceTo(propCenter);
+    d.shot.cameraShots[0].objectTarget.id = "deleted-prop";
+    d.updateObjectActionTrackingCamera(1);
+    const actorBounds = d.getSmartTrackingBounds("hero1");
+    return {
+      propError,
+      fallbackError: d.controls.target.distanceTo(actorBounds.center),
+      status: document.querySelector("#status").textContent,
+    };
+  });
+  expect(result.propError).toBeLessThan(1.5);
+  expect(result.fallbackError).toBeLessThan(0.1);
+  expect(result.status).toContain("authored actor fallback");
+});
+
 test("multi-track timeline discovers camera, actor, pose, event and dialogue lanes", () => {
   const scene = {
     duration: 12,
