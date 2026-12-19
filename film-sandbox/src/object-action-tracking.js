@@ -1,11 +1,14 @@
 const ACTION_TYPES = new Set(["pickup", "handoff", "drop", "throw", "impact"]);
-const TARGET_TYPES = new Set(["actor", "prop"]);
+
+function compareIds(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 /**
  * Validate authored prop-action cues. IDs are explicit so playback and seeking
  * never depend on viewport selection or scene traversal order.
  */
-export function compareIds(a, b) {\n  return a < b ? -1 : a > b ? 1 : 0;\n}\n\nfunction validateObjectActionCues(cues, options = {}) {
+export function validateObjectActionCues(cues, options = {}) {
   if (!Array.isArray(cues)) throw new Error("objectActionCues must be an array.");
   const duration = Number(options.duration ?? Infinity);
   const actorIds = new Set(options.actorIds || []);
@@ -47,7 +50,7 @@ export function compareIds(a, b) {\n  return a < b ? -1 : a > b ? 1 : 0;\n}\n\nf
 export function resolveObjectActionCue(cues, time) {
   if (!Array.isArray(cues) || !Number.isFinite(time)) return null;
   return cues.filter((cue) => time >= cue.start && time < cue.end)
-    .sort((a, b) => b.priority - a.priority || b.start - a.start || a.id.localeCompare(b.id))[0] || null;
+    .sort((a, b) => b.priority - a.priority || b.start - a.start || compareIds(a.id, b.id))[0] || null;
 }
 
 /**
