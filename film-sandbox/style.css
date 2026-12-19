@@ -1058,3 +1058,14 @@ input:focus-visible {
 .timeline-playhead { position:absolute; z-index:4; top:25px; bottom:0; width:1px; background:#f5e27d; pointer-events:none; box-shadow:0 0 5px #f5e27d; }
 .timeline-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:8px; color:#f0c47a; font-size:10px; background:#302819; }
 @media(max-width:380px) { .timeline-editor { --timeline-label-width:88px; } .timeline-tool { min-height:32px; padding-inline:7px; } }
+
+
+/* Phase 11C stable selection and track controls */
+.timeline-lane-head { gap:4px; }
+.timeline-lane-title { flex:1; min-width:0; overflow-wrap:anywhere; }
+.timeline-track-control { flex:0 0 auto; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#1a2a3a; color:#a9bfd0; font-size:8px; font-weight:700; touch-action:manipulation; }
+.timeline-lane-hidden { display:none; }
+.timeline-clip.locked { opacity:.72; cursor:not-allowed; }
+.timeline-snap { max-width:74px; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#172738; color:#c8d6e3; font-size:9px; }
+.timeline-clip.selected { outline:2px solid #e5fff7; outline-offset:1px; }
+@media(max-width:380px) { .timeline-track-control { min-height:24px; padding:2px 4px; font-size:7px; } .timeline-snap { max-width:62px; } }
