@@ -3897,6 +3897,10 @@ function renderWorldProps() {
     empty.className = "asset-empty";
     empty.textContent = "No props yet. Import or spawn a prop.";
     list.append(empty);
+    if (shot) {
+      syncSmartTrackingControls(shot);
+      syncObjectActionCueControls(shot);
+    }
     return;
   }
   for (const prop of importedProps) {
@@ -3904,6 +3908,10 @@ function renderWorldProps() {
     item.className = "asset-item";
     item.textContent = prop.name + (prop.attachment ? " · attached" : "");
     list.append(item);
+  }
+  if (shot) {
+    syncSmartTrackingControls(shot);
+    syncObjectActionCueControls(shot);
   }
 }
 function renderAttachmentControls() {
