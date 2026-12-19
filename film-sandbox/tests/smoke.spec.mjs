@@ -3761,9 +3761,11 @@ test("audio media clips appear as stable timeline ranges and support source slip
   const track = collectTimelineTracks(scene).find((item) => item.id === "audio");
   expect(track.items[0]).toMatchObject({ collection: "audioClips", start: 2, end: 8, waveform: [0.1, 0.4, 0.8] });
   expect(slipTimelineItem(scene, track.items[0], 2)).toBe(true);
-  expect(scene.audioClips[0]).toMatchObject({ start: 2, end: 8, sourceStart: 3 });
+  expect(scene.audioClips[0]).toMatchObject({ start: 2, end: 8, sourceStart: 3, sourceEnd: 22 });
   expect(trimTimelineItem(scene, track.items[0], "start", 4)).toBe(true);
-  expect(scene.audioClips[0]).toMatchObject({ start: 4, end: 8, sourceStart: 6 });
+  expect(scene.audioClips[0]).toMatchObject({ start: 4, end: 8, sourceStart: 6, sourceEnd: 22 });
+  expect(trimTimelineItem(scene, track.items[0], "end", 6)).toBe(true);
+  expect(scene.audioClips[0].sourceEnd).toBe(9);
 });
 
 test("splitting audio clips advances the second clip source in-point", () => {
@@ -3790,6 +3792,7 @@ test("audio clip validation clamps mix controls and rejects invalid source range
   expect(validateAudioClip({ assetId: "asset", start: 1, end: 2, loop: true }, 10).loop).toBe(true);
   expect(() => validateAudioClip({ assetId: "asset", start: 3, end: 2, sourceStart: 0 }, 10)).toThrow(/bounds/);
   expect(() => validateAudioClip({ assetId: "asset", start: 1, end: 3, sourceStart: 4, sourceEnd: 2 }, 10)).toThrow(/out-point/);
+  expect(() => validateAudioClip({ start: 1, end: 3 }, 10)).toThrow(/asset ID/);
 });
 
 test("audio waveform peaks are compact and preserve channel peaks", () => {
