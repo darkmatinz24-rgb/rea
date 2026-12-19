@@ -65,7 +65,7 @@ export function collectTimelineTracks(scene) {
       kind: "range",
       start: num(item.start),
       end: num(item.end, num(item.start) + 1),
-      label: item.anim || item.name || "Animation",
+      label: (item.anim || item.name || "Animation") + (num(item.sourceStart) > 0 ? " · IN " + num(item.sourceStart).toFixed(2) + "s" : ""),
     }));
     if (clips.length) tracks.push(lane("actor:" + actor.id, "ACTOR · " + actor.id, "actor", "#42bfa1", clips));
 
