@@ -11,13 +11,14 @@ export function validateAudioClip(clip, duration = 600) {
     throw new Error("Audio clip timeline bounds are invalid.");
   if (sourceEnd != null && (!Number.isFinite(sourceEnd) || sourceEnd <= sourceStart))
     throw new Error("Audio source out-point must be after its in-point.");
+  if (typeof clip.assetId !== "string" || !clip.assetId.trim()) throw new Error("Audio clip needs a local asset ID.");
   return {
     ...clip,
     timelineId: typeof clip.timelineId === "string" && clip.timelineId ? clip.timelineId : createAudioTimelineId(),
     assetId: String(clip.assetId || ""),
     start, end, sourceStart,
     ...(sourceEnd == null ? {} : { sourceEnd }),
-    speed: clamp(Number(clip.speed) || 1, 0.25, 4),
+    speed: clamp(Number.isFinite(Number(clip.speed)) ? Number(clip.speed) : 1, 0.25, 4),
     gain: clamp(Number.isFinite(Number(clip.gain)) ? Number(clip.gain) : 1, 0, 2),
     fadeIn: clamp(Number(clip.fadeIn) || 0, 0, end - start),
     fadeOut: clamp(Number(clip.fadeOut) || 0, 0, end - start),
