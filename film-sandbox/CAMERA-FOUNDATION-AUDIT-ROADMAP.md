@@ -166,3 +166,19 @@ These are coherent implementation stages. Related work should be grouped where c
 - `film-sandbox/README.md`: documented camera modes, presets, Smart Visual Tracking, recording and current scene workflow.
 
 This audit is a source-level design baseline. Browser tests, CI, device checks and deployments have not been run.
+
+## 7. Implementation progress
+
+### Stage A — initial contract slice
+
+**PR #45** ([deterministic camera shot contract](https://github.com/darkmatinz24-rgb/rea/pull/45)) implements the first part of Stage A:
+
+- Camera shots are normalized into timeline order.
+- Invalid, overlapping and out-of-duration shot ranges are rejected.
+- Declared actor targets and the scene's default camera target are checked against scene actor IDs.
+- Camera shots are validated at initial scene load and edited-scene validation.
+- Timeline gaps hold the most recently started shot; times before the first shot use the first authored shot.
+- Preset placement and basic Chase / Side following use world-space actor transforms.
+- Focused tests have been added but have not been executed.
+
+**Still outstanding in Stage A:** a unified descriptor/resolver for actor, rig anchor, prop, group and point targets; explicit required/optional target fallback semantics; a shared camera-goal/priority contract; transition interruption and recovery behavior; and broader seek/restart regression coverage. Do not mark Stage A complete until those items are implemented and the later consolidated verification pass is authorized and completed.
