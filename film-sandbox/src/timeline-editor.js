@@ -571,6 +571,16 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
           clip.style.width = Math.max(item.kind === "point" ? 13 : 18, (end - start) * scale) + "px";
           clip.style.setProperty("--clip-color", track.color);
           clip.title = item.label + " · " + start.toFixed(2) + "s";
+          if (item.collection === "audioClips" && Array.isArray(item.waveform) && item.waveform.length) {
+            const waveform = make("span", "timeline-waveform");
+            waveform.setAttribute("aria-hidden", "true");
+            for (const peak of item.waveform.slice(0, 96)) {
+              const bar = make("i", "timeline-waveform-bar");
+              bar.style.height = Math.max(8, Math.min(100, Number(peak) * 100)) + "%";
+              waveform.append(bar);
+            }
+            clip.append(waveform);
+          }
           clip.append(make("span", "timeline-clip-label", item.label));
           if (item.kind === "range" && !trackState.locked) {
             for (const edge of ["start", "end"]) {
@@ -597,7 +607,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
             renderSelection();
             updateButtons();
             if (!trackState.locked && selected.has(item.id)) {
-              begin(event, clip, item, slipMode && item.collection === "actorClips" ? "slip" : event.target.closest(".timeline-trim")?.dataset.edge || "move");
+              begin(event, clip, item, slipMode && ["actorClips", "audioClips"].includes(item.collection) ? "slip" : event.target.closest(".timeline-trim")?.dataset.edge || "move");
             }
           };
           clip.onclick = (event) => {
