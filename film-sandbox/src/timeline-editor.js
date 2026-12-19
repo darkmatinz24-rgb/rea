@@ -488,7 +488,7 @@ export function createTimelineEditor({ root, getScene, onChange, onSeek, getPlay
       lock.setAttribute("aria-label", (trackState.locked ? "Unlock " : "Lock ") + track.label);
       lock.onclick = (event) => { event.stopPropagation(); setTrackSetting(track.id, "locked", !trackState.locked); };
       head.append(title, visibility, lock);
-      const body = make("div", "timeline-lane-body");
+      const body = make("div", "timeline-lane-body" + (trackState.hidden ? " timeline-lane-body-hidden" : ""));
       body.style.width = width + "px";
       if (!trackState.hidden) {
         for (const item of track.items) {
