@@ -13,6 +13,11 @@ import {
   validateMultiSubjectTracking,
   solveMultiSubjectComposition,
 } from "./multi-subject-composition.js";
+import {
+  validateObjectActionCues,
+  resolveObjectActionCue,
+  resolveObjectTrackingTarget,
+} from "./object-action-tracking.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -1639,6 +1644,22 @@ function validateSceneDraft(candidate) {
       duration: candidate.duration,
       actorIds: candidate.actors.map((actor) => actor?.id),
     });
+  if (candidate.objectActionCues !== undefined)
+    candidate.objectActionCues = validateObjectActionCues(candidate.objectActionCues, {
+      duration: candidate.duration,
+      actorIds: candidate.actors.map((actor) => actor?.id),
+    });
+  candidate.cameraShots = candidate.cameraShots.map((cameraShot, index) => {
+    if (cameraShot.objectTarget === undefined) return cameraShot;
+    const target = cameraShot.objectTarget;
+    if (!target || typeof target !== "object" || Array.isArray(target) ||
+        typeof target.id !== "string" || !target.id.trim())
+      throw new Error("Camera shot " + (index + 1) + " objectTarget needs a prop ID.");
+    if (target.fallbackActorId !== undefined &&
+        !candidate.actors.some((actor) => actor?.id === target.fallbackActorId))
+      throw new Error("Camera shot " + (index + 1) + " objectTarget has an unknown fallback actor.");
+    return { ...cameraShot, objectTarget: { id: target.id, ...(target.fallbackActorId ? { fallbackActorId: target.fallbackActorId } : {}) } };
+  });
   return candidate;
 }
 function renderSceneEventList(candidate) {
@@ -4859,6 +4880,45 @@ function updateDialogueCoverageCamera() {
   return false;
 }
 
+const objectTrackingBoundsCache = new WeakMap();
+function updateObjectActionTrackingCamera(dt = 1 / 60) {
+  const activeShot = scriptedCamera(playhead);
+  const cue = resolveObjectActionCue(shot?.objectActionCues, playhead);
+  const descriptor = activeShot?.objectTarget || null;
+  if (!cue && !descriptor) return false;
+  const availability = {
+    props: new Set(importedProps.map((prop) => prop.id)),
+    actors: new Set(actors.keys()),
+  };
+  const resolved = resolveObjectTrackingTarget(descriptor, cue, availability);
+  if (!resolved) {
+    const message = "Object tracking target unavailable · check the prop and fallback IDs";
+    if (status.textContent !== message) status.textContent = message;
+    return true;
+  }
+  const prop = resolved.type === "prop"
+    ? importedProps.find((item) => item.id === resolved.id)
+    : null;
+  const actor = resolved.type === "actor" ? actors.get(resolved.id) : null;
+  const target = prop || actor;
+  if (!target?.model) return true;
+  const config = {
+    margin: cue?.margin ?? descriptor?.margin ?? 1.2,
+    minDistance: cue?.minDistance ?? descriptor?.minDistance ?? 2.5,
+    maxDistance: cue?.maxDistance ?? descriptor?.maxDistance ?? 24,
+    smoothing: cue?.smoothing ?? descriptor?.smoothing ?? 5,
+  };
+  // Reuse the throttled bounds/framing path for actors and props. Prop records
+  // are stable cache keys, including while parented to a character bone.
+  updateSmartTrackingCamera(target, config, dt);
+  const message = resolved.fallback
+    ? "Object action tracking · prop unavailable, following authored actor fallback"
+    : cue
+      ? "Object action tracking · " + cue.action + " · " + resolved.type
+      : "Object tracking · selected prop";
+  if (status.textContent !== message) status.textContent = message;
+  return true;
+}
 function updateTrackingCamera(dt = 1 / 60) {
   // Manual director work, orbit input, explicit camera overrides and manual
   // performance takes always outrank authored automatic coverage.
@@ -4871,6 +4931,7 @@ function updateTrackingCamera(dt = 1 / 60) {
   )
     return;
   if (updateDialogueCoverageCamera()) return;
+  if (updateObjectActionTrackingCamera(dt)) return;
   if (trackingMode === "freeOrbit") return;
   if (updateMultiSubjectTrackingCamera(dt)) return;
   const declaredTarget =
