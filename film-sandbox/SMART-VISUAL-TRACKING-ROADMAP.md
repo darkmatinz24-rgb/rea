@@ -239,6 +239,8 @@ Frame two or more declared subjects as a coherent composition.
 
 **Status:** Core implementation integrated on `main`; browser regression verification is pending.
 
+**Dependencies:** Stable shared target identity, bounded motion history, and reliable camera transitions. Phases 1–5 provide the camera authority and target inputs used here.
+
 **Implemented on main:**
 - Added `src/object-action-tracking.js` with strict cue validation, start-inclusive/end-exclusive resolution, deterministic priority and ID tie-breaking, and explicit prop/actor fallback resolution.
 - Added per-shot `objectTarget` descriptors and root-level `objectActionCues[]` scene data. Cue types are pickup, handoff, drop, throw, and impact; handoffs require an explicit receiving actor.
