@@ -997,7 +997,7 @@ function renderAudioAssetSelect() {
 async function importAudioMedia(file) {
   if (!file) return;
   if (!file.type.startsWith("audio/")) throw new Error("Choose a supported audio file.");
-  if (file.size > 40 * 1024 * 1024) throw new Error("Audio files must be 40 MB or smaller.");
+  if (file.size > 20 * 1024 * 1024) throw new Error("Audio files must be 20 MB or smaller.");
   await audio.resume();
   const id = globalThis.crypto?.randomUUID?.() || "audio-asset-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   const asset = { id, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() };
@@ -2385,6 +2385,7 @@ function activateScene(candidate) {
   status.textContent = "Scene applied · " + (shot.name || "Untitled Scene");
   writeSceneDraft(shot);
   timelineEditor?.setScene();
+  renderAudioClipSelect();
 }
 function refreshSceneLibrary() {
   const select = document.querySelector("#scene-library");
@@ -2443,6 +2444,7 @@ function initSceneEditor() {
       }
       playhead = Math.min(playhead, shot.duration);
       writeSceneDraft(shot);
+      renderAudioClipSelect();
       applyTime(playhead, true);
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);
