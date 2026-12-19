@@ -13,6 +13,49 @@ import {
   validateMultiSubjectTracking,
   solveMultiSubjectComposition,
 } from "../src/multi-subject-composition.js";
+import {
+  validateObjectActionCues,
+  resolveObjectActionCue,
+  resolveObjectTrackingTarget,
+} from "../src/object-action-tracking.js";
+
+
+test("object action cues validate explicit prop/actor IDs and deterministic intervals", () => {
+  const cues = validateObjectActionCues([
+    { id: "throw-1", action: "throw", start: 2, end: 4, actorId: "hero1", propId: "ball", priority: 2 },
+    { id: "handoff-1", action: "handoff", start: 1, end: 3, actorId: "hero1", toActorId: "enemy1", propId: "ball" },
+  ], { duration: 8, actorIds: ["hero1", "enemy1"] });
+  expect(cues.map((cue) => cue.id)).toEqual(["handoff-1", "throw-1"]);
+  expect(() => validateObjectActionCues([
+    { id: "bad", action: "pickup", start: 0, end: 2, actorId: "missing", propId: "ball" },
+  ], { duration: 8, actorIds: ["hero1"] })).toThrow(/unknown actor ID/);
+  expect(() => validateObjectActionCues([
+    { id: "bad", action: "handoff", start: 0, end: 2, actorId: "hero1", toActorId: "hero1", propId: "ball" },
+  ], { duration: 8, actorIds: ["hero1"] })).toThrow(/different valid toActorId/);
+});
+
+test("object action cue resolution is seek-safe and priority-stable", () => {
+  const cues = validateObjectActionCues([
+    { id: "low", action: "pickup", start: 1, end: 4, actorId: "hero1", propId: "ball", priority: 1 },
+    { id: "high", action: "handoff", start: 2, end: 3, actorId: "hero1", toActorId: "enemy1", propId: "ball", priority: 5 },
+  ], { duration: 8, actorIds: ["hero1", "enemy1"] });
+  expect(resolveObjectActionCue(cues, 1).id).toBe("low");
+  expect(resolveObjectActionCue(cues, 2.5).id).toBe("high");
+  expect(resolveObjectActionCue(cues, 3).id).toBe("low");
+  expect(resolveObjectActionCue(cues, 4)).toBeNull();
+});
+
+test("object target resolver follows props and uses only explicit actor fallbacks", () => {
+  const availability = { props: new Set(["ball"]), actors: new Set(["hero1", "enemy1"]) };
+  expect(resolveObjectTrackingTarget({ id: "ball", fallbackActorId: "hero1" }, null, availability))
+    .toEqual({ type: "prop", id: "ball", fallback: false });
+  expect(resolveObjectTrackingTarget({ id: "missing", fallbackActorId: "hero1" }, null, availability))
+    .toEqual({ type: "actor", id: "hero1", fallback: true });
+  expect(resolveObjectTrackingTarget({ id: "missing" }, null, availability)).toBeNull();
+  expect(resolveObjectTrackingTarget(null, {
+    action: "handoff", propId: "missing", actorId: "hero1", toActorId: "enemy1",
+  }, availability)).toEqual({ type: "actor", id: "enemy1", fallback: true });
+});
 
 test("multi-subject tracking validates explicit actor IDs and bounded composition settings", () => {
   const valid = validateMultiSubjectTracking(
