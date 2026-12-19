@@ -1797,6 +1797,22 @@ function syncSmartTrackingControls(candidate) {
       : 0;
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
+  const objectProp = document.querySelector("#object-tracking-prop");
+  const objectFallback = document.querySelector("#object-tracking-fallback");
+  if (objectProp) {
+    const previousProp = entry?.objectTarget?.id || "";
+    objectProp.replaceChildren(new Option("Use actor target", ""));
+    for (const prop of importedProps)
+      objectProp.add(new Option(prop.name || prop.id, prop.id));
+    objectProp.value = previousProp;
+  }
+  if (objectFallback) {
+    const previousFallback = entry?.objectTarget?.fallbackActorId || "";
+    objectFallback.replaceChildren(new Option("No fallback", ""));
+    for (const actor of actors.values())
+      objectFallback.add(new Option(actor.def.label || actor.def.id, actor.def.id));
+    objectFallback.value = previousFallback;
+  }
   const raw = entry?.smartTracking;
   const config = raw && typeof raw === "object" ? raw : {};
   const enabled =
@@ -2055,6 +2071,28 @@ function updateSmartTrackingDraft() {
     showToast("Smart tracking could not be updated: " + error.message);
   }
 }
+function updateObjectTrackingDraft() {
+  try {
+    const draft = readSceneDraft();
+    const index = Number(document.querySelector("#smart-tracking-shot").value);
+    const entry = draft.cameraShots[index];
+    if (!entry) throw new Error("Choose a camera shot first.");
+    const propId = document.querySelector("#object-tracking-prop").value;
+    const fallbackActorId = document.querySelector("#object-tracking-fallback").value;
+    if (!propId) delete entry.objectTarget;
+    else entry.objectTarget = {
+      id: propId,
+      ...(fallbackActorId ? { fallbackActorId } : {}),
+    };
+    document.querySelector("#scene-json").value = JSON.stringify(draft, null, 2);
+    syncSmartTrackingControls(draft);
+    status.textContent = propId
+      ? "Object target added to camera shot · apply to preview"
+      : "Object target cleared · apply to preview";
+  } catch (error) {
+    showToast("Object target could not be updated: " + error.message);
+  }
+}
 function writeSceneDraft(candidate) {
   document.querySelector("#scene-name").value =
     candidate.name || "Untitled Scene";
@@ -2180,6 +2218,8 @@ function initSceneEditor() {
     removeSelectedDialogueCue;
   document.querySelector("#smart-tracking-enabled").onchange =
     updateSmartTrackingDraft;
+  document.querySelector("#object-tracking-apply").onclick =
+    updateObjectTrackingDraft;
   document.querySelector("#smart-tracking-anchor").onchange =
     updateSmartTrackingDraft;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
