@@ -230,6 +230,32 @@
               <button id="object-tracking-apply" class="secondary-button" type="button">Apply Object Target</button>
               <small class="hint-text">Tracks an explicitly selected prop, including attached or physics-driven movement. If the prop is deleted, only the selected fallback actor is used.</small>
             </div>
+            <div class="control-subsection" id="object-action-cue-editor">
+              <div class="section-title"><strong>OBJECT ACTION CUES</strong><span>AUTHORED PROP ACTIONS</span></div>
+              <label class="field-label" for="object-action-action">ACTION</label>
+              <select id="object-action-action" class="studio-select">
+                <option value="pickup">Pickup</option>
+                <option value="handoff">Handoff</option>
+                <option value="drop">Drop</option>
+                <option value="throw">Throw</option>
+                <option value="impact">Impact</option>
+              </select>
+              <label class="field-label" for="object-action-actor">ACTOR / HANDOFF FROM</label>
+              <select id="object-action-actor" class="studio-select"></select>
+              <label class="field-label" for="object-action-receiver">HANDOFF TO (HANDOFF ONLY)</label>
+              <select id="object-action-receiver" class="studio-select"><option value="">Not applicable</option></select>
+              <label class="field-label" for="object-action-prop">PROP</label>
+              <select id="object-action-prop" class="studio-select"></select>
+              <div class="transform-fields">
+                <label>START · SEC<input id="object-action-start" class="studio-input" type="number" min="0" step="0.1" value="1" /></label>
+                <label>END · SEC<input id="object-action-end" class="studio-input" type="number" min="0.1" step="0.1" value="2" /></label>
+              </div>
+              <label class="field-label" for="object-action-priority">PRIORITY · -100 TO 100</label>
+              <input id="object-action-priority" class="studio-input" type="number" min="-100" max="100" step="1" value="0" />
+              <button id="object-action-add" class="secondary-button" type="button">＋ Add Object Action Cue</button>
+              <div id="object-action-cue-list" class="scene-event-list"></div>
+              <small class="hint-text">Cues are timeline-based and deterministic when seeking or replaying. During an active cue the camera tracks its explicit prop ID; a deleted prop falls back to the cue actor (or handoff receiver). No visual AI inference is used.</small>
+            </div>
             <div id="smart-tracking-fields">
               <label class="field-label" for="smart-tracking-anchor"
                 >FRAMING TARGET</label
