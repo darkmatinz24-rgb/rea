@@ -3489,6 +3489,46 @@ test("object action cue editor writes validated pickup and handoff cues into the
   });
 });
 
+test("predictive camera tracking leads a moving actor and resets after timeline seeks", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  const result = await page.evaluate(async () => {
+    const d = window.__filmSandboxDebug;
+    const actor = d.actors.get("hero1");
+    const original = actor.model.position.clone();
+    d.setCameraOverrideActive(false);
+    d.setManualRecordingActive(false);
+    d.predictiveMotionTracker.reset();
+    const config = {
+      margin: 1.2, minDistance: 2.5, maxDistance: 24, smoothing: 12,
+      predictiveMotion: { enabled: true, horizon: 0.5, strength: 1 },
+    };
+    d.updateSmartTrackingCamera(actor, config, 1);
+    const before = d.getSmartTrackingBounds("hero1").center.clone();
+    d.moveActorTo("hero1", [original.x + 0.3, original.y, original.z]);
+    await new Promise((resolve) => setTimeout(resolve, 110));
+    d.updateSmartTrackingCamera(actor, config, 1);
+    const actual = d.getSmartTrackingBounds("hero1").center.clone();
+    const predictedLead = d.controls.target.x - actual.x;
+    d.setPlayhead(0);
+    d.predictiveMotionTracker.reset(actor);
+    d.updateSmartTrackingCamera(actor, config, 1);
+    const resetTarget = d.controls.target.x;
+    d.moveActorTo("hero1", [original.x, original.y, original.z]);
+    d.predictiveMotionTracker.reset();
+    d.updateSmartTrackingCamera(actor, config, 1);
+    d.moveActorTo("hero1", [original.x + 0.2, original.y, original.z]);
+    await new Promise((resolve) => setTimeout(resolve, 110));
+    d.updateSmartTrackingCamera(actor, config, 1);
+    const afterSeekLead = d.controls.target.x - d.getSmartTrackingBounds("hero1").center.x;
+    d.moveActorTo("hero1", original.toArray());
+    return { before: before.x, predictedLead, resetTarget, afterSeekLead };
+  });
+  expect(result.predictedLead).toBeGreaterThan(0.05);
+  expect(result.predictedLead).toBeLessThan(1.5);
+  expect(Math.abs(result.afterSeekLead)).toBeLessThan(1.5);
+});
+
 test("object camera tracking follows an explicit prop and falls back only to its authored actor", async ({ page }) => {
   await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
