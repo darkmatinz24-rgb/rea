@@ -344,3 +344,10 @@ The current proxy is intentionally coarse. Surface-distance reach, proxy calibra
 The interaction acquisition check now measures distance from the hand anchor to the nearest point on the prop's current axis-aligned collider bounds, rather than distance to the prop body's center. Once a pickup or handoff succeeds, the contact gate is not re-applied on every held frame; this prevents an already-held prop from becoming blocked merely because the actor's broad capsule sensor no longer overlaps it. A blocked handoff continues to retain the original holder.
 
 Impact records are timestamped against accumulated fixed simulation time and remain in the bounded physics event queue until a consumer drains them. The render loop no longer discards those records before a VFX/audio consumer can inspect them.
+
+
+### Delivery A — physics checkpoint foundation
+
+The physics runtime now exposes a versioned checkpoint contract for the existing Rapier world. A checkpoint captures fixed-step simulation time and accumulator, gravity, and a stable ID-sorted state for every registered prop: translation, rotation, linear/angular velocity, attached/kinematic ownership mode and sleeping state. Restore validates the complete prop set and all numeric fields before mutating the world, then restores bodies, clears stale contact/impact queues and synchronizes rendered prop transforms.
+
+A bounded in-memory ring retains the latest 24 explicitly captured checkpoints. The API can restore the nearest retained checkpoint at or before a requested time and advance the world in bounded fixed-step batches (maximum 3,600 steps per call). This is a reusable physics primitive, not yet a completed timeline seek implementation: the caller must reapply authored interaction/animation events in chronological order while replaying, and no cross-browser/device bitwise determinism is claimed. Checkpoints are session-memory only and are cleared when physics is enabled/disabled or reset; persistence and automatic checkpoint cadence remain outstanding.

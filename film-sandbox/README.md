@@ -384,3 +384,10 @@ Pickup and handoff now have a two-part gate: Rapier must report actor-prop overl
 Actor proxies are registered when physics is enabled, updated from the existing actor collision bounds, and removed when an actor is removed. This remains a coarse capsule proxy derived from the character bounds—not a per-bone or per-vertex collision rig. Contact data is produced by Rapier sensor overlap events, not by the camera cue system.
 
 **Remaining limitations:** proxy bounds are coarse and should be calibrated across varied character proportions; the reach gate currently measures hand-to-prop-collider-surface distance rather than nearest collider surface; event-driven impact records are exposed but not yet connected to a polished impact/VFX timeline editor. Deterministic arbitrary-time physics reconstruction and full Android performance acceptance remain outstanding.
+
+
+### Physics rewind foundation
+
+The Rapier runtime now provides versioned, bounded in-memory physics checkpoints. Each checkpoint records all registered prop transforms, velocities, attachment/sleep state, gravity and fixed-step simulation time. Restore rejects mismatched prop sets or invalid state before changing the world, clears stale contact/impact queues, and updates the visible meshes. The runtime retains up to 24 checkpoints and exposes nearest-checkpoint restore plus bounded fixed-step advancement.
+
+This is the physics foundation for timeline reconstruction, not a claim that arbitrary timeline seeking is complete. Timeline orchestration still needs to replay authored interaction and animation events in chronological order between the selected checkpoint and target time. Checkpoints are currently session-memory only; cross-device deterministic physics and Android acceptance are not claimed.

@@ -430,10 +430,7 @@ export async function createPhysicsSystem() {
     );
     let count = 0;
     while (accumulator >= FIXED_STEP && count < MAX_SUBSTEPS) {
-      world.timestep = FIXED_STEP;
-      world.step(eventQueue);
-      simulationTime += FIXED_STEP;
-      processCollisionEvents();
+      fixedStepOnce();
       accumulator -= FIXED_STEP;
       count++;
     }
@@ -448,6 +445,119 @@ export async function createPhysicsSystem() {
     }
   }
 
+  const PHYSICS_CHECKPOINT_VERSION = 1;
+  const MAX_CHECKPOINTS = 24;
+  const checkpoints = [];
+
+  function fixedStepOnce() {
+    world.timestep = FIXED_STEP;
+    world.step(eventQueue);
+    simulationTime += FIXED_STEP;
+    processCollisionEvents();
+  }
+
+  function syncAllVisuals() {
+    for (const record of bodies.values()) {
+      syncVisual(record);
+      record.savedSleeping = record.body.isSleeping();
+    }
+  }
+
+  function captureCheckpoint() {
+    const props = [...bodies.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, record]) => {
+      const t = record.body.translation();
+      const q = record.body.rotation();
+      const v = record.body.linvel();
+      const w = record.body.angvel();
+      return {
+        id,
+        translation: { x: t.x, y: t.y, z: t.z },
+        rotation: { x: q.x, y: q.y, z: q.z, w: q.w },
+        linearVelocity: { x: v.x, y: v.y, z: v.z },
+        angularVelocity: { x: w.x, y: w.y, z: w.z },
+        attached: !!record.attached,
+        sleeping: record.body.isSleeping(),
+      };
+    });
+    const checkpoint = {
+      schemaVersion: PHYSICS_CHECKPOINT_VERSION,
+      simulationTime,
+      accumulator,
+      gravity: { x: world.gravity.x, y: world.gravity.y, z: world.gravity.z },
+      props,
+    };
+    checkpoints.push(checkpoint);
+    if (checkpoints.length > MAX_CHECKPOINTS) checkpoints.shift();
+    return JSON.parse(JSON.stringify(checkpoint));
+  }
+
+  function restoreCheckpoint(checkpoint) {
+    if (!checkpoint || checkpoint.schemaVersion !== PHYSICS_CHECKPOINT_VERSION ||
+        !Number.isFinite(checkpoint.simulationTime) || checkpoint.simulationTime < 0 ||
+        !Number.isFinite(checkpoint.accumulator) || checkpoint.accumulator < 0 ||
+        checkpoint.accumulator >= FIXED_STEP ||
+        !checkpoint.gravity || ![checkpoint.gravity.x, checkpoint.gravity.y, checkpoint.gravity.z].every(Number.isFinite) ||
+        !Array.isArray(checkpoint.props)) return false;
+    const ids = checkpoint.props.map((item) => item?.id);
+    if (ids.some((id) => typeof id !== "string") ||
+        new Set(ids).size !== ids.length || ids.length !== bodies.size ||
+        [...bodies.keys()].some((id) => !ids.includes(id))) return false;
+    for (const state of checkpoint.props) {
+      const vectors = [state.translation, state.rotation, state.linearVelocity, state.angularVelocity];
+      if (vectors.some((value) => !value || Object.values(value).some((number) => !Number.isFinite(number)))) return false;
+      if (typeof state.attached !== "boolean" || typeof state.sleeping !== "boolean") return false;
+    }
+    for (const state of checkpoint.props) {
+      const record = bodies.get(state.id);
+      const type = record.settings.type === "fixed"
+        ? RAPIER.RigidBodyType.Fixed
+        : state.attached ? RAPIER.RigidBodyType.KinematicPositionBased : RAPIER.RigidBodyType.Dynamic;
+      record.body.setBodyType(type, true);
+      record.attached = state.attached;
+      record.body.setTranslation(state.translation, true);
+      record.body.setRotation(state.rotation, true);
+      record.body.setLinvel(state.linearVelocity, true);
+      record.body.setAngvel(state.angularVelocity, true);
+      if (state.sleeping) record.body.sleep();
+      else record.body.wakeUp();
+      record.savedSleeping = state.sleeping;
+    }
+    world.gravity = { ...checkpoint.gravity };
+    simulationTime = checkpoint.simulationTime;
+    accumulator = checkpoint.accumulator;
+    impactEvents.length = 0;
+    for (const contacts of actorPropContacts.values()) contacts.clear();
+    eventQueue.drainCollisionEvents(() => {});
+    syncAllVisuals();
+    return true;
+  }
+
+  function restoreNearestCheckpoint(targetTime) {
+    if (!Number.isFinite(targetTime) || targetTime < 0) return null;
+    const checkpoint = [...checkpoints].reverse().find((item) => item.simulationTime <= targetTime);
+    if (!checkpoint || !restoreCheckpoint(checkpoint)) return null;
+    return JSON.parse(JSON.stringify(checkpoint));
+  }
+
+  function advanceFixedSteps(stepCount) {
+    if (!enabled || !Number.isInteger(stepCount) || stepCount < 0 || stepCount > 3600) return false;
+    accumulator = 0;
+    for (let i = 0; i < stepCount; i++) fixedStepOnce();
+    syncAllVisuals();
+    return true;
+  }
+
+  function getCheckpointInfo() {
+    return {
+      schemaVersion: PHYSICS_CHECKPOINT_VERSION,
+      count: checkpoints.length,
+      capacity: MAX_CHECKPOINTS,
+      oldestTime: checkpoints[0]?.simulationTime ?? null,
+      newestTime: checkpoints.at(-1)?.simulationTime ?? null,
+      fixedStep: FIXED_STEP,
+    };
+  }
+
   function setGravity(value) {
     const gravity = clamp(value, 0, 30);
     world.gravity = { x: 0, y: -gravity, z: 0 };
@@ -460,6 +570,8 @@ export async function createPhysicsSystem() {
     accumulator = 0;
     simulationTime = 0;
     impactEvents.length = 0;
+    checkpoints.length = 0;
+    actorPropContacts.forEach((contacts) => contacts.clear());
     lastTimeScale = 1;
   }
 
@@ -483,6 +595,11 @@ export async function createPhysicsSystem() {
     isActorTouchingProp,
     getPropPosition,
     drainImpactEvents,
+    captureCheckpoint,
+    restoreCheckpoint,
+    restoreNearestCheckpoint,
+    advanceFixedSteps,
+    getCheckpointInfo,
     updateProp,
     updateSettings,
     resetProp,
