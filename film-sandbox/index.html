@@ -359,8 +359,21 @@
                 placeholder="hero1, enemy1, friend1"
               ></textarea>
               <small class="hint-text"
-                >All listed actors are required. The first actor has highest
-                framing priority. Use IDs from the Actors panel.</small
+                >These actors are required. Earlier IDs receive higher framing
+                priority. Use IDs from the Actors panel.</small
+              >
+              <label class="field-label" for="multi-subject-optional-actors"
+                >OPTIONAL ACTOR IDS · COMMA SEPARATED</label
+              >
+              <textarea
+                id="multi-subject-optional-actors"
+                class="studio-input"
+                rows="2"
+                placeholder="friend1, extra1"
+              ></textarea>
+              <small class="hint-text"
+                >Optional actors join the composition when available but do not
+                trigger a required-subject warning when missing.</small
               >
               <div class="range-head">
                 <strong>GROUP SPACING</strong
@@ -385,6 +398,30 @@
                 max="2.5"
                 step="0.05"
                 value="1.2"
+              />
+              <div class="range-head">
+                <strong>MINIMUM CAMERA DISTANCE</strong
+                ><output id="multi-subject-min-value">2.5 m</output>
+              </div>
+              <input
+                id="multi-subject-min"
+                type="range"
+                min="1"
+                max="30"
+                step="0.5"
+                value="2.5"
+              />
+              <div class="range-head">
+                <strong>FOLLOW SMOOTHING</strong
+                ><output id="multi-subject-smoothing-value">5</output>
+              </div>
+              <input
+                id="multi-subject-smoothing"
+                type="range"
+                min="1"
+                max="12"
+                step="0.5"
+                value="5"
               />
               <div class="range-head">
                 <strong>MAXIMUM CAMERA DISTANCE</strong

@@ -1894,6 +1894,36 @@ function syncSmartTrackingControls(candidate) {
             : value.toFixed(1).replace(/\.0$/, "");
     }
   }
+  const group = entry?.multiSubjectTracking || {};
+  const groupSubjects = Array.isArray(group.subjects) ? group.subjects : [];
+  const requiredGroupIds = groupSubjects
+    .filter((subject) => subject.required !== false)
+    .map((subject) => subject.actorId);
+  const optionalGroupIds = groupSubjects
+    .filter((subject) => subject.required === false)
+    .map((subject) => subject.actorId);
+  document.querySelector("#multi-subject-actors").value = requiredGroupIds.join(", ");
+  document.querySelector("#multi-subject-optional-actors").value = optionalGroupIds.join(", ");
+  const groupValues = {
+    spacing: Number(group.spacing ?? 0.35),
+    margin: Number(group.margin ?? 1.2),
+    min: Number(group.minDistance ?? 2.5),
+    max: Number(group.maxDistance ?? 24),
+    smoothing: Number(group.smoothing ?? 5),
+  };
+  for (const [key, value] of Object.entries(groupValues)) {
+    const input = document.querySelector("#multi-subject-" + key);
+    if (input) input.value = String(value);
+    const output = document.querySelector("#multi-subject-" + key + "-value");
+    if (output) {
+      output.textContent =
+        key === "margin"
+          ? value.toFixed(2) + "×"
+          : key === "smoothing"
+            ? value.toFixed(1).replace(/\\.0$/, "")
+            : value.toFixed(1) + " m";
+    }
+  }
   const disabled = !enabled || !entry;
   document.querySelectorAll("#smart-tracking-fields input").forEach((input) => {
     input.disabled = disabled;
@@ -2441,6 +2471,19 @@ function initSceneEditor() {
       showToast("Could not add event: " + error.message);
     }
   };
+  for (const [inputId, outputId, formatter] of [
+    ["multi-subject-spacing", "multi-subject-spacing-value", (value) => value.toFixed(2) + " m"],
+    ["multi-subject-margin", "multi-subject-margin-value", (value) => value.toFixed(2) + "×"],
+    ["multi-subject-min", "multi-subject-min-value", (value) => value.toFixed(1) + " m"],
+    ["multi-subject-max", "multi-subject-max-value", (value) => value.toFixed(1) + " m"],
+    ["multi-subject-smoothing", "multi-subject-smoothing-value", (value) => value.toFixed(1).replace(/\\.0$/, "")],
+  ]) {
+    const input = document.querySelector("#" + inputId);
+    const output = document.querySelector("#" + outputId);
+    input.addEventListener("input", () => {
+      if (output) output.textContent = formatter(Number(input.value));
+    });
+  }
   document.querySelector("#multi-subject-apply").onclick = () => {
     try {
       const draft = readSceneDraft();
@@ -2449,28 +2492,45 @@ function initSceneEditor() {
       );
       if (!Number.isInteger(shotIndex) || !draft.cameraShots[shotIndex])
         throw new Error("Choose a camera shot first.");
-      const actorIds = document
+      const requiredActorIds = document
         .querySelector("#multi-subject-actors")
         .value.split(",")
         .map((id) => id.trim())
         .filter(Boolean);
+      const optionalActorIds = document
+        .querySelector("#multi-subject-optional-actors")
+        .value.split(",")
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const subjects = [
+        ...requiredActorIds.map((actorId, index) => ({
+          actorId,
+          required: true,
+          priority: Math.max(51, 100 - index),
+        })),
+        ...optionalActorIds.map((actorId, index) => ({
+          actorId,
+          required: false,
+          priority: Math.max(0, 50 - index),
+        })),
+      ];
       const config = validateMultiSubjectTracking(
         {
           enabled: true,
-          subjects: actorIds.map((actorId, index) => ({
-            actorId,
-            required: true,
-            priority: Math.max(0, 100 - index),
-          })),
+          subjects,
           spacing: Number(
             document.querySelector("#multi-subject-spacing").value,
           ),
           margin: Number(document.querySelector("#multi-subject-margin").value),
-          minDistance: 2.5,
+          minDistance: Number(
+            document.querySelector("#multi-subject-min").value,
+          ),
           maxDistance: Number(
             document.querySelector("#multi-subject-max").value,
           ),
-          smoothing: 5,
+          smoothing: Number(
+            document.querySelector("#multi-subject-smoothing").value,
+          ),
         },
         draft.actors.map((actor) => actor?.id),
       );
@@ -4790,7 +4850,9 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
     config.subjects.length +
     " subjects";
   if (composition.missingRequiredIds.length)
-    message += " · unavailable: " + composition.missingRequiredIds.join(", ");
+    message += " · required unavailable: " + composition.missingRequiredIds.join(", ");
+  if (composition.missingOptionalIds.length)
+    message += " · optional unavailable: " + composition.missingOptionalIds.join(", ");
   if (requestedDistance > maxDistance)
     message += " · max distance reached; full group cannot fit";
   if (status.textContent !== message) status.textContent = message;

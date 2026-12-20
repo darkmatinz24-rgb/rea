@@ -24,6 +24,57 @@ import {
 } from "../src/predictive-motion-tracking.js";
 
 
+test("multi-subject composition balances the full group envelope and distinguishes optional actors", () => {
+  const config = validateMultiSubjectTracking(
+    {
+      enabled: true,
+      subjects: [
+        { actorId: "hero", required: true, priority: 100 },
+        { actorId: "ally", required: true, priority: 90 },
+        { actorId: "extra", required: false, priority: 40 },
+      ],
+      spacing: 0.5,
+      minDistance: 3,
+      maxDistance: 30,
+      smoothing: 6,
+    },
+    ["hero", "ally", "extra"],
+  );
+  expect(config.subjects[2].required).toBe(false);
+  const composition = solveMultiSubjectComposition(
+    [
+      { actorId: "hero", center: { x: -2, y: 0, z: 0 }, radius: 1, priority: 100 },
+      { actorId: "ally", center: { x: 2, y: 0, z: 0 }, radius: 1, priority: 90 },
+    ],
+    config,
+  );
+  expect(composition.center.x).toBe(0);
+  expect(composition.radius).toBeCloseTo(3.5, 5);
+  expect(composition.missingRequiredIds).toEqual([]);
+  expect(composition.missingOptionalIds).toEqual(["extra"]);
+});
+
+test("multi-subject composition uses the complete outer envelope for uneven groups", () => {
+  const composition = solveMultiSubjectComposition(
+    [
+      { actorId: "a", center: { x: 0, y: 0, z: 0 }, radius: 1, priority: 100 },
+      { actorId: "b", center: { x: 2, y: 0, z: 0 }, radius: 1, priority: 90 },
+      { actorId: "c", center: { x: 10, y: 0, z: 0 }, radius: 1, priority: 80 },
+    ],
+    { spacing: 0 },
+  );
+  expect(composition.center.x).toBe(5);
+  expect(composition.radius).toBeCloseTo(6, 5);
+  for (const subject of [
+    { x: 0, radius: 1 },
+    { x: 2, radius: 1 },
+    { x: 10, radius: 1 },
+  ]) {
+    expect(Math.abs(subject.x - composition.center.x) + subject.radius)
+      .toBeLessThanOrEqual(composition.radius);
+  }
+});
+
 test("object action cues validate explicit prop/actor IDs and deterministic intervals", () => {
   const cues = validateObjectActionCues([
     { id: "throw-1", action: "throw", start: 2, end: 4, actorId: "hero1", propId: "ball", priority: 2 },
@@ -302,7 +353,7 @@ test("multi-subject camera frames declared actors, degrades to remaining actors 
   expect(result.bothError).toBeLessThan(0.15);
   expect(result.manualRecDelta).toBeLessThan(0.001);
   expect(result.remainingError).toBeLessThan(0.15);
-  expect(result.missingMessage).toContain("unavailable: " + result.enemyId);
+  expect(result.missingMessage).toContain("required unavailable: " + result.enemyId);
   expect(result.constrainedMessage).toContain("max distance reached");
   expect(result.narrowAspectSupported).toBe(true);
 });

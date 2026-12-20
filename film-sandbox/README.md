@@ -100,16 +100,27 @@ Phase 3 adds optional authored `dialogueCues[]` scene data, strict actor-referen
 
 Phase 4 adds an optional `multiSubjectTracking` object to an individual
 `cameraShots[]` entry. Configure it in the Scenes panel by selecting a shot,
-entering 2–8 comma-separated actor IDs, adjusting group spacing, framing margin,
-and maximum camera distance, then choosing **Apply Group Tracking to Selected
-Shot** followed by **Apply & Preview**. The first actor has the highest framing
-priority; all available declared actors contribute to the group frame. Missing
-required actors are skipped without losing the remaining group and are reported
-in the status line. If the group cannot fit at the maximum distance, the camera
-stops at that limit, biases framing modestly toward the highest-priority
-available actor, and reports the constraint rather than zooming out
-indefinitely. Camera control, Director Mode, and manual REC remain higher
-priority.
+entering 2–8 required actor IDs and any optional actor IDs, adjusting group
+spacing, framing margin, minimum/maximum camera distance, and follow smoothing,
+then choosing **Apply Group Tracking to Selected Shot** followed by **Apply &
+Preview**. Earlier IDs receive higher priority; required subjects are ranked
+above optional subjects. Available optional actors join the group composition,
+but their absence does not count as a required-target failure. The solver
+centres the complete outer bounds envelope of the group, so unevenly spaced
+actors do not pull the framing centre toward a dense cluster. Missing required
+actors are skipped without losing the remaining group and are reported
+separately from missing optional actors. If the group cannot fit at the maximum
+distance, the camera stops at that limit, biases framing modestly toward the
+highest-priority available actor, and reports the constraint rather than
+zooming out indefinitely. Switching shots restores that shot's authored group
+settings in the editor. Camera control, Director Mode, and manual REC remain
+higher priority.
+
+The Phase 4 completion implementation extends the existing `main` foundation
+on a dedicated branch; it does not copy or depend on PR #39. New regression
+coverage has been authored for uneven group layouts and optional-subject
+degradation. Verification is deferred to the later consolidated `main` pass;
+these tests have not yet been run.
 
 ## Visual multi-track timeline editor
 
