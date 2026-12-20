@@ -119,14 +119,27 @@ function makeMeshGeometry(meshDocument) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   const layers = Array.isArray(meshDocument.attributes) ? meshDocument.attributes : [];
+  const edgeAttributeLayers = [];
+  const cornerCount = meshDocument.faces.reduce((sum, face) =>
+    sum + face.outerLoop.length + (face.holes || []).reduce((n, hole) => n + hole.length, 0), 0);
+  const faceCount = meshDocument.faces.length;
   for (const layer of layers) {
-    if (!layer || !ArrayBuffer.isView(layer.data) || !Number.isInteger(layer.itemSize) || layer.itemSize < 1 || layer.itemSize > 16) continue;
-    if (layer.domain !== "vertex" && layer.domain !== "corner") continue;
-    const sourceMap = layer.domain === "vertex" ? sourceVertices : sourceCorners;
-    if (layer.data.length !== (layer.domain === "vertex" ? vertexCount : meshDocument.faces.reduce((sum, face) => sum + face.outerLoop.length + (face.holes || []).reduce((n, hole) => n + hole.length, 0), 0)) * layer.itemSize) {
+    if (!layer || !ArrayBuffer.isView(layer.data) || !Number.isInteger(layer.itemSize) || layer.itemSize < 1 || layer.itemSize > 16) {
+      throw new Error("SLI mesh attribute metadata is invalid.");
+    }
+    if (layer.domain === "edge") {
+      edgeAttributeLayers.push({ name: layer.name, itemSize: layer.itemSize, semantic: layer.semantic || "custom" });
+      continue;
+    }
+    if (!["vertex", "corner", "face"].includes(layer.domain)) {
+      throw new Error("SLI mesh attribute domain is unsupported.");
+    }
+    const domainCount = layer.domain === "vertex" ? vertexCount : layer.domain === "face" ? faceCount : cornerCount;
+    if (layer.data.length !== domainCount * layer.itemSize) {
       throw new Error("SLI render attribute length does not match its declared domain.");
     }
     assertFiniteArray(layer.data, "SLI mesh attribute " + layer.name);
+    const sourceMap = layer.domain === "vertex" ? sourceVertices : layer.domain === "face" ? sourceFaces : sourceCorners;
     const Ctor = layer.data.constructor;
     const output = new Ctor(sourceMap.length * layer.itemSize);
     for (let i = 0; i < sourceMap.length; i += 1) {
@@ -135,8 +148,12 @@ function makeMeshGeometry(meshDocument) {
         output[i * layer.itemSize + component] = layer.data[sourceOffset + component];
       }
     }
-    geometry.setAttribute(layer.name, new THREE.BufferAttribute(output, layer.itemSize, Boolean(layer.normalized)));
+    const semanticNames = { normal: "normal", tangent: "tangent", uv: "uv", color: "color" };
+    const attributeName = semanticNames[layer.semantic] || layer.name;
+    if (geometry.getAttribute(attributeName)) throw new Error("SLI mesh contains duplicate render attribute semantics: " + attributeName);
+    geometry.setAttribute(attributeName, new THREE.BufferAttribute(output, layer.itemSize, Boolean(layer.normalized)));
   }
+  geometry.userData.sliEdgeAttributeLayers = edgeAttributeLayers;
   if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
   if (Array.isArray(meshDocument.morphTargets) && meshDocument.morphTargets.length) {
     geometry.morphAttributes.position = meshDocument.morphTargets.map((target) => {
