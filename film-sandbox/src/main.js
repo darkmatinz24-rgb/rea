@@ -49,6 +49,7 @@ import {
   deleteAssetRecord,
 } from "./asset-storage.js";
 import { createSliSceneGroup, disposeSliSceneGroup } from "./sli-scene-import.js";
+import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-package.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -765,59 +766,62 @@ function applyEnvironmentScale(value) {
   const out = document.querySelector("#environment-scale-value");
   if (out) out.textContent = scale.toFixed(2) + "×";
 }
-async function importEnvironment(file) {
-  if (!file || !/\.glb$/i.test(file.name))
-    return showToast("Choose a .glb environment file.");
+async function importEnvironment(file, packageManifest = null) {
+  if (!file || !/\.glb$/i.test(file.name)) { showToast("Choose a .glb environment file."); return false; }
   try {
-    const gltf = await new GLTFLoader().parseAsync(
-      await file.arrayBuffer(),
-      "",
-    );
+    const gltf = await new GLTFLoader().parseAsync(await file.arrayBuffer(), "");
     const content = gltf.scene;
     content.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3().setFromObject(content);
-    if (bounds.isEmpty())
-      throw Error("The GLB contains no renderable geometry.");
+    if (bounds.isEmpty()) throw Error("The GLB contains no renderable geometry.");
     const nextRoot = new THREE.Group();
-    nextRoot.name = "Imported 3D Environment";
+    nextRoot.name = packageManifest?.name || "Imported 3D Environment";
     nextRoot.add(content);
     const nextMeshes = [];
-    nextRoot.traverse((node) => {
-      if (node.isMesh) {
-        node.castShadow = true;
-        node.receiveShadow = true;
-        nextMeshes.push(node);
-      }
-    });
+    nextRoot.traverse((node) => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; nextMeshes.push(node); } });
     if (!nextMeshes.length) throw Error("The GLB contains no meshes.");
-    if (environmentRoot) {
-      scene.remove(environmentRoot);
-      disposeObjectResources(environmentRoot);
+    if (packageManifest) {
+      const metadata = cloneEnvironmentMetadata(packageManifest);
+      nextRoot.userData.filmEnvironment = metadata;
+      const routeGroup = new THREE.Group(); routeGroup.name = "Environment Routes"; routeGroup.userData.editorHelper = true;
+      for (const route of metadata.routes) {
+        const points = route.points.map(point => new THREE.Vector3(point.x, point.y, point.z));
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.Line(geometry, new THREE.LineDashedMaterial({ color: route.purpose === "vehicle" ? 0x55d6be : 0xf2c66d, dashSize: 2, gapSize: 1 }));
+        line.name = "Route · " + route.name; line.computeLineDistances(); line.userData.environmentRouteId = route.id; routeGroup.add(line);
+      }
+      nextRoot.add(routeGroup);
+      const markerGroup = new THREE.Group(); markerGroup.name = "Camera Markers"; markerGroup.userData.editorHelper = true;
+      for (const marker of metadata.cameraMarkers) {
+        const node = new THREE.Group(); node.name = "Camera · " + marker.name;
+        node.position.set(marker.position.x, marker.position.y, marker.position.z);
+        node.quaternion.set(marker.rotation.x, marker.rotation.y, marker.rotation.z, marker.rotation.w);
+        node.userData.environmentCameraMarker = { ...marker };
+        const axes = new THREE.AxesHelper(1.25); axes.name = "Camera marker orientation"; node.add(axes); markerGroup.add(node);
+      }
+      nextRoot.add(markerGroup);
     }
-    environmentRoot = nextRoot;
-    environmentMeshes = nextMeshes;
-    environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3()));
-    environmentBaseMinY = bounds.min.y;
+    if (environmentRoot) { scene.remove(environmentRoot); disposeObjectResources(environmentRoot); }
+    environmentRoot = nextRoot; environmentMeshes = nextMeshes;
+    environmentBaseCenter.copy(bounds.getCenter(new THREE.Vector3())); environmentBaseMinY = bounds.min.y;
     scene.add(environmentRoot);
-    if (floorTexture) {
-      floor.material.map = null;
-      floorTexture.dispose();
-      floorTexture = null;
-      floor.material.needsUpdate = true;
-    }
-    floor.visible = false;
-    grid.visible = false;
-    applyEnvironmentScale(
-      document.querySelector("#environment-scale")?.value || 1,
-    );
-    if (physicsSystem && physicsEnabled)
-      physicsSystem.setEnvironment(environmentMeshes, true);
+    if (floorTexture) { floor.material.map = null; floorTexture.dispose(); floorTexture = null; floor.material.needsUpdate = true; }
+    floor.visible = false; grid.visible = false;
+    applyEnvironmentScale(document.querySelector("#environment-scale")?.value || 1);
+    if (physicsSystem && physicsEnabled) physicsSystem.setEnvironment(environmentMeshes, true);
     document.querySelector("#floor-texture-controls").hidden = true;
-    status.textContent = "3D environment loaded · " + file.name;
-  } catch (error) {
-    showToast("Environment import failed: " + error.message);
-    console.error(error);
-  }
+    status.textContent = (packageManifest ? "Production stage loaded · " : "3D environment loaded · ") + file.name;
+    if (packageManifest) window.dispatchEvent(new CustomEvent("film-sandbox-environment-imported", { detail: cloneEnvironmentMetadata(packageManifest) }));
+    return true;
+  } catch (error) { showToast("Environment import failed: " + error.message); console.error(error); return false; }
+}
+
+async function importEnvironmentPackage(manifestFile, geometryFile) {
+  try {
+    const { manifest, geometryFile: matchedGeometry } = await readEnvironmentPackage(manifestFile, geometryFile);
+    const imported = await importEnvironment(matchedGeometry, manifest);
+    if (imported) showToast("Imported production stage: " + manifest.name + " · " + manifest.routes.length + " routes · " + manifest.cameraMarkers.length + " camera markers.");
+  } catch (error) { showToast("Environment package import failed: " + error.message); }
 }
 function importSkybox(file) {
   if (!file?.type.startsWith("image/"))
@@ -3244,6 +3248,15 @@ function buildUI() {
   };
   document.querySelector("#import-environment").onclick = () =>
     document.querySelector("#environment-file").click();
+  document.querySelector("#import-environment-package").onclick = () => document.querySelector("#environment-package-files").click();
+  document.querySelector("#environment-package-files").onchange = (e) => {
+    const files = [...(e.target.files || [])];
+    const manifest = files.find(file => /\\.json$/i.test(file.name));
+    const geometry = files.find(file => /\\.glb$/i.test(file.name));
+    if (manifest && geometry) void importEnvironmentPackage(manifest, geometry);
+    else if (files.length) showToast("Select both the environment manifest JSON and matching GLB.");
+    e.target.value = "";
+  };
   document.querySelector("#environment-file").onchange = (e) => {
     const file = e.target.files?.[0];
     if (file) void importEnvironment(file);

@@ -408,3 +408,8 @@ Timeline playback and Rapier physics now consume the same scene-time delta. The 
 Rapier continues to integrate at 1/60-second fixed steps. The bounded per-render substep budget is 13, sufficient for the 0.1-second render-delta cap at the maximum 2x speed ramp while retaining the previous frame's fractional accumulator without dropping scene time. The timeline playhead is no longer advanced by a separate FPS-quantized accumulator; shot FPS remains a frame/recording rate. Contract tests cover pause/resume semantics, time scaling and invalid inputs.
 
 Nearest-checkpoint acceleration is still not implemented. Coupled actor, contact and interaction state must be added to checkpoints before mid-scene restore is safe. Cross-device bitwise determinism and Android acceptance are not claimed.
+
+
+## SLI camera-ready environment packages
+
+The Stage panel supports importing an SLI production package by selecting both its manifest JSON and matching GLB geometry file in the same file picker. The manifest is validated before the GLB is loaded, including package version, coordinate convention, geometry byte length, route point bounds, and camera marker transforms. The imported stage retains its route and camera marker metadata under the stage root and emits a `film-sandbox-environment-imported` event for directing integrations. Route paths and camera marker axes are shown as stage guides. This import does not yet implement automatic vehicle route following or Smart Camera shot execution from markers; those are subsequent directing integrations. The original single-file GLB environment import remains available.

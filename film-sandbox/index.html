@@ -634,6 +634,11 @@
             <div class="section-title">
               <strong>3D STAGE</strong><span>GLB ENVIRONMENT</span>
             </div>
+            <button id="import-environment-package" class="import-button" type="button">
+              ＋ Import SLI Production Package (.json + .glb)
+            </button>
+            <input id="environment-package-files" type="file" accept=".json,.glb,application/json,model/gltf-binary" multiple hidden />
+            <small class="hint-text">Select both files exported together by SLI Studio. Saved movement routes and camera markers are restored as stage metadata and visible guides.</small>
             <button id="import-environment" class="import-button" type="button">
               ＋ Import 3D Environment (.glb)
             </button>
