@@ -7328,6 +7328,46 @@ canvas.addEventListener("pointerup", (event) => {
   stagePointerStart = null;
   if (moved < 9) raycastStage(event);
 });
+let embeddedWorkspaceVisible = true;
+let embeddedFrameHandle = 0;
+const filmStudioParentOrigin = (() => {
+  if (window.parent === window || !document.referrer) return null;
+  try { return new URL(document.referrer).origin; } catch { return null; }
+})();
+
+function scheduleEmbeddedFrameLoop() {
+  if (embeddedWorkspaceVisible && embeddedFrameHandle === 0) {
+    embeddedFrameHandle = requestAnimationFrame(loop);
+  }
+}
+
+window.addEventListener("message", (event) => {
+  if (!filmStudioParentOrigin || event.source !== window.parent || event.origin !== filmStudioParentOrigin) return;
+  if (!event.data || typeof event.data !== "object") return;
+  const message = event.data;
+  if (message.channel !== "sli-film-studio" || message.version !== 1) return;
+  if (message.type === "SLI_HOST_READY") {
+    window.parent.postMessage({
+      channel: "sli-film-studio",
+      version: 1,
+      type: "FILM_SANDBOX_READY",
+    }, filmStudioParentOrigin);
+    return;
+  }
+  if (message.type === "SLI_HOST_VISIBILITY" && typeof message.visible === "boolean") {
+    embeddedWorkspaceVisible = message.visible;
+    if (embeddedWorkspaceVisible) {
+      lastFrame = performance.now();
+      scheduleEmbeddedFrameLoop();
+    } else {
+      if (embeddedFrameHandle) cancelAnimationFrame(embeddedFrameHandle);
+      embeddedFrameHandle = 0;
+      for (const actor of actors.values()) void persistAnimationSetup(actor);
+      for (const prop of importedProps) void persistAnimationSetup(prop);
+    }
+  }
+});
+
 window.addEventListener("pagehide", () => {
   audioTimeline.dispose();
   decodedAudioBuffers.clear();
@@ -7335,7 +7375,9 @@ window.addEventListener("pagehide", () => {
   for (const prop of importedProps) void persistAnimationSetup(prop);
 });
 function loop(now) {
-  requestAnimationFrame(loop);
+  embeddedFrameHandle = 0;
+  if (!embeddedWorkspaceVisible) return;
+  embeddedFrameHandle = requestAnimationFrame(loop);
   const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
   const effectiveAnimationScale = updateMixerTimeScales();
@@ -7692,7 +7734,7 @@ if (new URLSearchParams(location.search).has("test")) {
 load()
   .then(() => {
     lastFrame = performance.now();
-    requestAnimationFrame(loop);
+    scheduleEmbeddedFrameLoop();
   })
   .catch((e) => {
     loading.textContent = "Studio load failed: " + e.message;
