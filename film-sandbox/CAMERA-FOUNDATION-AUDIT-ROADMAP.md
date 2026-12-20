@@ -1,6 +1,6 @@
 # Film Sandbox — Unified Virtual Camera Operator Audit and Roadmap
 
-**Audit baseline:** `main` at `1bfec3e9ee80621821e78c180f3423b6b9d29cd0` (2026-12-19).  
+**Original audit baseline:** `main` at `1bfec3e9ee80621821e78c180f3423b6b9d29cd0` (2026-12-19). **Current post-consolidation baseline:** `e3d706e570a1f02bc71d4f02a674e8a6d383546c` (2026-12-20).  
 **Purpose:** document the current camera architecture and the remaining work without creating a parallel camera engine. This is an implementation roadmap, not a claim that the proposed work is already complete.
 
 ## 1. Audit summary
@@ -215,3 +215,32 @@ The implementation branch now adds a timeline-derived transition sampler and cen
 - Authority handlers can yield when their target is unavailable, allowing the next eligible authority to take over.
 
 The new transition sampler and priority ranking have corresponding tests added in PR #45. They have not been run. This is a first authority consolidation: dialogue/object/group/smart tracking still retain their existing domain-specific goal calculations. The next stage should unify those goals into a shared camera-goal structure and make their priorities configurable at the shot level without weakening the manual override boundary.
+
+
+## 8. Post-consolidation status — 2026-12-20
+
+This section supersedes earlier branch-disposition and implementation-status notes above where they conflict.
+
+### Integrated into current main
+
+- PR #41 multi-subject tracking hardening.
+- PR #42 object/action tracking hardening.
+- PR #43 predictive motion tracking hardening.
+- PR #44 camera foundation audit/roadmap.
+- PR #46 advanced timeline and local audio-media editing.
+- PR #45 deterministic camera-shot, target-reference, transition and authority contracts; reconciled on top of #46 before merge.
+- PR #40 documentation and shared SLI/UGL/ALE architecture plan.
+
+Current main: `e3d706e570a1f02bc71d4f02a674e8a6d383546c`. The repository has zero open pull requests. PR #39 and #9 were explicitly discarded. PR #33 and #36 are superseded; PR #28 is temporary CI scaffolding and is not a product feature.
+
+### Current Stage A interpretation
+
+The implementation contract is now integrated: normalized shot ranges, gap-hold behavior, actor/rig-anchor/prop/group/world-point target descriptors, required/optional and explicit fallback semantics, deterministic absolute-time transitions, centralized automatic authority ranking, and preserved manual overrides.
+
+Stage A should therefore be described as **implementation integrated; acceptance pending**, not as an unimplemented camera foundation. This does not mean the complete camera roadmap is finished. Authored camera paths/keyframes, dolly/truck/pedestal/crane/orbit/arc/spline movement, composition and focus overlays, richer shot authoring, transition/target-loss regression acceptance and physical-device profiling remain outstanding.
+
+### Verification boundary
+
+The merge and source integration are confirmed. Do not infer that the new tests were executed merely because test cases are present. The previous final-main check reported deployment success while browser smoke was still in progress and the release-proposal update failed; that is not an all-green verification result. Physical Android acceptance has not been claimed.
+
+The older sections above describing PRs #41–#43 or #45 as open, stacked or awaiting merge describe their pre-consolidation state only.
