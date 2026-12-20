@@ -266,17 +266,15 @@ This is a consolidated sequence, not a demand for tiny isolated PRs.
 11. A branch or open PR is not merged work; authored tests are not executed tests; a successful build is not physical Android acceptance.
 12. Do not merge, deploy, publish, or change default branches as part of this planning document.
 
-## 7. First implementation batch after this plan is reviewed
+## 7. Dependency-ordered implementation sequence
 
-The first code batch should not be "add an AI Director button." It should establish the shared contracts without destabilizing Film Sandbox:
+The source-level dependency order has now been refined against the actual Film Sandbox main-branch implementation. Follow [FILM-SANDBOX-DEPENDENCY-ORDERED-IMPLEMENTATION-PLAN.md](./FILM-SANDBOX-DEPENDENCY-ORDERED-IMPLEMENTATION-PLAN.md) as the detailed delivery plan.
 
-1. Freeze the current Film Sandbox baseline and reconcile open PR dependencies.
-2. Define the SLI protocol types and capability descriptor format from the already-working 3D Builder contract.
-3. Implement a Film Sandbox adapter for a small, read-only capability set first (scene inventory, actor/prop identity, clip inventory, timeline/time query, camera-shot query).
-4. Add a deterministic graph validator/compiler that can produce a no-side-effect preview plan.
-5. Only then enable a small set of reversible Film Sandbox actions and expand into ALE/UGL mutations.
+The first implementation delivery is **baseline evidence + shared scene identity/time/event contracts + actor–prop interaction**, not an AI Director button and not an immediate SLI rewrite. The existing physics engine currently simulates props; actor movement/collision is separate; current pickup/handoff/drop/throw cues primarily drive camera targeting rather than physical interaction. Those domain contracts must become real, deterministic and testable before SLI exposes them as tools.
 
-This sequence proves the bridge before allowing AI to direct live scenes.
+Then deliver semantic Direction Takes and recording recovery, authored camera movement, professional staging/VFX, and only then the cross-app SLI capability adapters, typed node graph and AI Director co-pilot. Camera-path work may proceed alongside Direction Take after the shared scene-time contract is stable.
+
+This ordering does not change the architecture boundary: SLI coordinates registered domain capabilities; UGL owns geometry; ALE owns animation/time; Film Sandbox owns its scene, camera, physics, VFX, audio and directing systems. The two applications remain separate.
 
 ## 8. Verification and status
 
