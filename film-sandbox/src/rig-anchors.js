@@ -57,6 +57,14 @@ export function discoverRigAnchors(model, bones = []) {
     [/^(righteye|reye|eyeright|eyer|eyeballright|eyeballr)$/, 1],
     [/(right|r)eye|eye(right|r)$/, 0.9],
   ]);
+  const leftHand = chooseBone(candidates, [
+    [/^(lefthand|handleft|handl|lhand|mixamoriglefthand)$/, 1],
+    [/(left|l)hand$/, 0.9],
+  ]);
+  const rightHand = chooseBone(candidates, [
+    [/^(righthand|handright|handr|rhand|mixamorigrighthand)$/, 1],
+    [/(right|r)hand$/, 0.9],
+  ]);
   const describe = (candidate) => ({
     available: Boolean(candidate),
     confidence: candidate?.confidence || 0,
@@ -72,7 +80,14 @@ export function discoverRigAnchors(model, bones = []) {
     jaw: jaw?.bone || null,
     leftEye: leftEye?.bone || null,
     rightEye: rightEye?.bone || null,
+    leftHand: leftHand?.bone || null,
+    rightHand: rightHand?.bone || null,
     report: {
+      hands: {
+        available: Boolean(leftHand && rightHand),
+        left: describe(leftHand),
+        right: describe(rightHand),
+      },
       head: describe(head),
       neck: describe(neck),
       jaw: describe(jaw),

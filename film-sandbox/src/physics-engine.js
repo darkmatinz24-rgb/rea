@@ -258,9 +258,48 @@ export async function createPhysicsSystem() {
     return true;
   }
 
+  function attachProp(id, position, rotation) {
+    const record = bodies.get(id);
+    if (!record || record.settings.type === "fixed" ||
+        !position || !rotation ||
+        ![position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w].every(Number.isFinite))
+      return false;
+    if (!record.attached) {
+      record.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
+      record.attached = true;
+    }
+    record.body.setNextKinematicTranslation({ x: position.x, y: position.y, z: position.z });
+    record.body.setNextKinematicRotation({ x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w });
+    record.body.wakeUp();
+    record.savedSleeping = false;
+    return true;
+  }
+
+  function releaseProp(id, velocity = { x: 0, y: 0, z: 0 }) {
+    const record = bodies.get(id);
+    if (!record || record.settings.type === "fixed" ||
+        !velocity || ![velocity.x, velocity.y, velocity.z].every(Number.isFinite) ||
+        Math.hypot(velocity.x, velocity.y, velocity.z) > 20)
+      return false;
+    record.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    record.body.setLinvel({ x: velocity.x, y: velocity.y, z: velocity.z }, true);
+    record.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    record.attached = false;
+    record.body.wakeUp();
+    record.savedSleeping = false;
+    return true;
+  }
+
   function resetProp(id) {
     const record = bodies.get(id);
     if (!record) return false;
+    record.attached = false;
+    record.body.setBodyType(
+      record.settings.type === "fixed"
+        ? RAPIER.RigidBodyType.Fixed
+        : RAPIER.RigidBodyType.Dynamic,
+      true,
+    );
     record.body.setTranslation(record.initialTranslation, true);
     record.body.setRotation(record.initialRotation, true);
     record.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -343,6 +382,8 @@ export async function createPhysicsSystem() {
     updateSettings,
     resetProp,
     dropProp,
+    attachProp,
+    releaseProp,
     setEnvironment,
     setGravity,
     setEnabled,

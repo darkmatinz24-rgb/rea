@@ -327,3 +327,49 @@ Recommended delivery order:
 7. **3D Builder handoff and production acceptance:** GLB static assets first, then validated character/rig/animation transfer and project packaging.
 
 Deliver these as substantial integrated batches on the existing development line, not a branch per roadmap stage. The full plan defines dependencies, scope, non-goals and acceptance criteria. Android portrait/landscape, performance, recovery and browser/CI verification are cross-cutting gates.
+
+
+## Actor–prop interaction foundation — Delivery A (initial runtime slice)
+
+The studio now has a separate, versioned `interactionEvents` scene contract for physical actor/prop intent. It is deliberately distinct from `objectActionCues`: object-action cues remain camera-framing instructions, while interaction events drive the existing Rapier prop bodies.
+
+Supported authored actions are **pickup**, **handoff**, **drop** and **throw**. Events use stable IDs, explicit actor/prop IDs, scene-time ranges, a declared hand anchor and bounded release velocity. Ownership resolution is deterministic at arbitrary scene times and does not depend on editor selection or frame sampling. Handoff only transfers ownership when the declared actor currently owns the prop.
+
+Rig discovery now exposes left/right hand bones where compatible names exist. When physics is enabled, dynamic imported props can be attached to those hand anchors through Rapier's kinematic body mode and released back to dynamic simulation. Throw velocity is bounded to 20 m/s. Fixed props, missing actors/hand anchors and unavailable physics bodies fail safely rather than being silently treated as successful interactions.
+
+Example scene data:
+
+```json
+{
+  "interactionEvents": [
+    {
+      "id": "hero-pickup-cup",
+      "action": "pickup",
+      "start": 1,
+      "end": 1.25,
+      "actorId": "hero",
+      "propId": "cup",
+      "anchor": "rightHand"
+    },
+    {
+      "id": "hero-throw-cup",
+      "action": "throw",
+      "start": 3,
+      "end": 3.1,
+      "actorId": "hero",
+      "propId": "cup",
+      "releaseVelocity": { "x": 0, "y": 2, "z": 4 }
+    }
+  ]
+}
+```
+
+**Current limits / acceptance still required:** this is the first physical-interaction runtime slice, not the full interaction roadmap. It requires a compatible hand bone and an enabled dynamic Rapier prop. The current implementation does not yet provide actor collision proxies, contact-driven pickup validation, handoff reach/overlap checks, collision filtering/self-collision exclusions, persistent physics checkpoints, or exact physical rewind/re-simulation for arbitrary seeks. A release event re-entered after a seek resets to the prop's authored initial body pose before release; it does not reconstruct a complete prior physics trajectory. These are explicit remaining Delivery A tasks, not completed features.
+
+A dependency-free contract test suite is provided at `film-sandbox/tests/interaction-system.test.mjs`. Run it with:
+
+```sh
+node --test film-sandbox/tests/interaction-system.test.mjs
+```
+
+Tests are authored; execution and browser/Android acceptance are pending.
