@@ -1448,7 +1448,7 @@ function syncIKGizmo() {
   ikTransformControls.enabled = false;
   ikTransformControls.visible = false;
   ikTargetProxy.visible = false;
-  if (directorMode && selectedSceneObject) {
+  if (directorMode && selectedSceneObject && !selectedSceneObjectIsLocked()) {
     transformControls.attach(selectedSceneObject);
     transformControls.enabled = true;
     transformControls.visible = true;
@@ -1520,7 +1520,7 @@ function setSelectedSceneObject(object, kind = null) {
 
   const remove = document.querySelector("#delete-selected");
   if (remove) {
-    remove.disabled = !selectedSceneObject && kind !== "Background";
+    remove.disabled = (!selectedSceneObject && kind !== "Background") || selectedSceneObjectIsLocked();
   }
   syncIKGizmo();
 }
@@ -1595,6 +1595,10 @@ function disposeObjectResources(root) {
 }
 async function deleteSelectedSceneObject() {
   if (!selectedSceneObject && selectedSceneKind !== "Background") return;
+  if (selectedSceneObjectIsLocked()) {
+    showToast("This SLI object is locked in the source project.");
+    return;
+  }
 
   const object = selectedSceneObject;
   const kind = selectedSceneKind;
@@ -1678,7 +1682,7 @@ function setDirectorMode(enabled) {
     freeLook = true;
     controls.enabled = true;
 
-    if (selectedSceneObject) {
+    if (selectedSceneObject && !selectedSceneObjectIsLocked()) {
       transformControls.attach(selectedSceneObject);
       transformControls.enabled = true;
       transformControls.visible = true;
@@ -7119,8 +7123,12 @@ transformControls.addEventListener("dragging-changed", (event) => {
   }
 });
 let transformStart = null;
+function selectedSceneObjectIsLocked() {
+  return selectedSceneKind === "SLI Object" && Boolean(selectedSceneObject?.userData?.sliObject?.locked);
+}
 function syncTransformInspector() {
   const object = selectedSceneObject;
+  const locked = selectedSceneObjectIsLocked();
   const fields = {
     "transform-x": object?.position.x,
     "transform-y": object?.position.y,
@@ -7135,7 +7143,7 @@ function syncTransformInspector() {
   for (const [id, value] of Object.entries(fields)) {
     const input = document.querySelector("#" + id);
     if (!input) continue;
-    input.disabled = value == null;
+    input.disabled = value == null || locked;
     if (value != null) input.value = Number(value).toFixed(3);
   }
 }
@@ -7774,6 +7782,17 @@ if (new URLSearchParams(location.search).has("test")) {
     get sliImportedSceneRevision() {
       return sliImportedSceneRevision;
     },
+    get selectedSceneObject() {
+      return selectedSceneObject;
+    },
+    get selectedSceneKind() {
+      return selectedSceneKind;
+    },
+    getSceneObjectFromHit,
+    setSelectedSceneObject,
+    setDirectorMode,
+    persistSelectedTransform,
+    transformControls,
     createSliSceneGroup,
     disposeSliSceneGroup,
     THREE,
