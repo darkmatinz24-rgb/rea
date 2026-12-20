@@ -533,17 +533,20 @@ function updateSceneInteractions(time) {
       hand.updateWorldMatrix(true, false);
       hand.getWorldPosition(interactionPositionScratch);
       hand.getWorldQuaternion(interactionRotationScratch);
-      if (previous?.status !== "held" || previous.ownerActorId !== state.ownerActorId)
-        physicsSystem.attachProp(prop.id, interactionPositionScratch, interactionRotationScratch);
-      else
-        physicsSystem.attachProp(prop.id, interactionPositionScratch, interactionRotationScratch);
-      interactionRuntimeState.set(prop.id, {
-        status: "held", ownerActorId: state.ownerActorId, eventId: state.eventId,
-      });
+      const attached = physicsSystem.attachProp(
+        prop.id,
+        interactionPositionScratch,
+        interactionRotationScratch,
+      );
+      interactionRuntimeState.set(prop.id, attached
+        ? { status: "held", ownerActorId: state.ownerActorId, eventId: state.eventId }
+        : { status: "unavailable", eventId: state.eventId });
       continue;
     }
     if (previous?.status === "held") {
       physicsSystem.releaseProp(prop.id, state?.releaseVelocity || { x: 0, y: 0, z: 0 });
+    } else if (!state && previous?.status === "released") {
+      physicsSystem.resetProp(prop.id);
     } else if (state?.status === "released" && previous?.eventId !== state.eventId) {
       // Re-entering a release event after a seek starts from the body's authored
       // initial pose instead of inheriting an unrelated later simulation state.

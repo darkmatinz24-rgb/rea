@@ -312,3 +312,21 @@ A feature is not "complete" merely because code exists or a PR merges. Track sep
 - deployed and smoke-tested.
 
 The feature status in the README must reflect the strongest evidence actually obtained, not the intended scope.
+
+
+## Delivery A implementation log — 2026-12-20
+
+**Initial integrated runtime slice committed to `main`:** [`38ec24b3`](https://github.com/darkmatinz24-rgb/rea/commit/38ec24b3cdd6701f91a460f27b985717c24d584c).
+
+Implemented in this slice:
+- Versioned `interactionEvents` schema and deterministic per-prop ownership-state resolver.
+- Scene-load validation for explicit actor/prop IDs, action types, handoff receivers, hand anchors and bounded throw velocity.
+- Left/right hand-bone discovery on the existing rig-anchor system.
+- Rapier dynamic-to-kinematic attachment and kinematic-to-dynamic release APIs.
+- Runtime evaluation that drives imported dynamic props from declared actor hand anchors and supports pickup, ownership handoff, drop and throw.
+- Seeking back before an already released event resets the prop body to its authored initial pose; re-entering a release event restarts from that initial pose.
+- Dependency-free contract tests and a dedicated CI step.
+
+**Still outstanding before Delivery A is complete:** actor collision proxies, contact/reach validation, handoff proximity checks, collision-layer/self-collision policy, impact events derived from actual Rapier contact evidence, deterministic physics checkpoints/re-simulation for arbitrary seek, and mobile performance acceptance. Missing hand anchors and fixed/unregistered props fail closed. Existing `objectActionCues` remain camera-only cues and have not been repurposed.
+
+**Evidence status at commit:** implementation source is on `main`; contract tests are authored and wired into CI but not yet executed to completion; browser smoke and deployment workflows are pending. No Android device acceptance is claimed.
