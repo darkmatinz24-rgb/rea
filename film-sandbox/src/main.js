@@ -7731,6 +7731,14 @@ if (new URLSearchParams(location.search).has("test")) {
     get sliProjectContext() {
       return sliProjectContext ? { ...sliProjectContext } : null;
     },
+    get sliImportedSceneGroup() {
+      return sliImportedSceneGroup;
+    },
+    get sliImportedSceneRevision() {
+      return sliImportedSceneRevision;
+    },
+    createSliSceneGroup,
+    disposeSliSceneGroup,
     THREE,
     scene,
     actors,
