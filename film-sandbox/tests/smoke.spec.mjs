@@ -24,6 +24,14 @@ import {
   createPredictiveMotionTracker,
   validatePredictiveMotionConfig,
 } from "../src/predictive-motion-tracking.js";
+import { validateCameraShots, resolveCameraShot } from "../src/camera-shot-contract.js";
+import { validateCameraTargetRef, resolveCameraTargetRef } from "../src/camera-target-resolver.js";
+import { normalizeCameraTransition, sampleCameraTransition } from "../src/camera-transition.js";
+import {
+  normalizeCameraAuthorityPriorities,
+  rankCameraAuthorities,
+  selectCameraAuthority,
+} from "../src/camera-priority.js";
 
 
 test("multi-subject composition balances the full group envelope and distinguishes optional actors", () => {
@@ -3975,4 +3983,251 @@ test("audio playback follows scene time, speed scale, and seek reconciliation", 
   controller.sync(scene, 2, false);
   expect(sources[1].stopCalls).toBe(1);
   controller.dispose();
+});
+
+
+test("camera shot contract sorts ranges, preserves legacy fields and holds the prior shot through gaps", () => {
+  const shots = validateCameraShots(
+    [
+      { start: 4, end: 6, preset: "close", target: "hero1" },
+      { start: 0, end: 2, preset: "wide", target: "hero1" },
+    ],
+    { duration: 8, actorIds: ["hero1", "enemy1"] },
+  );
+  expect(shots.map((item) => item.preset)).toEqual(["wide", "close"]);
+  expect(resolveCameraShot(shots, -1).preset).toBe("wide");
+  expect(resolveCameraShot(shots, 1).preset).toBe("wide");
+  expect(resolveCameraShot(shots, 3).preset).toBe("wide");
+  expect(resolveCameraShot(shots, 5).preset).toBe("close");
+  expect(resolveCameraShot(shots, 7).preset).toBe("close");
+});
+
+test("camera shot contract rejects invalid ranges, overlaps and unknown targets", () => {
+  const options = { duration: 10, actorIds: ["hero1", "enemy1"] };
+  expect(() => validateCameraShots([], options)).toThrow(/at least one camera shot/);
+  expect(() => validateCameraShots(
+    [{ start: "", end: 2, target: "hero1" }], options,
+  )).toThrow(/numeric start and end/);
+  expect(() => validateCameraShots(
+    [{ start: 0, end: 11, target: "hero1" }], options,
+  )).toThrow(/scene duration/);
+  expect(() => validateCameraShots(
+    [
+      { start: 0, end: 4, target: "hero1" },
+      { start: 3, end: 5, target: "enemy1" },
+    ], options,
+  )).toThrow(/overlap/);
+  expect(() => validateCameraShots(
+    [{ start: 0, end: 4, target: "missing" }], options,
+  )).toThrow(/unknown actor ID/);
+  expect(() => validateCameraShots(
+    [{ start: 0, end: 4, target: "" }], options,
+  )).toThrow(/non-empty actor ID/);
+});
+
+
+test("camera target references validate actor, rig anchor, group and point descriptors", () => {
+  const options = { actorIds: ["hero1", "enemy1"] };
+  expect(validateCameraTargetRef({ type: "actor", id: "hero1" }, options))
+    .toEqual({ type: "actor", required: true, id: "hero1", anchor: "body" });
+  expect(validateCameraTargetRef({ type: "rigAnchor", id: "hero1", anchor: "eyes" }, options).anchor)
+    .toBe("eyes");
+  expect(validateCameraTargetRef({ type: "group", actorIds: ["hero1", "enemy1"] }, options).actorIds)
+    .toEqual(["hero1", "enemy1"]);
+  expect(validateCameraTargetRef({ type: "point", position: [1, 2, 3] }, options).position)
+    .toEqual([1, 2, 3]);
+  expect(() => validateCameraTargetRef({ type: "actor", id: "missing" }, options))
+    .toThrow(/unknown actor ID/);
+  expect(() => validateCameraTargetRef({ type: "group", actorIds: ["hero1", "hero1"] }, options))
+    .toThrow(/duplicate actor IDs/);
+  expect(() => validateCameraTargetRef({ type: "point", position: [1, NaN, 3] }, options))
+    .toThrow(/finite world-space coordinates/);
+});
+
+test("camera target resolver uses declared fallbacks and does not consult selection", () => {
+  const descriptor = validateCameraTargetRef({
+    type: "prop",
+    id: "missing-prop",
+    fallback: { type: "actor", id: "hero1" },
+  }, { actorIds: ["hero1"] });
+  const resolved = resolveCameraTargetRef(descriptor, {
+    actorFrame: () => [1, 2, 3],
+    actorAnchor: () => [1, 2, 3],
+    propPoint: () => null,
+  });
+  expect(resolved).toMatchObject({
+    available: true, type: "actor", id: "hero1", point: [1, 2, 3], fallback: true,
+  });
+
+  const rigFallback = resolveCameraTargetRef(
+    validateCameraTargetRef({
+      type: "prop",
+      id: "missing-prop",
+      fallback: { type: "rigAnchor", id: "hero1", anchor: "eyes" },
+    }, { actorIds: ["hero1"] }),
+    {
+      actorFrame: () => [1, 2, 3],
+      actorAnchor: (_id, anchor) => anchor === "eyes" ? [4, 5, 6] : null,
+      propPoint: () => null,
+    },
+  );
+  expect(rigFallback).toMatchObject({
+    available: true,
+    type: "rigAnchor",
+    id: "hero1",
+    anchor: "eyes",
+    point: [4, 5, 6],
+    fallback: true,
+  });
+  const point = resolveCameraTargetRef(
+    validateCameraTargetRef({ type: "point", position: [4, 5, 6] }),
+    { actorFrame: () => null, actorAnchor: () => null, propPoint: () => null },
+  );
+  expect(point).toMatchObject({ available: true, type: "point", point: [4, 5, 6] });
+});
+
+
+test("camera shot contract validates optional unified targetRef descriptors", () => {
+  const shots = validateCameraShots(
+    [{
+      start: 0, end: 4, preset: "close",
+      targetRef: { type: "rigAnchor", id: "hero1", anchor: "eyes" },
+    }],
+    { duration: 4, actorIds: ["hero1"] },
+  );
+  expect(shots[0].targetRef).toMatchObject({
+    type: "rigAnchor", id: "hero1", anchor: "eyes", required: true,
+  });
+  expect(() => validateCameraShots(
+    [{
+      start: 0, end: 4,
+      targetRef: { type: "actor", id: "unknown" },
+    }],
+    { duration: 4, actorIds: ["hero1"] },
+  )).toThrow(/unknown actor ID/);
+});
+
+
+test("optional camera target descriptors remain distinguishable from required targets", () => {
+  const optional = validateCameraTargetRef({
+    type: "prop", id: "optional-prop", required: false,
+  });
+  const required = validateCameraTargetRef({
+    type: "prop", id: "required-prop",
+  });
+  const adapters = {
+    actorFrame: () => null,
+    actorAnchor: () => null,
+    propPoint: () => null,
+  };
+  expect(resolveCameraTargetRef(optional, adapters)).toMatchObject({
+    available: false, required: false,
+  });
+  expect(resolveCameraTargetRef(required, adapters)).toMatchObject({
+    available: false, required: true,
+  });
+});
+
+
+test("camera transitions normalize timing and easing", () => {
+  expect(normalizeCameraTransition()).toEqual({ duration: 0, easing: "linear" });
+  expect(normalizeCameraTransition({ duration: 2 })).toEqual({
+    duration: 2, easing: "smooth",
+  });
+  expect(() => normalizeCameraTransition({ duration: -1 })).toThrow(/between 0 and 30/);
+  expect(() => normalizeCameraTransition({ duration: 2, easing: "bounce" })).toThrow(/easing/);
+});
+
+test("camera transition sampling is deterministic for arbitrary timeline seeks", () => {
+  const from = { position: [0, 2, 10], target: [0, 1, 0], fov: 50, roll: 0 };
+  const to = { position: [10, 4, 5], target: [2, 2, 0], fov: 30, roll: 0.2 };
+  const config = { duration: 2, easing: "linear" };
+  const midpoint = sampleCameraTransition(from, to, 1, config);
+  expect(midpoint).toEqual({
+    position: [5, 3, 7.5], target: [1, 1.5, 0], fov: 40, roll: 0.1,
+    progress: 0.5, complete: false,
+  });
+  expect(sampleCameraTransition(from, to, 1, config)).toEqual(midpoint);
+  expect(sampleCameraTransition(from, to, 9, config)).toMatchObject({
+    position: to.position, target: to.target, fov: to.fov, roll: to.roll,
+    progress: 1, complete: true,
+  });
+});
+
+
+test("camera shot contract preserves validated transition descriptors", () => {
+  const [shot] = validateCameraShots(
+    [{
+      start: 2, end: 6, transition: { duration: 1.5, easing: "easeOut" },
+    }],
+    { duration: 8, actorIds: ["hero1"] },
+  );
+  expect(shot.transition).toEqual({ duration: 1.5, easing: "easeOut" });
+  expect(() => validateCameraShots(
+    [{ start: 2, end: 6, transition: { duration: 40 } }],
+    { duration: 8, actorIds: ["hero1"] },
+  )).toThrow(/between 0 and 30/);
+});
+
+
+test("camera authority arbitration uses explicit priority and stable tie order", () => {
+  const ranked = rankCameraAuthorities([
+    { id: "scriptedShot", enabled: true },
+    { id: "smartTracking", enabled: true },
+    { id: "dialogue", enabled: true },
+    { id: "objectAction", enabled: false },
+    { id: "multiSubject", enabled: true },
+  ]);
+  expect(ranked.map((item) => item.id)).toEqual([
+    "dialogue", "multiSubject", "smartTracking", "scriptedShot",
+  ]);
+  expect(selectCameraAuthority([
+    { id: "scriptedShot", enabled: true },
+    { id: "manualCustom", enabled: true, priority: 900 },
+  ])).toMatchObject({ id: "manualCustom", priority: 900 });
+  expect(rankCameraAuthorities([
+    { id: "first", enabled: true, priority: 10 },
+    { id: "second", enabled: true, priority: 10 },
+  ]).map((item) => item.id)).toEqual(["first", "second"]);
+});
+
+
+test("camera shot contract validates and merges shot-level authority priority overrides", () => {
+  const [shot] = validateCameraShots(
+    [{
+      start: 0,
+      end: 6,
+      authorityPriorities: { targetRef: 650, dialogue: 450 },
+    }],
+    { duration: 6, actorIds: ["hero1"] },
+  );
+  expect(shot.authorityPriorities).toMatchObject({
+    dialogue: 450,
+    objectAction: 400,
+    multiSubject: 300,
+    targetRef: 650,
+    smartTracking: 200,
+    scriptedShot: 100,
+  });
+  const ranked = rankCameraAuthorities([
+    { id: "dialogue", enabled: true },
+    { id: "targetRef", enabled: true },
+    { id: "objectAction", enabled: true },
+  ], shot.authorityPriorities);
+  expect(ranked.map((item) => item.id)).toEqual([
+    "targetRef", "dialogue", "objectAction",
+  ]);
+});
+
+test("camera authority priority overrides reject unknown or out-of-range values", () => {
+  expect(normalizeCameraAuthorityPriorities()).toMatchObject({
+    dialogue: 500, objectAction: 400, multiSubject: 300,
+    targetRef: 250, smartTracking: 200, scriptedShot: 100,
+  });
+  expect(() => normalizeCameraAuthorityPriorities({ unknown: 10 })).toThrow(/Unknown camera authority/);
+  expect(() => normalizeCameraAuthorityPriorities({ dialogue: 1001 })).toThrow(/between -1000 and 1000/);
+  expect(() => validateCameraShots(
+    [{ start: 0, end: 4, authorityPriorities: { dialogue: NaN } }],
+    { duration: 4, actorIds: ["hero1"] },
+  )).toThrow(/between -1000 and 1000/);
 });

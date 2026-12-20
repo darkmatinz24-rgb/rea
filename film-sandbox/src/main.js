@@ -3,6 +3,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
 import { createTimelineEditor } from "./timeline-editor.js";
+import { validateCameraShots, resolveCameraShot } from "./camera-shot-contract.js";
+import { resolveCameraTargetRef } from "./camera-target-resolver.js";
+import { normalizeCameraTransition, sampleCameraTransition } from "./camera-transition.js";
+import { rankCameraAuthorities } from "./camera-priority.js";
 import { listAudioAssets, saveAudioAsset } from "./audio-storage.js";
 import { createAudioTimelineController, buildWaveformPeaks, validateAudioClip } from "./audio-timeline.js";
 import {
@@ -1168,6 +1172,13 @@ async function load() {
     )
     .map((event) => ({ ...event, time: Number(event.time) }))
     .sort((a, b) => a.time - b.time);
+  const loadedActorIds = (shot.actors || []).map((actor) => actor?.id);
+  if (shot.camera?.target != null && !loadedActorIds.includes(shot.camera.target))
+    throw new Error("Scene camera target references an unknown actor: " + shot.camera.target);
+  shot.cameraShots = validateCameraShots(shot.cameraShots, {
+    duration: shot.duration,
+    actorIds: loadedActorIds,
+  });
   const savedAssets = await getAssetRecords().catch((error) => {
     showToast("Local asset storage is unavailable: " + error.message);
     return [];
@@ -1820,6 +1831,17 @@ function validateSceneDraft(candidate) {
   if (!Array.isArray(candidate.actors) || !candidate.actors.length)
     throw new Error("Scene must contain at least one actor.");
   const sceneActorIds = candidate.actors.map((actor) => actor?.id);
+  if (sceneActorIds.some((id) => typeof id !== "string" || !id.trim()) ||
+      new Set(sceneActorIds).size !== sceneActorIds.length)
+    throw new Error("Scene actors need unique, non-empty string IDs.");
+  if (candidate.camera?.target != null &&
+      (typeof candidate.camera.target !== "string" ||
+       !sceneActorIds.includes(candidate.camera.target)))
+    throw new Error("Scene camera target must reference an existing actor ID.");
+  candidate.cameraShots = validateCameraShots(candidate.cameraShots, {
+    duration: candidate.duration,
+    actorIds: sceneActorIds,
+  });
   candidate.cameraShots = candidate.cameraShots.map((cameraShot, index) => {
     if (cameraShot.multiSubjectTracking === undefined) return cameraShot;
     try {
@@ -4681,14 +4703,15 @@ function scriptedCamera(t) {
           Number.isFinite(Number(item.start)) &&
           Number.isFinite(Number(item.end)) &&
           Number(item.end) > Number(item.start),
-      )
+      ).sort((a, b) => Number(a.start) - Number(b.start))
     : [];
-  return (
-    shots.find((item) => t >= Number(item.start) && t < Number(item.end)) ||
-    shots.at(-1) || {
+  return resolveCameraShot(
+    shots,
+    t,
+    {
       preset: shot?.camera?.preset || currentPreset || "wide",
       target: shot?.camera?.target || null,
-    }
+    },
   );
 }
 function resolveCameraActor(targetId = null) {
@@ -4698,28 +4721,95 @@ function resolveCameraActor(targetId = null) {
   return actors.get(selected) || actors.values().next().value || null;
 }
 let cameraTargetUnavailable = false;
-function applyCamera(preset, targetId) {
-  const p = PRESETS[preset] || PRESETS.wide;
-  const targetActor = resolveCameraActor(targetId);
-  // A missing declared target must not silently redirect the shot to another
-  // actor or the world origin. Keep the previous camera pose until it resolves.
-  if (!targetActor) {
-    cameraTargetUnavailable = true;
-    status.textContent =
-      "Camera target unavailable · check the active shot target";
-    return false;
+function resolveCameraTarget(targetRef, targetId) {
+  if (!targetRef) {
+    const actor = resolveCameraActor(targetId);
+    if (!actor?.model) return null;
+    return {
+      point: actor.model.getWorldPosition(new THREE.Vector3()),
+      fallback: false,
+    };
   }
-  cameraTargetUnavailable = false;
-  const target = targetActor.model.position;
-  camera.position.copy(target).add(v(p.offset));
-  camera.lookAt(target.clone().add(v(p.look)));
-  camera.fov = THREE.MathUtils.clamp(cameraFovOverride ?? lensFov, 24, 85);
-  baseCameraRoll = p.roll || 0;
+  const resolved = resolveCameraTargetRef(targetRef, {
+    actorFrame(id) {
+      const actor = actors.get(id);
+      if (!actor?.model) return null;
+      return getSmartTrackingBounds(actor).center.toArray();
+    },
+    actorAnchor(id, anchor) {
+      const actor = actors.get(id);
+      if (!actor?.model) return null;
+      if (anchor === "body")
+        return getSmartTrackingBounds(actor).center.toArray();
+      const frame = resolveRigAnchor(
+        actor.smartAnchors, anchor, THREE, smartTrackingScratch,
+      );
+      return frame?.available ? frame.center.toArray() : null;
+    },
+    propPoint(id) {
+      const prop = importedPropById.get(id);
+      return prop?.model
+        ? prop.model.getWorldPosition(new THREE.Vector3()).toArray()
+        : null;
+    },
+  });
+  if (resolved.available)
+    return {
+      point: new THREE.Vector3(...resolved.point),
+      type: resolved.type,
+      id: resolved.id,
+      anchor: resolved.anchor || null,
+      fallback: resolved.fallback,
+    };
+  // Optional descriptors may fall back to an explicitly authored legacy actor
+  // target, but never to editor selection or an implicit first actor.
+  if (targetRef.required === false) {
+    const explicitActorId = targetId || shot?.camera?.target || null;
+    const actor = explicitActorId ? actors.get(explicitActorId) : null;
+    if (actor?.model) {
+      return {
+        point: getSmartTrackingBounds(actor).center.clone(),
+        fallback: true,
+      };
+    }
+  }
+  return null;
+}
+function getCameraGoal(preset, targetId, targetRef = null) {
+  const p = PRESETS[preset] || PRESETS.wide;
+  const resolvedTarget = resolveCameraTarget(targetRef, targetId);
+  if (!resolvedTarget) return null;
+  const target = resolvedTarget.point;
+  return {
+    position: target.clone().add(v(p.offset)),
+    target: target.clone().add(v(p.look)),
+    fov: THREE.MathUtils.clamp(cameraFovOverride ?? lensFov, 24, 85),
+    roll: p.roll || 0,
+    fallback: resolvedTarget.fallback,
+  };
+}
+function applyCameraPose(pose) {
+  camera.position.copy(pose.position);
+  camera.lookAt(pose.target);
+  camera.fov = pose.fov;
+  baseCameraRoll = pose.roll || 0;
   camera.rotation.z = baseCameraRoll;
   camera.updateProjectionMatrix();
   cameraBaseQuaternion.copy(camera.quaternion);
-  controls.target.copy(target).add(v(p.look));
+  controls.target.copy(pose.target);
   if (controls.enabled) controls.update();
+}
+function applyCamera(preset, targetId, targetRef = null) {
+  const goal = getCameraGoal(preset, targetId, targetRef);
+  if (!goal) {
+    cameraTargetUnavailable = true;
+    status.textContent = "Camera target unavailable · check the active shot target";
+    return false;
+  }
+  cameraTargetUnavailable = false;
+  if (goal.fallback)
+    status.textContent = "Camera target unavailable · using authored fallback";
+  applyCameraPose(goal);
   currentPreset = preset;
   return true;
 }
@@ -4730,16 +4820,67 @@ function updateCamera(t, force = false) {
     s.end ?? "default",
     s.preset || "wide",
     s.target || shot?.camera?.target || "",
+    s.targetRef ? JSON.stringify(s.targetRef) : "",
+    s.transition ? JSON.stringify(s.transition) : "",
   ].join(":");
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
   if (!cameraOverride && trackingMode !== "freeOrbit") {
-    if (force || shotKey !== activeCameraShotKey) {
-      currentPreset = s.preset || currentPreset || "wide";
-      const targetId = s.target || shot?.camera?.target || null;
-      if (applyCamera(currentPreset, targetId)) activeCameraShotKey = shotKey;
+    const targetId = s.target || shot?.camera?.target || null;
+    const preset = s.preset || currentPreset || "wide";
+    const goal = getCameraGoal(preset, targetId, s.targetRef || null);
+    if (!goal) {
+      cameraTargetUnavailable = true;
+      status.textContent = "Camera target unavailable · check the active shot target";
+      return;
+    }
+    cameraTargetUnavailable = false;
+    if (goal.fallback)
+      status.textContent = "Camera target unavailable · using authored fallback";
+    const transition = normalizeCameraTransition(s.transition);
+    let pose = goal;
+    if (transition.duration > 0 && Number.isFinite(Number(s.start))) {
+      const shots = Array.isArray(shot?.cameraShots) ? shot.cameraShots : [];
+      const previous = shots
+        .filter((item) => Number(item.end) <= Number(s.start))
+        .sort((a, b) => Number(a.end) - Number(b.end))
+        .at(-1);
+      const previousPreset = previous?.preset || shot?.camera?.preset || "wide";
+      const previousTarget = previous?.target || shot?.camera?.target || null;
+      const previousGoal = previous
+        ? getCameraGoal(previousPreset, previousTarget, previous.targetRef || null)
+        : getCameraGoal(previousPreset, previousTarget, null);
+      if (previousGoal) {
+        const sampled = sampleCameraTransition(
+          {
+            position: previousGoal.position.toArray(),
+            target: previousGoal.target.toArray(),
+            fov: previousGoal.fov,
+            roll: previousGoal.roll,
+          },
+          {
+            position: goal.position.toArray(),
+            target: goal.target.toArray(),
+            fov: goal.fov,
+            roll: goal.roll,
+          },
+          Math.max(0, Number(t) - Number(s.start)),
+          transition,
+        );
+        pose = {
+          position: new THREE.Vector3(...sampled.position),
+          target: new THREE.Vector3(...sampled.target),
+          fov: sampled.fov,
+          roll: sampled.roll,
+        };
+      }
+    }
+    if (force || shotKey !== activeCameraShotKey || (s.transition?.duration > 0)) {
+      applyCameraPose(pose);
+      currentPreset = preset;
+      activeCameraShotKey = shotKey;
     }
   }
 }
@@ -5429,6 +5570,86 @@ function updateObjectActionTrackingCamera(dt = 1 / 60) {
   if (status.textContent !== message) status.textContent = message;
   return true;
 }
+function updateTargetRefTrackingCamera(targetRef, targetId, config = {}, dt = 1 / 60) {
+  const resolved = resolveCameraTarget(targetRef, targetId);
+  if (!resolved) return false;
+
+  // Actor and rig-anchor targets reuse the established bounds, prediction and
+  // smoothing path. The resolver has already selected the exact anchor.
+  if (resolved.type === "actor" || resolved.type === "rigAnchor") {
+    const actor = actors.get(resolved.id);
+    if (!actor?.model) return false;
+    updateSmartTrackingCamera(actor, {
+      ...config,
+      anchor: resolved.anchor || "body",
+    }, dt);
+    cameraTargetUnavailable = false;
+    if (resolved.fallback)
+      status.textContent = "Camera target unavailable · using authored fallback";
+    return true;
+  }
+
+  // Props reuse the existing world-space bounds cache. Groups and fixed points
+  // use the resolved world-space center without inventing an editor selection.
+  let center = resolved.point;
+  let radius = 1.1;
+  if (resolved.type === "prop") {
+    const prop = importedPropById.get(resolved.id);
+    if (prop?.model) {
+      const bounds = getSmartTrackingBounds(prop);
+      center = bounds.center;
+      radius = bounds.radius;
+    }
+  } else if (resolved.type === "group" && Array.isArray(resolved.id)) {
+    const frames = resolved.id
+      .map((id) => actors.get(id))
+      .filter((actor) => actor?.model)
+      .map((actor) => getSmartTrackingBounds(actor));
+    if (frames.length) {
+      center = frames[0].center.clone();
+      for (let index = 1; index < frames.length; index++)
+        center.add(frames[index].center);
+      center.multiplyScalar(1 / frames.length);
+      radius = Math.max(
+        1.1,
+        ...frames.map((frame) => frame.center.distanceTo(center) + frame.radius),
+      );
+    }
+  }
+
+  const preset = PRESETS[currentPreset] || PRESETS.wide;
+  const direction = smartTrackingScratch.direction
+    .copy(camera.position)
+    .sub(center);
+  if (direction.lengthSq() < 0.0001) direction.set(...preset.offset);
+  direction.normalize();
+  const fov = THREE.MathUtils.degToRad(
+    THREE.MathUtils.clamp(cameraFovOverride ?? camera.fov, 24, 85),
+  );
+  const limitingHalfFov = Math.max(
+    0.08,
+    Math.min(fov * 0.5, Math.atan(Math.tan(fov * 0.5) * Math.max(0.1, camera.aspect || 1))),
+  );
+  const margin = THREE.MathUtils.clamp(Number(config.margin) || 1.2, 1.05, 2.5);
+  const minDistance = THREE.MathUtils.clamp(Number(config.minDistance) || 2.5, 1, 30);
+  const maxDistance = THREE.MathUtils.clamp(Number(config.maxDistance) || 24, minDistance, 60);
+  const distance = THREE.MathUtils.clamp(
+    (Math.max(0.35, radius) * margin) / Math.sin(limitingHalfFov),
+    minDistance,
+    maxDistance,
+  );
+  const desired = smartTrackingScratch.desiredPosition
+    .copy(center)
+    .addScaledVector(direction, distance);
+  const smoothing = THREE.MathUtils.clamp(Number(config.smoothing) || 5, 1, 12);
+  const alpha = 1 - Math.exp(-Math.max(0, dt) * smoothing);
+  camera.position.lerp(desired, alpha);
+  controls.target.lerp(center, alpha);
+  camera.lookAt(controls.target);
+  cameraBaseQuaternion.copy(camera.quaternion);
+  return true;
+}
+
 function updateTrackingCamera(dt = 1 / 60) {
   // Manual director work, orbit input, explicit camera overrides and manual
   // performance takes always outrank authored automatic coverage.
@@ -5440,36 +5661,74 @@ function updateTrackingCamera(dt = 1 / 60) {
     transformDragging
   )
     return;
-  if (updateDialogueCoverageCamera()) return;
-  if (updateObjectActionTrackingCamera(dt)) return;
   if (trackingMode === "freeOrbit") return;
-  if (updateMultiSubjectTrackingCamera(dt)) return;
+  const activeShot = scriptedCamera(playhead);
+  const objectCue = resolveObjectActionCue(shot?.objectActionCues, playhead);
+  const objectDescriptor = activeShot?.objectTarget || null;
+  const multiConfig = multiSubjectTrackingConfig();
+  const smartConfig = smartTrackingConfig();
+  const authorities = rankCameraAuthorities(
+    [
+      {
+        id: "dialogue",
+        enabled: Array.isArray(shot?.dialogueCues) && shot.dialogueCues.length > 0,
+      },
+      {
+        id: "objectAction",
+        enabled: !!(objectCue || objectDescriptor),
+      },
+      { id: "multiSubject", enabled: !!multiConfig },
+      { id: "targetRef", enabled: !!activeShot?.targetRef },
+      { id: "smartTracking", enabled: !!smartConfig },
+      { id: "scriptedShot", enabled: true },
+    ],
+    activeShot?.authorityPriorities,
+  );
+  for (const authority of authorities) {
+    if (authority.id === "dialogue" && updateDialogueCoverageCamera()) return;
+    if (authority.id === "objectAction" && updateObjectActionTrackingCamera(dt)) return;
+    if (authority.id === "multiSubject" && updateMultiSubjectTrackingCamera(dt)) return;
+    if (authority.id === "targetRef") {
+      if (updateTargetRefTrackingCamera(
+        activeShot.targetRef,
+        activeShot.target || shot?.camera?.target || null,
+        smartConfig || {},
+        dt,
+      )) return;
+      if (activeShot.targetRef.required !== false) {
+        cameraTargetUnavailable = true;
+        status.textContent = "Camera target unavailable · check the active shot target";
+        return;
+      }
+      continue;
+    }
+    if (authority.id === "smartTracking") {
+      const smartActor = resolveCameraActor();
+      if (smartActor) {
+        updateSmartTrackingCamera(smartActor, smartConfig, dt);
+        return;
+      }
+    }
+  }
   const declaredTarget =
-    scriptedCamera(playhead)?.target || shot?.camera?.target || null;
+    activeShot?.target || shot?.camera?.target || null;
   const actor = resolveCameraActor();
   if (!actor) {
     if (declaredTarget) {
       cameraTargetUnavailable = true;
-      if (!cameraOverride && !manualRecordingActive)
-        status.textContent =
-          "Camera target unavailable · check the active shot target";
+      status.textContent =
+        "Camera target unavailable · check the active shot target";
     }
     return;
   }
-  if (cameraTargetUnavailable && !cameraOverride && !manualRecordingActive) {
+  if (cameraTargetUnavailable) {
     cameraTargetUnavailable = false;
     status.textContent = "Camera target restored · tracking resumed";
   }
-  const smartConfig = smartTrackingConfig();
-  if (smartConfig) {
-    // A director's manual camera preset or manual performance take always wins.
-    if (cameraOverride || manualRecordingActive) return;
-    updateSmartTrackingCamera(actor, smartConfig, dt);
-    return;
-  }
-  const position = actor.model.position;
+  const position = actor.model.getWorldPosition(new THREE.Vector3());
+  const actorWorldQuaternion = actor.model.getWorldQuaternion(new THREE.Quaternion());
   const forward = new THREE.Vector3(0, 0, 1)
-    .applyQuaternion(actor.model.quaternion)
+    .applyQuaternion(actorWorldQuaternion)
     .setY(0)
     .normalize();
   const target = position.clone().add(new THREE.Vector3(0, 1.15, 0));
@@ -5485,7 +5744,7 @@ function updateTrackingCamera(dt = 1 / 60) {
         .add(new THREE.Vector3(0, presetHeight * 0.61, 0));
     } else {
       const right = new THREE.Vector3(1, 0, 0)
-        .applyQuaternion(actor.model.quaternion)
+        .applyQuaternion(actorWorldQuaternion)
         .setY(0)
         .normalize();
       desired

@@ -230,3 +230,51 @@ Predictive tracking is deterministic, local, opt-in, and does not use cloud infe
 The existing camera system already includes timed shots, presets, Free Orbit, Chase / Side / Look-At, smart actor and prop framing, dialogue coverage, group tracking, predictive framing and manual camera performance capture. The next camera work should unify these capabilities rather than introduce a second camera engine.
 
 See [CAMERA-FOUNDATION-AUDIT-ROADMAP.md](./CAMERA-FOUNDATION-AUDIT-ROADMAP.md) for the source-level audit, identified gaps, shared camera-authority contract, implementation stages and acceptance criteria. The audit is based on the current `main` source; it does not claim the proposed movement paths, composition overlays or unified transition system are implemented.
+
+## Camera shot contract — Stage A in progress
+
+The camera shot contract now normalizes authored shot ranges into timeline order, rejects overlapping or out-of-scene ranges, validates declared actor targets, and deterministically holds the previous shot during authored gaps. Camera preset placement and basic follow modes use world-space actor transforms so parented actors are framed in the correct scene position.
+
+This is the first implementation slice of the unified camera foundation work. It preserves the existing camera, tracking and manual-direction systems; it does not add a second camera controller. Automated tests have been added for shot ordering, gap resolution and invalid ranges, but they have **not** been run as part of the current implementation-only pass.
+
+See [the camera foundation audit and roadmap PR](https://github.com/darkmatinz24-rgb/rea/pull/44) for the complete source audit and remaining stages.
+
+
+### Unified target references — Stage A in progress
+
+Camera shots can now add an optional `targetRef` descriptor without changing the legacy `target` actor-ID field. The descriptor contract supports actor-body targets, rig anchors (head/face/eyes), imported props, explicitly declared actor groups, and fixed world-space points. A target may include an authored fallback descriptor; resolution does not consult the currently selected editor actor. Runtime resolution reuses the existing actor bounds, rig-anchor and imported-prop systems and the existing Three.js camera.
+
+Target references are validated when camera shots are validated. Prop availability is resolved at runtime because imported assets may be loaded dynamically. Tests have been added for descriptor validation, group/point shape, fallback resolution and selection-independent behavior; they have **not** been run.
+
+
+Optional camera target references (`required: false`) are distinct from required references. If an optional descriptor cannot resolve, the shot may use its explicitly authored legacy actor target (`targetRef` does not silently fall back to editor selection). Required descriptors remain unavailable rather than switching subjects. An explicit nested `fallback` descriptor is preferred when a different target type or ID is intended.
+
+
+### Deterministic camera transitions and authority — Stage A in progress
+
+Camera shots may now declare a transition, for example:
+
+```json
+{
+  "start": 4,
+  "end": 9,
+  "preset": "close",
+  "target": "hero1",
+  "transition": {
+    "duration": 1.2,
+    "easing": "smooth"
+  }
+}
+```
+
+Supported easing values are `linear`, `smooth`, `easeIn` and `easeOut`; duration is limited to 0–30 seconds. Omitted transition settings preserve immediate camera changes. Transition samples are derived from absolute timeline time, so a seek/restart does not depend on how many frames were previously played. Camera position, look target, FOV and roll are interpolated. A new shot samples from the previous authored shot goal, rather than from a stale in-progress frame; this also makes an interrupted transition reproducible after seeking.
+
+Automatic camera authority is now ranked centrally: dialogue coverage, object/action tracking, multi-subject tracking, smart tracking, then the scripted/base shot. Manual camera overrides, manual performance capture/playback, orbit input and transform dragging remain hard overrides above automatic authorities. A handler that has no active target can yield to the next eligible authority.
+
+Tests have been added for transition validation/sampling and authority ranking, but they have **not** been run.
+
+#### Runtime target-reference integration
+
+The active shot's `targetRef` now flows through the existing automatic camera tracking path rather than being used only to calculate a one-time preset pose. Actor-body and rig-anchor references reuse the existing smart-framing and smoothing path; imported props reuse world-space bounds; declared actor groups frame their resolved group center; and fixed points remain stable world-space targets. Nested fallbacks preserve the resolved target type and rig anchor, so a missing primary prop can correctly fall back to an authored eye/head anchor instead of silently reverting to the original descriptor or editor selection.
+
+The target-reference runtime path remains below manual camera authority and below higher-priority dialogue/object-action/multi-subject authorities. When a required target cannot resolve, the camera reports the unavailable target and does not switch to an unrelated selected actor. Optional references may use only their authored fallback or explicit legacy actor target. These changes are implementation-only; tests and runtime verification remain pending.
