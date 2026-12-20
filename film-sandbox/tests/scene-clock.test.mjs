@@ -12,10 +12,16 @@ test("normal playback advances by render elapsed time", () => {
 });
 
 test("slow motion and speed ramps share one multiplicative scene scale", () => {
-  assert.equal(getSceneTimeDelta(0.1, true, 0.2), 0.02);
-  assert.equal(getSceneTimeDelta(0.1, true, 0.5), 0.05);
-  assert.equal(getSceneTimeDelta(0.1, true, 0.1), 0.01);
-  assert.equal(getSceneTimeDelta(0.1, true, 2), 0.2);
+  const expectedDeltas = [0.02, 0.05, 0.01, 0.2];
+  const scales = [0.2, 0.5, 0.1, 2];
+
+  for (let index = 0; index < scales.length; index += 1) {
+    const actual = getSceneTimeDelta(0.1, true, scales[index]);
+    assert.ok(
+      Math.abs(actual - expectedDeltas[index]) < 1e-12,
+      `expected scene delta ${expectedDeltas[index]}, received ${actual}`,
+    );
+  }
 });
 
 test("rejects invalid elapsed time and scale", () => {
