@@ -241,19 +241,21 @@ Frame two or more declared subjects as a coherent composition.
 
 ## Phase 5 — Object and action tracking
 
-**Status:** Core implementation integrated on `main`; browser regression verification is pending.
+**Status:** Existing Phase 5 foundation audited and hardened on the stacked Phase 5 implementation branch. The code and regression cases are authored; consolidated verification remains deferred as requested. This is not a claim that Phase 5 has passed runtime validation.
 
-**Dependencies:** Stable shared target identity, bounded motion history, and reliable camera transitions. Phases 1–5 provide the camera authority and target inputs used here.
+**Baseline audit:** The prerequisite branch already contained stable prop IDs, per-shot prop targets, the shared cached bounds/framing path, pickup/handoff/drop/throw/impact cue data, deterministic cue resolution, fallback handling, editor controls, and browser coverage. Rebuilding those systems would duplicate working architecture. The audit identified two concrete contract gaps: per-shot object-target framing fields were accepted by the UI/runtime but stripped during scene validation, and cue validation silently coerced strings/null into numeric values while leaving cue framing ranges unchecked.
 
-**Implemented on main:**
-- Added `src/object-action-tracking.js` with strict cue validation, start-inclusive/end-exclusive resolution, deterministic priority and ID tie-breaking, and explicit prop/actor fallback resolution.
-- Added per-shot `objectTarget` descriptors and root-level `objectActionCues[]` scene data. Cue types are pickup, handoff, drop, throw, and impact; handoffs require an explicit receiving actor.
-- Added prop target and fallback-actor authoring controls, plus an object-action cue editor in the Scenes panel.
-- Reused the existing throttled world-bounds framing path for props, including bone-attached and physics-driven prop transforms. No per-frame scene-wide search is introduced.
-- Added regression tests for validation, overlap priority, deterministic seeking semantics, missing-prop fallback, and browser camera framing.
-- Existing prop animation, bone attachment, and physics remain responsible for the actual object motion; action cues provide deterministic camera intent and do not invent motion.
+**Completion work on this branch:**
+- Reuses `src/object-action-tracking.js`; no second prop tracker or camera engine was introduced.
+- Adds a shared bounded-number contract for action cue framing: margin 1.05–2.5, minimum distance 1–30, maximum distance 2–60, and smoothing 0.5–20. Maximum distance must not be below minimum distance.
+- Requires numeric finite cue start/end and priority values rather than coercing strings or null. Cues remain start-inclusive/end-exclusive and resolve by priority descending, latest start descending, then stable code-point cue ID.
+- Validates handoff receiver identity and rejects receiver fields on non-handoff actions. Explicit fallback actor IDs must refer to declared actors.
+- Adds `validateObjectTargetDescriptor()` and preserves the shot's bounded framing settings through scene validation. This fixes the prior silent loss of descriptor margin/distance/smoothing settings.
+- Keeps the existing shared cached world-bounds path for props and actors, including attached and physics-driven props. No per-frame full-scene scan is added.
+- Adds regression cases for malformed/coercible cue values, invalid ranges, target fallback identity, and preservation of per-shot framing settings.
+- Updates README guidance with the actual schema limits and fallback rules.
 
-**Dependencies:** Generalized target descriptors, shared bounds provider, cue/event contract, and transition manager.
+**Runtime boundary:** Cues express camera intent only. Existing animation, attachment, and physics systems remain responsible for the actual pickup, handoff, drop, throw, and impact motion. There is no pixel-level computer vision, unscripted action recognition, or automatic physical simulation.
 
 ### Goal
 
@@ -263,24 +265,29 @@ Track explicitly selected props and scene objects, including objects involved in
 
 - Select a prop or scene object as a camera target.
 - Track an object independently or in relation to its actor.
-- Support authored action cues such as pickup, handoff, drop, throw, or impact.
-- Allow a cue to switch from actor to prop and back using explicit scene IDs.
-- Handle attached props, detached props, physics-driven motion, object deletion, and temporary occlusion.
-- Provide safe fallback to the owning actor or a configured alternate target.
+- Support authored pickup, handoff, drop, throw, and impact cues.
+- Preserve bounded framing controls on both per-shot object targets and action cues.
+- Resolve missing props only to an explicitly authored fallback actor; a handoff may use its declared receiver as the action fallback.
+- Handle attached props and physics-driven prop transforms through the shared cached bounds provider.
+- Resolve overlapping cues deterministically during playback, seeking, restart, and replay.
 
 ### Out of scope
 
 - General-purpose computer vision over arbitrary rendered pixels.
 - Automatically understanding every unscripted action.
 - Unbounded physics prediction or expensive scene-wide object searches.
+- Generating prop motion or changing existing animation/attachment/physics behaviour.
 
 ### Acceptance criteria
 
 - The camera follows selected props through supported scripted and physics-driven movement.
-- Handoffs and attachment changes preserve target identity where possible.
-- Deleted or invalid objects trigger the configured fallback.
-- Target changes blend cleanly and remain deterministic during replay.
-- Object tracking does not require scanning every scene object every frame.
+- Handoffs and attachment changes preserve stable prop identity where possible.
+- Deleted or invalid objects trigger only the configured actor fallback.
+- Cue resolution is stable at boundaries and during arbitrary timeline seeks.
+- Object-target framing settings survive validation/import and remain within documented bounds.
+- Object tracking reuses the shared bounds/camera authority and does not scan every scene object every frame.
+- Manual camera operation, Director Mode, manual REC, and manual performance playback retain priority.
+- Regression coverage is authored for cue schema, deterministic resolution, target fallback, framing validation, and browser camera framing; execution is deferred to the consolidated verification pass.
 
 ## Phase 6 — Predictive motion tracking
 

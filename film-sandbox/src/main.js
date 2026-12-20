@@ -17,6 +17,7 @@ import {
   validateObjectActionCues,
   resolveObjectActionCue,
   resolveObjectTrackingTarget,
+  validateObjectTargetDescriptor,
 } from "./object-action-tracking.js";
 import {
   createPredictiveMotionTracker,
@@ -1673,7 +1674,17 @@ function validateSceneDraft(candidate) {
     if (target.fallbackActorId !== undefined &&
         !candidate.actors.some((actor) => actor?.id === target.fallbackActorId))
       throw new Error("Camera shot " + (index + 1) + " objectTarget has an unknown fallback actor.");
-    return { ...cameraShot, objectTarget: { id: target.id, ...(target.fallbackActorId ? { fallbackActorId: target.fallbackActorId } : {}) } };
+    try {
+      return {
+        ...cameraShot,
+        objectTarget: validateObjectTargetDescriptor(
+          target,
+          candidate.actors.map((actor) => actor?.id),
+        ),
+      };
+    } catch (error) {
+      throw new Error("Camera shot " + (index + 1) + ": " + error.message);
+    }
   });
   return candidate;
 }
