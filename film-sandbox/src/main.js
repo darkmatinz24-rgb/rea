@@ -48,6 +48,7 @@ import {
   putAssetRecord,
   deleteAssetRecord,
 } from "./asset-storage.js";
+import { createSliSceneGroup, disposeSliSceneGroup } from "./sli-scene-import.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -7331,6 +7332,8 @@ canvas.addEventListener("pointerup", (event) => {
 let embeddedWorkspaceVisible = true;
 let embeddedFrameHandle = 0;
 let sliProjectContext = null;
+let sliImportedSceneGroup = null;
+let sliImportedSceneRevision = null;
 const filmStudioParentOrigin = (() => {
   if (window.parent === window || !document.referrer) return null;
   try { return new URL(document.referrer).origin; } catch { return null; }
@@ -7422,7 +7425,43 @@ function requestSliProjectAsset(assetId, expectedRevision = sliProjectContext?.r
 window.filmSandboxHostBridge = Object.freeze({
   requestProjectAssets: requestSliProjectAssets,
   requestProjectAsset: requestSliProjectAsset,
-  requestProjectScene: requestSliProjectScene
+  requestProjectScene: requestSliProjectScene,
+  getImportedProjectScene() {
+    return { revision: sliImportedSceneRevision, group: sliImportedSceneGroup };
+  }
+});
+
+window.addEventListener("sli-project-scene", (event) => {
+  const detail = event.detail;
+  if (!detail || detail.status !== "ok" || !detail.snapshot) return;
+  const snapshot = detail.snapshot;
+  try {
+    if (sliProjectContext && snapshot.id !== sliProjectContext.id) {
+      throw new Error("Received SLI scene does not belong to the active SLI project.");
+    }
+    if (detail.revision !== snapshot.projectRevision) {
+      throw new Error("SLI scene revision does not match its project snapshot.");
+    }
+    if (sliImportedSceneGroup && snapshot.id === sliImportedSceneGroup.userData.sliProject?.id &&
+        sliImportedSceneRevision === snapshot.projectRevision) return;
+    const nextGroup = createSliSceneGroup(snapshot);
+    scene.add(nextGroup);
+    const previousGroup = sliImportedSceneGroup;
+    sliImportedSceneGroup = nextGroup;
+    sliImportedSceneRevision = snapshot.projectRevision;
+    if (previousGroup) {
+      scene.remove(previousGroup);
+      disposeSliSceneGroup(previousGroup);
+    }
+    window.dispatchEvent(new CustomEvent("sli-project-scene-imported", {
+      detail: { projectId: snapshot.id, revision: snapshot.projectRevision, group: nextGroup }
+    }));
+  } catch (error) {
+    console.error("SLI project scene import failed:", error);
+    window.dispatchEvent(new CustomEvent("sli-project-scene-import-error", {
+      detail: { projectId: snapshot.id, revision: snapshot.projectRevision, message: error?.message || "Scene import failed." }
+    }));
+  }
 });
 
 window.addEventListener("message", (event) => {
