@@ -270,7 +270,6 @@ export async function createPhysicsSystem() {
     actorColliderOwners.delete(proxy.collider.handle);
     actorProxies.delete(actorId);
     actorPropContacts.delete(actorId);
-    for (const contacts of actorPropContacts.values()) contacts.deleteIfPresent?.(actorId);
     world.removeRigidBody(proxy.body);
     return true;
   }

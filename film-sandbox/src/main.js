@@ -549,12 +549,14 @@ function updateSceneInteractions(time) {
       hand.updateWorldMatrix(true, false);
       hand.getWorldPosition(interactionPositionScratch);
       hand.getWorldQuaternion(interactionRotationScratch);
-      if (requested.action === "pickup" || requested.action === "handoff") {
+      const acquisitionNeeded = previous?.status !== "held" ||
+        previous.ownerActorId !== requested.ownerActorId;
+      if (acquisitionNeeded && (requested.action === "pickup" || requested.action === "handoff")) {
         const contactActorId = requested.action === "handoff"
           ? requested.ownerActorId
           : requested.sourceActorId;
-        const propPosition = physicsSystem.getPropPosition(prop.id);
-        const handDistance = propPosition ? propPosition.distanceTo(interactionPositionScratch) : Infinity;
+        const propBounds = ensurePropCollision(prop, true);
+        const handDistance = propBounds?.isEmpty() ? Infinity : propBounds.distanceToPoint(interactionPositionScratch);
         const gate = evaluateInteractionContact({
           action: requested.action,
           actorId: requested.sourceActorId,
@@ -1353,6 +1355,7 @@ async function load() {
     restoreActorRestPose(actor);
     applyActorPoseOffsets(actor);
     ensureActorCollision(actor);
+    if (physicsEnabled) registerPhysicsActor(actor);
   }
   selected = actors.has("hero1") ? "hero1" : actors.keys().next().value || null;
   await restoreAssets(savedAssets);
@@ -4150,6 +4153,7 @@ async function loadCharacterAsset(blob, name, id, persist = false) {
     actors.set(actorId, actor);
     setupActorRig(actor);
     ensureActorCollision(actor);
+    if (physicsEnabled) registerPhysicsActor(actor);
     clampActorToFloor(actor);
     if (persist) {
       try {
