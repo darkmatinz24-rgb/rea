@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import RAPIER from "rapier";
 
+const PHYSICS_CHECKPOINT_VERSION = 1;
 const FIXED_STEP = 1 / 60;
 const MAX_SUBSTEPS = 13;
 const DEFAULT_SETTINGS = {
@@ -497,6 +498,11 @@ export async function createPhysicsSystem() {
       accumulator,
       gravity: { x: world.gravity.x, y: world.gravity.y, z: world.gravity.z },
       props,
+      actors: [...actorProxies.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, proxy]) => {
+        const position = proxy.body.translation();
+        return { id, position: { x: position.x, y: position.y, z: position.z },
+          contacts: [...(actorPropContacts.get(id) || [])].sort() };
+      }),
     };
     checkpoints.push(checkpoint);
     if (checkpoints.length > MAX_CHECKPOINTS) checkpoints.shift();
@@ -509,11 +515,20 @@ export async function createPhysicsSystem() {
         !Number.isFinite(checkpoint.accumulator) || checkpoint.accumulator < 0 ||
         checkpoint.accumulator >= FIXED_STEP ||
         !checkpoint.gravity || ![checkpoint.gravity.x, checkpoint.gravity.y, checkpoint.gravity.z].every(Number.isFinite) ||
-        !Array.isArray(checkpoint.props)) return false;
+        !Array.isArray(checkpoint.props) || !Array.isArray(checkpoint.actors)) return false;
     const ids = checkpoint.props.map((item) => item?.id);
     if (ids.some((id) => typeof id !== "string") ||
         new Set(ids).size !== ids.length || ids.length !== bodies.size ||
         [...bodies.keys()].some((id) => !ids.includes(id))) return false;
+    const actorIds = checkpoint.actors.map((item) => item?.id);
+    if (actorIds.some((id) => typeof id !== "string") ||
+        new Set(actorIds).size !== actorIds.length || actorIds.length !== actorProxies.size ||
+        [...actorProxies.keys()].some((id) => !actorIds.includes(id))) return false;
+    for (const actor of checkpoint.actors) {
+      if (!actor.position || Object.values(actor.position).some((number) => !Number.isFinite(number)) ||
+          !Array.isArray(actor.contacts) || actor.contacts.some((id) => typeof id !== "string" || !bodies.has(id)) ||
+          new Set(actor.contacts).size !== actor.contacts.length) return false;
+    }
     for (const state of checkpoint.props) {
       const vectors = [state.translation, state.rotation, state.linearVelocity, state.angularVelocity];
       if (vectors.some((value) => !value || Object.values(value).some((number) => !Number.isFinite(number)))) return false;
@@ -538,8 +553,14 @@ export async function createPhysicsSystem() {
     simulationTime = checkpoint.simulationTime;
     accumulator = checkpoint.accumulator;
     impactEvents.length = 0;
-    for (const contacts of actorPropContacts.values()) contacts.clear();
     eventQueue.drainCollisionEvents(() => {});
+    for (const actor of checkpoint.actors) {
+      const proxy = actorProxies.get(actor.id);
+      proxy.body.setTranslation(actor.position, true);
+      const contacts = actorPropContacts.get(actor.id);
+      contacts.clear();
+      for (const propId of actor.contacts) contacts.add(propId);
+    }
     syncAllVisuals();
     return true;
   }
