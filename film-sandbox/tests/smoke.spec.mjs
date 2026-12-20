@@ -4240,3 +4240,86 @@ test("camera authority priority overrides reject unknown or out-of-range values"
     { duration: 4, actorIds: ["hero1"] },
   )).toThrow(/between -1000 and 1000/);
 });
+
+test("SLI scene imports into an isolated group and supports Film Sandbox selection and local transforms", async ({ page }) => {
+  await page.goto("http://127.0.0.1:4173/?test=1", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#loading")).toBeHidden({ timeout: 45000 });
+  const result = await page.evaluate(() => {
+    const debug = window.__filmSandboxDebug;
+    const snapshot = {
+      schemaVersion: 3,
+      id: "sli-test-project",
+      name: "SLI Import Test",
+      projectRevision: 4,
+      scene: {
+        revision: 2,
+        activeCameraId: null,
+        objects: [{
+          id: "sli-object-1",
+          name: "Imported Triangle",
+          kind: "mesh",
+          parentId: null,
+          meshId: "sli-mesh-1",
+          materialIds: ["sli-material-1"],
+          transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] },
+          visible: true,
+          locked: false
+        }]
+      },
+      meshes: [{
+        id: "sli-mesh-1",
+        revision: 0,
+        positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+        vertexIds: ["vertex-a", "vertex-b", "vertex-c"],
+        faces: [{ id: "face-a", outerLoop: [0, 1, 2], holes: [], materialId: "sli-material-1" }],
+        attributes: []
+      }],
+      materials: [{
+        id: "sli-material-1",
+        name: "Imported Blue",
+        baseColor: [0.2, 0.4, 0.8, 1],
+        metallic: 0.1,
+        roughness: 0.7
+      }],
+      assets: []
+    };
+    const existingActors = debug.actors.size;
+    const existingProps = debug.importedProps.length;
+    window.dispatchEvent(new CustomEvent("sli-project-scene", {
+      detail: { status: "ok", revision: 4, snapshot }
+    }));
+    const group = debug.sliImportedSceneGroup;
+    const objectNode = group?.children[0];
+    const mesh = objectNode?.children.find((child) => child.isMesh);
+    const hit = mesh ? debug.getSceneObjectFromHit(mesh) : null;
+    debug.setDirectorMode(true);
+    debug.setSelectedSceneObject(objectNode, "SLI Object");
+    objectNode.position.x = 2.5;
+    debug.persistSelectedTransform();
+    const localTransform = objectNode.userData.sliObject.localTransformOverride;
+    return {
+      imported: Boolean(group && mesh),
+      geometryVertices: mesh?.geometry.getAttribute("position")?.count ?? 0,
+      stableVertexIds: mesh?.geometry.userData.sliVertexIds ?? [],
+      hitKind: hit?.kind ?? null,
+      hitId: hit?.id ?? null,
+      selectedKind: debug.selectedSceneKind,
+      selectedId: debug.selectedSceneObject?.userData?.sliObject?.id ?? null,
+      localPositionX: localTransform?.position?.[0] ?? null,
+      existingActorsPreserved: debug.actors.size === existingActors,
+      existingPropsPreserved: debug.importedProps.length === existingProps,
+      sourceRevision: debug.sliImportedSceneRevision
+    };
+  });
+  expect(result.imported).toBe(true);
+  expect(result.geometryVertices).toBe(3);
+  expect(result.stableVertexIds).toEqual(["vertex-a", "vertex-b", "vertex-c"]);
+  expect(result.hitKind).toBe("SLI Object");
+  expect(result.hitId).toBe("sli-object-1");
+  expect(result.selectedKind).toBe("SLI Object");
+  expect(result.selectedId).toBe("sli-object-1");
+  expect(result.localPositionX).toBe(2.5);
+  expect(result.existingActorsPreserved).toBe(true);
+  expect(result.existingPropsPreserved).toBe(true);
+  expect(result.sourceRevision).toBe(4);
+});
