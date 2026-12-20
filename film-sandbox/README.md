@@ -310,3 +310,20 @@ Merged into `main`: #41, #42, #43, #44, #46, #45 and #40. PR #45 was reconciled 
 - **Proposed** means architecture/roadmap only; do not present it as a working feature.
 - Track source integration, tests authored, tests executed, CI/browser verification, physical-device acceptance and deployment independently.
 - Do not create parallel geometry, camera, physics, animation or playback engines. SLI must orchestrate the existing domain systems; UGL owns geometry and ALE owns animation/time.
+
+
+## Dependency-ordered implementation plan — 2026-12-20
+
+The source-level planning pass is documented in [FILM-SANDBOX-DEPENDENCY-ORDERED-IMPLEMENTATION-PLAN.md](./FILM-SANDBOX-DEPENDENCY-ORDERED-IMPLEMENTATION-PLAN.md). It is a proposal only; no feature implementation is implied.
+
+Recommended delivery order:
+
+1. **Baseline and shared contracts:** compatibility fixtures, deterministic scene-time tests, stable event/identity contracts.
+2. **Actor–prop interactions:** extend Rapier prop physics and existing actor rig/IK/collision paths to implement real pickup, handoff, drop, throw and contact events. Existing object-action cues are camera-target cues, not physical interaction execution.
+3. **Semantic Direction Take:** build editable actor/prop/camera/event tracks and robust recovery on the existing manual-performance, timeline and IndexedDB foundations. Keep WebM video and semantic takes distinct but linked.
+4. **Camera path authoring:** add deterministic movement/keyframe tracks and composition/focus overlays on the integrated camera-shot contract.
+5. **Professional staging and VFX:** expand existing light, environment, particle and post-processing systems with device-aware quality budgets.
+6. **SLI / node graph / AI Director:** expose stable domain capabilities through typed, permissioned, previewable and reversible tools; user approval remains required.
+7. **3D Builder handoff and production acceptance:** GLB static assets first, then validated character/rig/animation transfer and project packaging.
+
+Deliver these as substantial integrated batches on the existing development line, not a branch per roadmap stage. The full plan defines dependencies, scope, non-goals and acceptance criteria. Android portrait/landscape, performance, recovery and browser/CI verification are cross-cutting gates.
