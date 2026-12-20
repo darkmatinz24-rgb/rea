@@ -4,6 +4,7 @@ import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
 import { createTimelineEditor } from "./timeline-editor.js";
 import { getPhysicsReplayStepCount } from "./physics-replay.js";
+import { getSceneTimeDelta } from "./scene-clock.js";
 import { validateCameraShots, resolveCameraShot } from "./camera-shot-contract.js";
 import { resolveCameraTargetRef } from "./camera-target-resolver.js";
 import { normalizeCameraTransition, sampleCameraTransition } from "./camera-transition.js";
@@ -1068,7 +1069,6 @@ let shot,
   playhead = 0,
   playing = false,
   lastFrame = performance.now(),
-  accum = 0,
   selected = "hero1",
   cameraOverride = null,
   actorOverrides = new Map(),
@@ -7336,31 +7336,19 @@ window.addEventListener("pagehide", () => {
   for (const actor of actors.values()) void persistAnimationSetup(actor);
   for (const prop of importedProps) void persistAnimationSetup(prop);
 });
-const clock = new THREE.Clock();
 function loop(now) {
   requestAnimationFrame(loop);
   const elapsed = Math.min((now - lastFrame) / 1000, 0.1);
   lastFrame = now;
   const effectiveAnimationScale = updateMixerTimeScales();
   const animationDelta = elapsed * effectiveAnimationScale;
-  if (physicsEnabled) {
-    // Rigid bodies and character locomotion share the same simulation clock.
-    physicsSystem?.step(elapsed, effectiveAnimationScale);
-    if (
-      selectedPhysicsProp() &&
-      !document
-        .querySelector("#transform-inspector")
-        ?.contains(document.activeElement)
-    )
-      syncTransformInspector();
-  }
-  const step = 1 / shot.fps;
-  accum += elapsed;
-  if (playing && accum >= step) {
-    const dt = Math.min(accum, 0.25) * (slowMotion ? 0.2 : 1);
-    accum = 0;
+  const sceneDelta = getSceneTimeDelta(elapsed, playing, effectiveAnimationScale);
+  if (physicsEnabled && selectedPhysicsProp() &&
+      !document.querySelector("#transform-inspector")?.contains(document.activeElement))
+    syncTransformInspector();
+  if (sceneDelta > 0) {
     const old = playhead;
-    playhead = Math.min(shot.duration, playhead + dt);
+    playhead = Math.min(shot.duration, playhead + sceneDelta);
     fireEvents(old, playhead);
     applyTime(playhead);
     if (playhead >= shot.duration) {
@@ -7373,7 +7361,7 @@ function loop(now) {
   applyAssetAnimationTracks(playhead);
   for (const a of actors.values()) {
     restoreActorRestPose(a);
-    a.mixer.update(elapsed);
+    a.mixer.update(playing ? elapsed : 0);
     if (a.pendingAnimationSetup) {
       applyAnimationSetupState(a, a.pendingAnimationSetup);
       a.pendingAnimationSetup = null;
@@ -7401,8 +7389,9 @@ function loop(now) {
   }
   updatePhysicsActorProxies();
   updateSceneInteractions(playhead);
+  if (physicsEnabled && sceneDelta > 0) physicsSystem?.step(sceneDelta, 1);
   for (const prop of importedProps) {
-    prop.mixer?.update(elapsed);
+    prop.mixer?.update(playing ? elapsed : 0);
     if (prop.pendingAnimationSetup) {
       applyAnimationSetupState(prop, prop.pendingAnimationSetup);
       prop.pendingAnimationSetup = null;

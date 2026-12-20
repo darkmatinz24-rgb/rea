@@ -398,3 +398,13 @@ This is the physics foundation for timeline reconstruction, not a claim that arb
 When physics is enabled, timeline seeking now reconstructs the existing Rapier prop simulation from the authored initial state. The seek path evaluates actor animation/rig anchors and interaction ownership at 1/60-second scene-time increments, updates actor contact proxies, and advances the same physics world for each fixed step. This prevents a seek from simply leaving dynamic props at a stale state from the previously viewed time.
 
 Replay is bounded to 10 minutes of scene time (36,000 fixed steps); fractional time below the next fixed step is left unsimulated. It currently replays from scene start, not from a retained mid-scene checkpoint. That is intentional: checkpoints do not yet include the complete actor pose, sensor-contact and interaction-runtime state needed for safe continuation. Cross-device bitwise determinism and Android acceptance are not claimed.
+
+
+
+### Authoritative timeline and physics clock
+
+Timeline playback and Rapier physics now consume the same scene-time delta. The delta combines render elapsed time with the effective animation scale, including slow motion and the active speed ramp. Physics advances only while the timeline is playing; pausing freezes rigid-body simulation, and actor/prop animation mixers stop receiving update time while paused.
+
+Rapier continues to integrate at 1/60-second fixed steps. The bounded per-render substep budget is 13, sufficient for the 0.1-second render-delta cap at the maximum 2x speed ramp while retaining the previous frame's fractional accumulator without dropping scene time. The timeline playhead is no longer advanced by a separate FPS-quantized accumulator; shot FPS remains a frame/recording rate. Contract tests cover pause/resume semantics, time scaling and invalid inputs.
+
+Nearest-checkpoint acceleration is still not implemented. Coupled actor, contact and interaction state must be added to checkpoints before mid-scene restore is safe. Cross-device bitwise determinism and Android acceptance are not claimed.

@@ -358,3 +358,13 @@ A bounded in-memory ring retains the latest 24 explicitly captured checkpoints. 
 The existing timeline editor's seek callback now routes enabled physics scenes through a reconstruction pass. It resets the existing Rapier prop bodies to their authored initial states, clears interaction runtime ownership, evaluates the existing actor/prop animation and rig anchors at fixed 1/60-second scene-time increments, updates existing actor sensor proxies and interaction ownership, then advances the same Rapier world one fixed step at a time. The final scene state is evaluated at the nearest completed physics step before the normal timeline/audio presentation update.
 
 The replay range is bounded to 36,000 steps (10 minutes) and fractional time below the next 1/60-second boundary is intentionally not simulated. Contract tests cover time-to-step conversion and bounds. This first integrated reconstruction deliberately replays from the beginning rather than using retained checkpoints: the current checkpoint schema stores rigid-body state but not the complete actor animation, sensor-contact and interaction-runtime state required for a correct mid-scene continuation. Nearest-checkpoint acceleration remains a follow-up once those coupled states can be captured atomically. Rapier/browser/device bitwise determinism is not claimed.
+
+
+
+### Delivery A — authoritative timeline and physics clock
+
+Timeline playback now advances in canonical scene seconds using one shared delta derived from render elapsed time and the effective animation scale (slow motion multiplied by the active speed-ramp scale). Physics receives that exact scene delta and only advances while the timeline is playing. Pausing therefore stops rigid-body simulation instead of allowing physics to drift while the playhead is stationary. Actor and prop animation mixers also receive zero update delta while paused.
+
+The Rapier fixed-step accumulator remains authoritative for 1/60-second integration. Its bounded per-render substep budget is raised to 13 so the maximum supported render delta (0.1 seconds) at the maximum 2x speed-ramp scale, plus any fractional remainder carried from the prior frame, can be consumed without dropping scene time. Timeline playhead advancement is no longer quantized to a separate FPS accumulator; shot FPS remains the authored frame/recording rate, not a second simulation clock. Contract tests cover pause, normal playback, slow motion, speed ramps and invalid inputs.
+
+This establishes the clock prerequisite for coupled checkpoint restore. It does not claim checkpoint acceleration or cross-browser/device bitwise determinism; Android device acceptance remains outstanding.

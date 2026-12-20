@@ -2,7 +2,7 @@ import * as THREE from "three";
 import RAPIER from "rapier";
 
 const FIXED_STEP = 1 / 60;
-const MAX_SUBSTEPS = 5;
+const MAX_SUBSTEPS = 13;
 const DEFAULT_SETTINGS = {
   type: "dynamic",
   mass: 1,
@@ -434,7 +434,7 @@ export async function createPhysicsSystem() {
 
   function step(delta, timeScale = 1) {
     if (!enabled) return;
-    const safeDelta = Math.min(Math.max(0, Number(delta) || 0), 0.1);
+    const safeDelta = Math.min(Math.max(0, Number(delta) || 0), FIXED_STEP * MAX_SUBSTEPS);
     lastTimeScale = clamp(timeScale, 0, 4);
     accumulator = Math.min(
       accumulator + safeDelta * lastTimeScale,
