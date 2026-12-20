@@ -7330,6 +7330,7 @@ canvas.addEventListener("pointerup", (event) => {
 });
 let embeddedWorkspaceVisible = true;
 let embeddedFrameHandle = 0;
+let sliProjectContext = null;
 const filmStudioParentOrigin = (() => {
   if (window.parent === window || !document.referrer) return null;
   try { return new URL(document.referrer).origin; } catch { return null; }
@@ -7352,6 +7353,20 @@ window.addEventListener("message", (event) => {
       version: 1,
       type: "FILM_SANDBOX_READY",
     }, filmStudioParentOrigin);
+    return;
+  }
+  if (message.type === "SLI_PROJECT_CONTEXT") {
+    const project = message.project;
+    if (!project || typeof project !== "object" ||
+        typeof project.id !== "string" || project.id.length < 1 || project.id.length > 200 ||
+        typeof project.name !== "string" || project.name.length > 200 ||
+        !(project.revision === null || (Number.isInteger(project.revision) && project.revision >= 0))) return;
+    sliProjectContext = {
+      id: project.id,
+      name: project.name,
+      revision: project.revision
+    };
+    window.dispatchEvent(new CustomEvent("sli-project-context", { detail: { ...sliProjectContext } }));
     return;
   }
   if (message.type === "SLI_HOST_VISIBILITY" && typeof message.visible === "boolean") {
@@ -7495,6 +7510,9 @@ window.addEventListener("resize", () => {
 });
 if (new URLSearchParams(location.search).has("test")) {
   window.__filmSandboxDebug = {
+    get sliProjectContext() {
+      return sliProjectContext ? { ...sliProjectContext } : null;
+    },
     THREE,
     scene,
     actors,
