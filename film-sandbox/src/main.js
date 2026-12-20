@@ -7489,6 +7489,12 @@ window.addEventListener("message", (event) => {
       revision: project.revision
     };
     window.dispatchEvent(new CustomEvent("sli-project-context", { detail: { ...sliProjectContext } }));
+    void requestSliProjectScene(sliProjectContext.revision).catch((error) => {
+      console.warn("Unable to import the active SLI project scene yet:", error);
+      window.dispatchEvent(new CustomEvent("sli-project-scene-import-error", {
+        detail: { projectId: sliProjectContext.id, revision: sliProjectContext.revision, message: error?.message || "Scene request failed." }
+      }));
+    });
     return;
   }
   if (message.type === "SLI_PROJECT_SCENE_RESULT") {
