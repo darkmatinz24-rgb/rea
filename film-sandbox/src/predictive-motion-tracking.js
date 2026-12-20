@@ -7,7 +7,7 @@ function boundedNumber(value, fallback, min, max, label) {
 
 export function validatePredictiveMotionConfig(config) {
   if (config === undefined || config === null || config === false) return null;
-  if (config === true) return { enabled: true, horizon: 0.3, strength: 0.65 };
+  if (config === true) return { enabled: true, horizon: 0.3, strength: 0.65, maxSpeed: 12, maxAcceleration: 32 };
   if (typeof config !== "object" || Array.isArray(config))
     throw new Error("predictiveMotion must be a boolean or configuration object.");
   if (config.enabled !== undefined && typeof config.enabled !== "boolean")

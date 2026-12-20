@@ -3642,7 +3642,10 @@ test("predictive camera tracking leads a moving actor and resets after timeline 
     };
     d.updateSmartTrackingCamera(actor, config, 1);
     const before = d.getSmartTrackingBounds("hero1").center.clone();
-    d.moveActorTo("hero1", [original.x + 0.3, original.y, original.z]);
+    // Isolate camera prediction from actor collision resolution: this test
+    // controls the target transform directly and verifies the camera response.
+    actor.model.position.set(original.x + 0.3, original.y, original.z);
+    actor.model.updateWorldMatrix(true, false);
     await new Promise((resolve) => setTimeout(resolve, 110));
     d.updateSmartTrackingCamera(actor, config, 1);
     const actual = d.getSmartTrackingBounds("hero1").center.clone();
@@ -3651,14 +3654,17 @@ test("predictive camera tracking leads a moving actor and resets after timeline 
     d.predictiveMotionTracker.reset(actor);
     d.updateSmartTrackingCamera(actor, config, 1);
     const resetTarget = d.controls.target.x;
-    d.moveActorTo("hero1", [original.x, original.y, original.z]);
+    actor.model.position.copy(original);
+    actor.model.updateWorldMatrix(true, false);
     d.predictiveMotionTracker.reset();
     d.updateSmartTrackingCamera(actor, config, 1);
-    d.moveActorTo("hero1", [original.x + 0.2, original.y, original.z]);
+    actor.model.position.set(original.x + 0.2, original.y, original.z);
+    actor.model.updateWorldMatrix(true, false);
     await new Promise((resolve) => setTimeout(resolve, 110));
     d.updateSmartTrackingCamera(actor, config, 1);
     const afterSeekLead = d.controls.target.x - d.getSmartTrackingBounds("hero1").center.x;
-    d.moveActorTo("hero1", original.toArray());
+    actor.model.position.copy(original);
+    actor.model.updateWorldMatrix(true, false);
     return { before: before.x, predictedLead, resetTarget, afterSeekLead };
   });
   expect(result.predictedLead).toBeGreaterThan(0.05);
@@ -3978,7 +3984,9 @@ test("audio playback follows scene time, speed scale, and seek reconciliation", 
   context.currentTime = 0.2;
   controller.sync(scene, 2, true, 0.5, true);
   expect(sources).toHaveLength(2);
-  expect(sources[0].stopCalls).toBe(1);
+  // One stop schedules the authored clip end; seeking replaces that stop
+  // with an immediate stop on the same Web Audio source.
+  expect(sources[0].stopCalls).toBe(2);
   expect(sources[1].startArgs[1]).toBe(5);
   controller.sync(scene, 2, false);
   expect(sources[1].stopCalls).toBe(1);
