@@ -404,6 +404,18 @@ export async function createPhysicsSystem() {
     return true;
   }
 
+  function resetAllProps() {
+    for (const id of bodies.keys()) resetProp(id);
+    simulationTime = 0;
+    accumulator = 0;
+    impactEvents.length = 0;
+    checkpoints.length = 0;
+    actorPropContacts.forEach((contacts) => contacts.clear());
+    eventQueue.drainCollisionEvents(() => {});
+    syncAllVisuals();
+    return bodies.size;
+  }
+
   function syncVisual(record) {
     const t = record.body.translation();
     const q = record.body.rotation();
@@ -603,6 +615,7 @@ export async function createPhysicsSystem() {
     updateProp,
     updateSettings,
     resetProp,
+    resetAllProps,
     dropProp,
     attachProp,
     releaseProp,

@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
 import { createTimelineEditor } from "./timeline-editor.js";
+import { getPhysicsReplayStepCount } from "./physics-replay.js";
 import { validateCameraShots, resolveCameraShot } from "./camera-shot-contract.js";
 import { resolveCameraTargetRef } from "./camera-target-resolver.js";
 import { normalizeCameraTransition, sampleCameraTransition } from "./camera-transition.js";
@@ -607,6 +608,38 @@ function updateSceneInteractions(time) {
       : null);
   }
 }
+function evaluatePhysicsReplayFrame(time) {
+  applyTime(time, true);
+  applyPropAnimationTracks(time);
+  applyAssetAnimationTracks(time);
+  for (const actor of actors.values()) {
+    restoreActorRestPose(actor);
+    actor.mixer.update(0);
+    applyActorPoseOffsets(actor);
+    applyManualIKTargets(actor);
+  }
+  for (const prop of importedProps) prop.mixer?.update(0);
+  updatePhysicsActorProxies();
+  updateSceneInteractions(time);
+}
+
+function reconstructPhysicsAtTime(targetTime) {
+  if (!physicsEnabled || !physicsSystem) return false;
+  const stepCount = getPhysicsReplayStepCount(targetTime);
+  physicsSystem.resetAllProps();
+  interactionRuntimeState.clear();
+  evaluatePhysicsReplayFrame(0);
+  for (let step = 1; step <= stepCount; step++) {
+    const time = step / 60;
+    evaluatePhysicsReplayFrame(time);
+    if (!physicsSystem.advanceFixedSteps(1))
+      throw new Error("Rapier fixed-step replay could not advance.");
+    updateSceneInteractions(time);
+  }
+  evaluatePhysicsReplayFrame(stepCount / 60);
+  return true;
+}
+
 function syncPhysicsInspector() {
   const prop = selectedPhysicsProp();
   const fields = {
@@ -2656,6 +2689,16 @@ function initSceneEditor() {
       playhead = time;
       fired.clear();
       shot.events.forEach((event, index) => { if (event.time <= playhead) fired.add(index); });
+      if (physicsEnabled && physicsSystem) {
+        try {
+          reconstructPhysicsAtTime(playhead);
+        } catch (error) {
+          physicsSystem.resetAllProps();
+          interactionRuntimeState.clear();
+          console.error("Physics timeline reconstruction failed:", error);
+          showToast("Physics rewind could not be reconstructed: " + error.message);
+        }
+      }
       applyTime(playhead, true);
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);

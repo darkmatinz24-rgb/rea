@@ -391,3 +391,10 @@ Actor proxies are registered when physics is enabled, updated from the existing 
 The Rapier runtime now provides versioned, bounded in-memory physics checkpoints. Each checkpoint records all registered prop transforms, velocities, attachment/sleep state, gravity and fixed-step simulation time. Restore rejects mismatched prop sets or invalid state before changing the world, clears stale contact/impact queues, and updates the visible meshes. The runtime retains up to 24 checkpoints and exposes nearest-checkpoint restore plus bounded fixed-step advancement.
 
 This is the physics foundation for timeline reconstruction, not a claim that arbitrary timeline seeking is complete. Timeline orchestration still needs to replay authored interaction and animation events in chronological order between the selected checkpoint and target time. Checkpoints are currently session-memory only; cross-device deterministic physics and Android acceptance are not claimed.
+
+
+### Timeline physics reconstruction
+
+When physics is enabled, timeline seeking now reconstructs the existing Rapier prop simulation from the authored initial state. The seek path evaluates actor animation/rig anchors and interaction ownership at 1/60-second scene-time increments, updates actor contact proxies, and advances the same physics world for each fixed step. This prevents a seek from simply leaving dynamic props at a stale state from the previously viewed time.
+
+Replay is bounded to 10 minutes of scene time (36,000 fixed steps); fractional time below the next fixed step is left unsimulated. It currently replays from scene start, not from a retained mid-scene checkpoint. That is intentional: checkpoints do not yet include the complete actor pose, sensor-contact and interaction-runtime state needed for safe continuation. Cross-device bitwise determinism and Android acceptance are not claimed.
