@@ -7342,6 +7342,35 @@ function scheduleEmbeddedFrameLoop() {
   }
 }
 
+const filmSandboxHostRequests = new Map();
+function requestSliProjectAssets(expectedRevision = sliProjectContext?.revision ?? null) {
+  if (!filmStudioParentOrigin || window.parent === window) {
+    return Promise.reject(new Error("Film Sandbox is not embedded in SLI Studio."));
+  }
+  if (!(expectedRevision === null || (Number.isInteger(expectedRevision) && expectedRevision >= 0))) {
+    return Promise.reject(new Error("A valid expected project revision is required."));
+  }
+  const requestId = globalThis.crypto?.randomUUID?.();
+  if (!requestId) return Promise.reject(new Error("Secure request IDs are unavailable."));
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      filmSandboxHostRequests.delete(requestId);
+      reject(new Error("SLI project asset listing timed out."));
+    }, 15000);
+    filmSandboxHostRequests.set(requestId, { resolve, reject, timeout });
+    window.parent.postMessage({
+      channel: "sli-film-studio",
+      version: 1,
+      type: "FILM_PROJECT_ASSETS_REQUEST",
+      requestId,
+      expectedRevision
+    }, filmStudioParentOrigin);
+  });
+}
+window.filmSandboxHostBridge = Object.freeze({
+  requestProjectAssets: requestSliProjectAssets
+});
+
 window.addEventListener("message", (event) => {
   if (!filmStudioParentOrigin || event.source !== window.parent || event.origin !== filmStudioParentOrigin) return;
   if (!event.data || typeof event.data !== "object") return;
@@ -7367,6 +7396,34 @@ window.addEventListener("message", (event) => {
       revision: project.revision
     };
     window.dispatchEvent(new CustomEvent("sli-project-context", { detail: { ...sliProjectContext } }));
+    return;
+  }
+  if (message.type === "SLI_PROJECT_ASSETS_RESULT") {
+    if (typeof message.requestId !== "string" || message.requestId.length > 128 ||
+        !["ok", "revision_conflict"].includes(message.status) ||
+        !(message.revision === null || (Number.isInteger(message.revision) && message.revision >= 0)) ||
+        !Array.isArray(message.assets)) return;
+    const assets = message.assets.filter((asset) =>
+      asset && typeof asset === "object" &&
+      typeof asset.id === "string" && asset.id.length > 0 && asset.id.length <= 200 &&
+      ["texture", "image", "binary"].includes(asset.kind) &&
+      typeof asset.mimeType === "string" && asset.mimeType.length <= 128 &&
+      Number.isInteger(asset.byteLength) && asset.byteLength >= 0
+    ).map((asset) => ({
+      id: asset.id,
+      kind: asset.kind,
+      mimeType: asset.mimeType,
+      byteLength: asset.byteLength
+    }));
+    const detail = { requestId: message.requestId, status: message.status, revision: message.revision, assets };
+    const pending = filmSandboxHostRequests.get(message.requestId);
+    if (pending) {
+      window.clearTimeout(pending.timeout);
+      filmSandboxHostRequests.delete(message.requestId);
+      if (message.status === "ok") pending.resolve(detail);
+      else pending.reject(new Error("SLI project revision changed; refresh project context and retry."));
+    }
+    window.dispatchEvent(new CustomEvent("sli-project-assets", { detail }));
     return;
   }
   if (message.type === "SLI_HOST_VISIBILITY" && typeof message.visible === "boolean") {
