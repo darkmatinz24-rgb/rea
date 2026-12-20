@@ -3989,7 +3989,8 @@ test("audio playback follows scene time, speed scale, and seek reconciliation", 
   expect(sources[0].stopCalls).toBe(2);
   expect(sources[1].startArgs[1]).toBe(5);
   controller.sync(scene, 2, false);
-  expect(sources[1].stopCalls).toBe(1);
+  // The source already has a scheduled clip-end stop; pause adds an immediate stop.
+  expect(sources[1].stopCalls).toBe(2);
   controller.dispose();
 });
 
