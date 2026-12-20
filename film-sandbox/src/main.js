@@ -1537,6 +1537,9 @@ function getSceneObjectFromHit(object) {
         return { object: prop.model, kind: "Prop", id: prop.id, prop };
       }
     }
+    if (node.userData?.sliObject?.id && node.parent) {
+      return { object: node, kind: "SLI Object", id: node.userData.sliObject.id, sliObject: node.userData.sliObject };
+    }
     node = node.parent;
   }
   return null;
@@ -1634,6 +1637,21 @@ async function deleteSelectedSceneObject() {
       status.textContent = "Prop deleted";
       return;
     }
+  }
+
+  if (kind === "SLI Object") {
+    object.parent?.remove(object);
+    disposeObjectResources(object);
+    window.dispatchEvent(new CustomEvent("sli-project-object-removed", {
+      detail: {
+        projectId: sliImportedSceneGroup?.userData.sliProject?.id ?? null,
+        revision: sliImportedSceneRevision,
+        objectId: object.userData?.sliObject?.id ?? null,
+        source: "film-sandbox-local-import"
+      }
+    }));
+    status.textContent = "SLI imported object removed from Film Sandbox only";
+    return;
   }
 
   object.parent?.remove(object);
@@ -7250,6 +7268,25 @@ function persistSelectedTransform() {
         );
       }
     }
+  } else if (selectedSceneKind === "SLI Object" && object.userData?.sliObject) {
+    const transform = {
+      position: object.position.toArray(),
+      rotation: [object.rotation.x, object.rotation.y, object.rotation.z],
+      quaternion: object.quaternion.toArray(),
+      scale: object.scale.toArray(),
+    };
+    object.userData.sliObject.localTransformOverride = transform;
+    object.updateWorldMatrix(true, true);
+    window.dispatchEvent(new CustomEvent("sli-project-object-transform", {
+      detail: {
+        projectId: sliImportedSceneGroup?.userData.sliProject?.id ?? null,
+        revision: sliImportedSceneRevision,
+        objectId: object.userData.sliObject.id,
+        transform,
+        source: "film-sandbox-local-import"
+      }
+    }));
+    status.textContent = "SLI object transform updated in Film Sandbox (local import only)";
   }
   transformStart = null;
   syncTransformInspector();
