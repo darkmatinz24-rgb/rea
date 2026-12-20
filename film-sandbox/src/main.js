@@ -7564,6 +7564,9 @@ window.addEventListener("sli-project-scene", (event) => {
     }
     if (sliImportedSceneGroup && snapshot.id === sliImportedSceneGroup.userData.sliProject?.id &&
         sliImportedSceneRevision === snapshot.projectRevision) return;
+    const selectedSliObjectId = selectedSceneKind === "SLI Object"
+      ? selectedSceneObject?.userData?.sliObject?.id ?? null
+      : null;
     const nextGroup = createSliSceneGroup(snapshot);
     scene.add(nextGroup);
     const previousGroup = sliImportedSceneGroup;
@@ -7572,6 +7575,13 @@ window.addEventListener("sli-project-scene", (event) => {
     if (previousGroup) {
       scene.remove(previousGroup);
       disposeSliSceneGroup(previousGroup);
+    }
+    if (selectedSliObjectId) {
+      let replacementSelection = null;
+      nextGroup.traverse((node) => {
+        if (node.userData?.sliObject?.id === selectedSliObjectId) replacementSelection = node;
+      });
+      setSelectedSceneObject(replacementSelection, replacementSelection ? "SLI Object" : null);
     }
     window.dispatchEvent(new CustomEvent("sli-project-scene-imported", {
       detail: { projectId: snapshot.id, revision: snapshot.projectRevision, group: nextGroup }
