@@ -7719,6 +7719,7 @@ window.addEventListener("sli-project-scene", (event) => {
     const previousGroup = sliImportedSceneGroup;
     sliImportedSceneGroup = nextGroup;
     sliImportedSceneRevision = snapshot.projectRevision;
+    syncSliProposalControl();
     if (previousGroup) {
       scene.remove(previousGroup);
       disposeSliSceneGroup(previousGroup);
@@ -7765,6 +7766,7 @@ window.addEventListener("message", (event) => {
       name: project.name,
       revision: project.revision
     };
+    syncSliProposalControl();
     window.dispatchEvent(new CustomEvent("sli-project-context", { detail: { ...sliProjectContext } }));
     void requestSliProjectScene(sliProjectContext.revision).catch((error) => {
       console.warn("Unable to import the active SLI project scene yet:", error);
