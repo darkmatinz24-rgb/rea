@@ -49,10 +49,20 @@ function triangulateFace(mesh, face) {
   for (const loop of loops) for (const vertexIndex of loop) {
     cornerByVertex.set(vertexIndex, cursor++);
   }
-  return triangles.map((triangle) => triangle.map((localIndex) => {
-    const vertexIndex = flatIndices[localIndex];
-    return { vertexIndex, cornerIndex: cornerByVertex.get(vertexIndex) };
-  }));
+  return triangles.map((triangle) => {
+    // ShapeUtils may rotate a triangle's starting corner while preserving its
+    // winding. Canonicalize that cyclic start so source vertex identity order
+    // remains stable without reversing the triangulator's winding.
+    const start = triangle.reduce(
+      (best, value, index) => value < triangle[best] ? index : best,
+      0,
+    );
+    const ordered = [...triangle.slice(start), ...triangle.slice(0, start)];
+    return ordered.map((localIndex) => {
+      const vertexIndex = flatIndices[localIndex];
+      return { vertexIndex, cornerIndex: cornerByVertex.get(vertexIndex) };
+    });
+  });
 }
 
 function makeMaterial(document) {
