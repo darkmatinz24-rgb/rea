@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { retargetSourceClip } from "./animation-retargeting.js";
 import { createTimelineEditor } from "./timeline-editor.js";
+import { listAudioAssets, saveAudioAsset } from "./audio-storage.js";
+import { createAudioTimelineController, buildWaveformPeaks, validateAudioClip } from "./audio-timeline.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -879,6 +881,9 @@ const audio = new (window.AudioContext || window.webkitAudioContext)(),
   noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate),
   noiseSource = audio.createBufferSource(),
   noiseGain = audio.createGain();
+const audioTimeline = createAudioTimelineController(audio, audioOut);
+const audioAssets = new Map();
+const decodedAudioBuffers = new Map();
 const noiseSamples = noiseBuffer.getChannelData(0);
 for (let i = 0; i < noiseSamples.length; i++)
   noiseSamples[i] = Math.random() * 2 - 1;
@@ -953,6 +958,183 @@ const PRESETS = {
 const v = (a) => new THREE.Vector3(...a);
 const MODEL_URL =
   "https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/RobotExpressive/RobotExpressive.glb";
+async function decodeAudioAsset(asset) {
+  if (!asset?.blob) return null;
+  if (decodedAudioBuffers.has(asset.id)) return audioAssets.get(asset.id) || asset;
+  const bytes = await asset.blob.arrayBuffer();
+  const buffer = await audio.decodeAudioData(bytes.slice(0));
+  if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 || buffer.duration > 300)
+    throw new Error("Audio duration must be 5 minutes or less for reliable mobile playback.");
+  const ready = { ...asset, duration: buffer.duration, waveform: buildWaveformPeaks(buffer) };
+  audioAssets.set(asset.id, ready);
+  decodedAudioBuffers.set(asset.id, buffer);
+  audioTimeline.setBuffer(asset.id, buffer);
+  await saveAudioAsset(ready);
+  return ready;
+}
+async function loadSavedAudioAssets() {
+  try {
+    const records = await listAudioAssets();
+    for (const asset of records) audioAssets.set(asset.id, asset);
+    const referenced = new Set((shot?.audioClips || []).map((clip) => clip.assetId));
+    for (const id of referenced) {
+      const asset = audioAssets.get(id);
+      if (!asset) continue;
+      try { await decodeAudioAsset(asset); }
+      catch (error) { console.warn("Referenced audio asset could not be decoded:", asset.name, error); }
+    }
+    renderAudioAssetSelect();
+  } catch (error) {
+    showToast("Local audio storage is unavailable: " + error.message);
+  }
+}
+function renderAudioAssetSelect() {
+  const select = document.querySelector("#audio-asset-select");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = audioAssets.size ? "Choose audio media" : "Import audio first";
+  select.append(empty);
+  for (const asset of audioAssets.values()) {
+    const option = document.createElement("option");
+    option.value = asset.id;
+    option.textContent = asset.name + (Number.isFinite(asset.duration) ? " · " + asset.duration.toFixed(1) + "s" : " · not decoded");
+    select.append(option);
+  }
+  if ([...audioAssets.keys()].includes(previous)) select.value = previous;
+}
+async function importAudioMedia(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith("audio/")) throw new Error("Choose a supported audio file.");
+  if (file.size > 20 * 1024 * 1024) throw new Error("Audio files must be 20 MB or smaller.");
+  await audio.resume();
+  const id = globalThis.crypto?.randomUUID?.() || "audio-asset-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  const asset = { id, name: file.name, type: file.type, size: file.size, blob: file, createdAt: Date.now() };
+  await saveAudioAsset(asset);
+  await decodeAudioAsset(asset);
+  renderAudioAssetSelect();
+  document.querySelector("#audio-asset-select").value = id;
+  status.textContent = "Audio imported locally · " + file.name;
+}
+function renderAudioClipSelect() {
+  const select = document.querySelector("#audio-clip-select");
+  if (!select) return;
+  const previous = select.value;
+  select.replaceChildren();
+  const empty = document.createElement("option");
+  empty.value = "";
+  empty.textContent = shot?.audioClips?.length ? "Choose timeline clip" : "No audio clips yet";
+  select.append(empty);
+  for (const clip of shot?.audioClips || []) {
+    const option = document.createElement("option");
+    option.value = clip.timelineId;
+    const missing = !audioAssets.has(clip.assetId);
+    option.textContent = (clip.label || "Audio clip") + (missing ? " · MISSING MEDIA" : "") + " · " + Number(clip.start).toFixed(2) + "s";
+    select.append(option);
+  }
+  if ((shot?.audioClips || []).some((clip) => clip.timelineId === previous)) select.value = previous;
+  syncAudioClipFields();
+}
+function syncAudioClipFields() {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  const loop = document.querySelector("#audio-clip-loop");
+  if (loop) { loop.disabled = !clip; loop.checked = !!clip?.loop; }
+  for (const [field, key] of [["gain","gain"],["speed","speed"],["fade-in","fadeIn"],["fade-out","fadeOut"]]) {
+    const input = document.querySelector("#audio-clip-" + field);
+    if (!input) continue;
+    input.disabled = !clip;
+    if (clip) input.value = String(clip[key] ?? (key === "gain" || key === "speed" ? 1 : 0));
+  }
+}
+function updateAudioClipLoop(enabled) {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  if (!clip) return;
+  clip.loop = !!enabled;
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
+}
+function updateAudioClipField(key, rawValue) {
+  const id = document.querySelector("#audio-clip-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === id);
+  if (!clip) return;
+  const value = Number(rawValue);
+  if (!Number.isFinite(value)) return;
+  const limits = { gain: [0, 2], speed: [0.25, 4], fadeIn: [0, clip.end - clip.start], fadeOut: [0, clip.end - clip.start] };
+  clip[key] = Math.max(limits[key][0], Math.min(limits[key][1], value));
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
+}
+async function relinkAudioClip() {
+  const clipId = document.querySelector("#audio-clip-select")?.value;
+  const assetId = document.querySelector("#audio-asset-select")?.value;
+  const clip = shot?.audioClips?.find((item) => item.timelineId === clipId);
+  let asset = audioAssets.get(assetId);
+  if (!clip || !asset) {
+    showToast("Choose a timeline clip and an imported audio asset to relink.");
+    return;
+  }
+  asset = await decodeAudioAsset(asset);
+  if (!asset || asset.duration <= 0.05) {
+    showToast("The selected audio file is too short to relink.");
+    return;
+  }
+  clip.assetId = asset.id;
+  clip.label = asset.name;
+  clip.waveform = asset.waveform;
+  clip.sourceStart = Math.min(Math.max(0, Number(clip.sourceStart) || 0), Math.max(0, asset.duration - 0.05));
+  const existingOut = Number(clip.sourceEnd);
+  clip.sourceEnd = Number.isFinite(existingOut) && existingOut > clip.sourceStart
+    ? Math.min(existingOut, asset.duration)
+    : asset.duration;
+  if (clip.sourceEnd <= clip.sourceStart) clip.sourceEnd = asset.duration;
+  writeSceneDraft(shot);
+  timelineEditor?.render();
+  renderAudioClipSelect();
+  audioTimeline.sync(shot, playhead, playing, updateMixerTimeScales(), true);
+  status.textContent = "Audio media relinked · " + asset.name;
+}
+async function addAudioClipFromAsset() {
+  const id = document.querySelector("#audio-asset-select")?.value;
+  let asset = audioAssets.get(id);
+  if (!asset || !shot) {
+    showToast("Import or select an audio asset first.");
+    return;
+  }
+  asset = await decodeAudioAsset(asset);
+  if (!asset) return;
+  if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+  const start = Math.max(0, Math.min(playhead, shot.duration - 0.05));
+  const duration = Math.min(asset.duration, shot.duration - start);
+  if (duration <= 0.05) {
+    showToast("There is no remaining scene time for this audio clip.");
+    return;
+  }
+  const clip = validateAudioClip({
+    timelineId: "audio-clip-" + Date.now().toString(36),
+    assetId: id,
+    label: asset.name,
+    start,
+    end: start + duration,
+    sourceStart: 0,
+    sourceEnd: asset.duration,
+    speed: 1,
+    gain: 1,
+    fadeIn: 0,
+    fadeOut: 0,
+    waveform: asset.waveform,
+  }, shot.duration);
+  shot.audioClips.push(clip);
+  writeSceneDraft(shot);
+  timelineEditor?.setScene();
+  renderAudioClipSelect();
+  status.textContent = "Audio clip added at " + start.toFixed(2) + "s";
+}
 function playImpactSound() {
   const now = audio.currentTime,
     osc = audio.createOscillator(),
@@ -975,6 +1157,8 @@ async function load() {
     return r.json();
   });
   if (!Array.isArray(shot.events)) shot.events = [];
+  if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+  await loadSavedAudioAssets();
   shot.events = shot.events
     .filter(
       (event) =>
@@ -1686,6 +1870,10 @@ function validateSceneDraft(candidate) {
       throw new Error("Camera shot " + (index + 1) + ": " + error.message);
     }
   });
+  candidate.audioClips = (Array.isArray(candidate.audioClips) ? candidate.audioClips : []).map((clip, index) => {
+    try { return validateAudioClip(clip, candidate.duration); }
+    catch (error) { throw new Error("Audio clip " + (index + 1) + ": " + error.message); }
+  });
   return candidate;
 }
 function renderSceneEventList(candidate) {
@@ -2294,6 +2482,12 @@ function activateScene(candidate) {
   status.textContent = "Scene applied · " + (shot.name || "Untitled Scene");
   writeSceneDraft(shot);
   timelineEditor?.setScene();
+  renderAudioClipSelect();
+  for (const clip of shot.audioClips || []) {
+    const asset = audioAssets.get(clip.assetId);
+    if (asset && !decodedAudioBuffers.has(asset.id))
+      void decodeAudioAsset(asset).catch((error) => showToast("Audio media could not be loaded: " + error.message));
+  }
 }
 function refreshSceneLibrary() {
   const select = document.querySelector("#scene-library");
@@ -2329,6 +2523,7 @@ function initSceneEditor() {
     getPlayhead: () => playhead,
     onSeek: (time) => {
       pause();
+      audioTimeline.sync(shot, time, false, 1, true);
       predictiveMotionTracker.reset();
       playhead = time;
       fired.clear();
@@ -2337,17 +2532,21 @@ function initSceneEditor() {
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);
       if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length) applyManualPerformanceAt(playhead);
+      audioTimeline.sync(shot, playhead, false, 1, true);
       updateTimeline();
     },
     onChange: (next) => {
       predictiveMotionTracker.reset();
       shot = next;
+      if (!Array.isArray(shot.audioClips)) shot.audioClips = [];
+      audioTimeline.sync(shot, playhead, false, 1, true);
       for (const actor of actors.values()) {
         const definition = shot.actors.find((item) => item.id === actor.def.id);
         if (definition) actor.def = definition;
       }
       playhead = Math.min(playhead, shot.duration);
       writeSceneDraft(shot);
+      renderAudioClipSelect();
       applyTime(playhead, true);
       applyPropAnimationTracks(playhead);
       applyAssetAnimationTracks(playhead);
@@ -2356,12 +2555,33 @@ function initSceneEditor() {
     },
   });
   refreshSceneLibrary();
+  document.querySelector("#audio-import").onclick = () => document.querySelector("#audio-file").click();
+  document.querySelector("#audio-file").onchange = async (event) => {
+    try { await importAudioMedia(event.target.files?.[0]); }
+    catch (error) { showToast("Audio import failed: " + error.message); }
+    event.target.value = "";
+  };
+  document.querySelector("#audio-add-clip").onclick = async () => {
+    try { await addAudioClipFromAsset(); }
+    catch (error) { showToast("Audio clip could not be added: " + error.message); }
+  };
+  document.querySelector("#audio-relink-clip").onclick = async () => {
+    try { await relinkAudioClip(); }
+    catch (error) { showToast("Audio media could not be relinked: " + error.message); }
+  };
+  document.querySelector("#audio-clip-select").onchange = syncAudioClipFields;
+  document.querySelector("#audio-clip-loop").onchange = (event) => updateAudioClipLoop(event.target.checked);
+  for (const [id, key] of [["audio-clip-gain","gain"],["audio-clip-speed","speed"],["audio-clip-fade-in","fadeIn"],["audio-clip-fade-out","fadeOut"]]) {
+    document.querySelector("#" + id).onchange = (event) => updateAudioClipField(key, event.target.value);
+  }
+  renderAudioClipSelect();
   document.querySelector("#scene-new").onclick = () => {
     const fresh = cloneScene(shot);
     fresh.name = "Untitled Scene";
     fresh.duration = 10;
     fresh.events = [];
     fresh.dialogueCues = [];
+    fresh.audioClips = [];
     activateScene(fresh);
     status.textContent = "New scene created · add events and preview";
   };
@@ -6131,7 +6351,7 @@ function triggerActorAction(event) {
     console.warn("Script action clip not found:", id, requested);
     return;
   }
-  const next = actor.def.clips.find((clip) => clip.start > playhead + 1e-4);
+  const next = actor.def.clips.filter((clip) => Number(clip.start) > playhead + 1e-4).sort((left, right) => Number(left.start) - Number(right.start))[0];
   actorOverrides.set(id, { name, until: next?.start ?? shot.duration });
   playActor(actor, name, event.fadeIn ?? 0.08, !!event.loop);
 }
@@ -6236,8 +6456,12 @@ function applyTime(t, force = false) {
       clampActorToFloor(a);
     }
     const clip =
-      def.clips.find((c) => t >= c.start && t < c.end) ||
-      def.clips.filter((c) => c.end <= t).at(-1);
+      def.clips
+        .filter((candidate) => t >= Number(candidate.start) && t < Number(candidate.end))
+        .sort((left, right) => Number(right.start) - Number(left.start))[0] ||
+      def.clips
+        .filter((candidate) => Number(candidate.end) <= t)
+        .sort((left, right) => Number(right.end) - Number(left.end))[0];
     applyActorPoseKeyframes(a, t);
     if (clip) {
       let overrideEnded = false;
@@ -6254,6 +6478,17 @@ function applyTime(t, force = false) {
         (force || overrideEnded || a.activeName !== clip.anim)
       )
         playActor(a, clip.anim, clip.fadeIn ?? 0.18, !!clip.loop);
+      if (!actorOverrides.has(id) && a.activeName === clip.anim && a.active) {
+        const source = a.clips.get(clip.anim);
+        const sourceDuration = Math.max(0, Number(source?.duration) || 0);
+        const sourceStart = THREE.MathUtils.clamp(Number(clip.sourceStart) || 0, 0, sourceDuration);
+        const speed = THREE.MathUtils.clamp(Number(clip.speed) || 1, 0.05, 4);
+        const elapsed = Math.max(0, t - Number(clip.start)) * speed;
+        a.active.time = clip.loop && sourceDuration > 0
+          ? (sourceStart + elapsed) % sourceDuration
+          : Math.min(sourceStart + elapsed, sourceDuration);
+        a.active.timeScale = speed;
+      }
     }
   }
   if (cameraOverride && t >= cameraOverrideAt) {
@@ -6265,6 +6500,7 @@ function applyTime(t, force = false) {
   // tracking mode enables the shot's declared preset and target.
   updateCamera(t, force);
   if (flash.intensity && performance.now() > flashUntil) flash.intensity = 0;
+  audioTimeline.sync(shot, t, playing, updateMixerTimeScales(), force);
 }
 function applyPropAnimationTracks(time) {
   for (const prop of importedProps) {
@@ -6352,9 +6588,12 @@ function applyAssetAnimationTracks(time) {
         if (kind === "actor") {
           actorOverrides.delete(id);
           const clip =
-            target.def.clips.find(
-              (item) => time >= item.start && time < item.end,
-            ) || target.def.clips.filter((item) => item.end <= time).at(-1);
+            target.def.clips
+              .filter((item) => time >= Number(item.start) && time < Number(item.end))
+              .sort((left, right) => Number(right.start) - Number(left.start))[0] ||
+            target.def.clips
+              .filter((item) => Number(item.end) <= time)
+              .sort((left, right) => Number(right.end) - Number(left.end))[0];
           if (clip) playActor(target, clip.anim, 0, !!clip.loop);
         }
       }
@@ -6396,6 +6635,7 @@ function applyAssetAnimationTracks(time) {
   }
 }
 function restart() {
+  audioTimeline.sync(shot, 0, false, 1, true);
   manualPerformancePlayback = false;
   lastDialogueCoverageCueId = null;
   playhead = 0;
@@ -6436,6 +6676,7 @@ function play() {
 }
 function pause() {
   playing = false;
+  audioTimeline.sync(shot, playhead, false);
   status.textContent = "Paused";
 }
 transformControls.addEventListener("dragging-changed", (event) => {
@@ -6680,6 +6921,8 @@ canvas.addEventListener("pointerup", (event) => {
   if (moved < 9) raycastStage(event);
 });
 window.addEventListener("pagehide", () => {
+  audioTimeline.dispose();
+  decodedAudioBuffers.clear();
   for (const actor of actors.values()) void persistAnimationSetup(actor);
   for (const prop of importedProps) void persistAnimationSetup(prop);
 });
@@ -6712,6 +6955,7 @@ function loop(now) {
     applyTime(playhead);
     if (playhead >= shot.duration) {
       playing = false;
+      audioTimeline.sync(shot, playhead, false);
       status.textContent = "Shot complete";
     }
   }

@@ -1058,3 +1058,28 @@ input:focus-visible {
 .timeline-playhead { position:absolute; z-index:4; top:25px; bottom:0; width:1px; background:#f5e27d; pointer-events:none; box-shadow:0 0 5px #f5e27d; }
 .timeline-recovery { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:8px; color:#f0c47a; font-size:10px; background:#302819; }
 @media(max-width:380px) { .timeline-editor { --timeline-label-width:88px; } .timeline-tool { min-height:32px; padding-inline:7px; } }
+
+
+/* Phase 11C stable selection and track controls */
+.timeline-lane-head { gap:4px; }
+.timeline-lane-title { flex:1; min-width:0; overflow-wrap:anywhere; }
+.timeline-track-control { flex:0 0 auto; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#1a2a3a; color:#a9bfd0; font-size:8px; font-weight:700; touch-action:manipulation; }
+.timeline-lane-body-hidden { display:none; }
+.timeline-clip.locked { opacity:.72; cursor:not-allowed; }
+.timeline-snap { max-width:74px; min-height:26px; padding:3px 5px; border:1px solid #34495c; border-radius:6px; background:#172738; color:#c8d6e3; font-size:9px; }
+.timeline-clip.selected { outline:2px solid #e5fff7; outline-offset:1px; }
+@media(max-width:380px) { .timeline-track-control { min-height:24px; padding:2px 4px; font-size:7px; } .timeline-snap { max-width:62px; } }
+
+
+/* Phase 11C audio-media lane and clip controls */
+.audio-media-panel { margin:12px 0; padding:10px; border:1px solid #2b4052; border-radius:11px; background:#101b29; }
+.audio-media-actions { display:grid; grid-template-columns:1fr; gap:7px; }
+.audio-media-actions .studio-select { min-width:0; }
+.audio-clip-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:8px; }
+.audio-clip-fields label { display:grid; gap:4px; color:#8ea4b9; font-size:9px; letter-spacing:.7px; }
+.audio-clip-fields .studio-input { min-width:0; min-height:34px; padding:6px; }
+.timeline-waveform { position:absolute; inset:3px 5px; display:flex; align-items:center; justify-content:space-between; gap:1px; overflow:hidden; opacity:.62; pointer-events:none; }
+.timeline-waveform-bar { display:block; flex:1 1 1px; min-width:1px; max-width:3px; border-radius:2px; background:#f2c37a; }
+.timeline-clip-label { position:relative; z-index:1; }
+.timeline-lane:has(.timeline-clip[data-timeline-item-id^="audio:"]) .timeline-clip { background:color-mix(in srgb, var(--clip-color) 24%, #142434); }
+@media(max-width:420px) { .audio-clip-fields { grid-template-columns:1fr 1fr; } .audio-media-actions { grid-template-columns:1fr; } }

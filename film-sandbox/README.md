@@ -124,12 +124,38 @@ these tests have not yet been run.
 
 ## Visual multi-track timeline editor
 
-The Director panel includes a visual, horizontally scrollable multi-track timeline using the existing scene data rather than a second playback engine. It exposes camera shots, actor animation clips, pose keyframes, dialogue coverage cues, manual performance recordings, prop actions, camera cues, animation cues, and VFX/sound events in separate lanes. Clips can be selected, dragged, trimmed, split, duplicated, or deleted where the underlying source data supports the operation. Point events remain markers; manual performance recordings remain one sampled take and can be moved or removed, not split into synthetic takes.
+The Director panel includes a visual, horizontally scrollable multi-track timeline using the existing scene data rather than a second playback engine. Imported audio clips use the existing scene playhead and Web Audio context; they do not introduce a second playback clock. It exposes camera shots, actor animation clips, pose keyframes, dialogue coverage cues, imported audio media, manual performance recordings, prop actions, camera cues, animation cues, and VFX/sound events in separate lanes. Clips can be selected, dragged, trimmed, split, duplicated, or deleted where the underlying source data supports the operation. Point events remain markers; manual performance recordings remain one sampled take and can be moved or removed, not split into synthetic takes.
 
 Timeline editing supports quarter-second snapping, zoom, pointer/touch dragging, keyboard undo/redo, and bounded in-memory history. Edits update the existing scene JSON and live actor definitions. Timeline drafts are automatically persisted locally in IndexedDB and can be recovered after reload. Existing scene JSON remains compatible; no cloud service or scene upload is introduced.
 
 Seeking now reconstructs actor/prop animation tracks and manual performance frames in addition to actor transforms and camera state. The render loop selects either the post-processing composer or the direct renderer once per frame, preventing direct rendering from overwriting cinematic post-processing output.
 
+### Phase 11C — stable identity and multi-selection
+
+The timeline editor assigns a persistent `timelineId` to editable scene items the first time they are discovered. Timeline operations resolve items by this identity rather than trusting a lane's current array index, so an insertion or deletion elsewhere in the same collection does not silently redirect an existing selection. Splitting and duplicating an item create a new identity for the new item; the original keeps its identity.
+
+Select one item normally. On touch devices, turn on **Multi-select** in the timeline toolbar, then tap items to add them; tap an already selected item to remove it. Turn the mode off to return to single selection. On desktop, Ctrl-click, Cmd-click, or Shift-click also adds or removes items. Dragging a selected item moves the selected, unlocked items together using one shared time offset; the group is clamped as a unit at the scene boundaries. Delete removes the selected editable items while retaining the existing protection against deleting the final camera shot. Duplicate and Split remain single-item operations. Escape clears selection; Delete/Backspace removes the current editable selection.
+
+Each lane has **Hide/Show** and **Lock/Unlock** controls. Hiding affects only timeline presentation; it does not mute, disable, or remove scene playback. Locking prevents edits on that lane while leaving its scene data and playback intact. Snapping is configurable as Off, 0.1, 0.25, 0.5, or 1 second. The selected interval is stored in the scene's local `timelineSettings` object and follows existing local scene-draft persistence.
+
+### Phase 11C — bounded ripple editing
+
+The timeline toolbar includes **Ripple: Off/On**. With Ripple enabled, dragging one selected range shifts that range and all later ranges in the same source collection by the same bounded offset. Earlier items and other actor/prop collections are not shifted. The operation preserves each range's duration and the gaps between downstream ranges, clamps at the scene start/end, and refuses a no-op when the requested movement cannot fit. Ripple is intentionally unavailable for point events and the single manual-performance take.
+
+**Animation clip ranges now support a source in-point through Slip mode:** select an actor animation clip and drag horizontally to change which part of its named GLB animation is played, without changing the clip's scene start/end. The source in-point is stored as `sourceStart` in seconds, clamped to the available GLB clip duration during playback, and applied by the existing scene-time resolver so seeking and playback use the same offset. The lane label displays the active source in-point.
+
+Actor animation overlaps now resolve deterministically: among clips active at the current scene time, the one with the latest start wins; if none is active, the most recently ended clip remains the fallback, preserving the existing end-of-scene behavior. This makes overlap precedence explicit without silently shifting or deleting authored ranges.
+
+
+#### Phase 11C — audio-media timeline implementation
+
+Imported audio media now has a dedicated local IndexedDB store (`film-sandbox-audio`) separate from the 3D asset store. The Director panel can import browser-supported audio files up to 20 MB, decode them for playback, and add clips to the scene timeline. Scene JSON stores only asset IDs, clip settings, and compact waveform peaks; the original Blob remains device-local. If a scene is opened on another device without its source file, the clip editor marks the media reference as **MISSING MEDIA** rather than silently substituting another sound. Import the source file on that device, select the missing clip and imported asset, then use **Relink selected clip** to reconnect it.
+
+The audio lane uses the same stable timeline identities and editing operations as other range lanes. Audio clips can be moved, trimmed, split, duplicated, deleted, ripple-moved, and source-slipped. Trimming the left edge advances the source in-point; trimming the right edge updates the source out-point; splitting advances the second clip's source in-point while keeping the original source range intact. Waveform peaks are compact scene metadata, not decoded PCM samples.
+
+Each clip supports source in/out, playback speed (0.25–4×), gain (0–2), fade-in, fade-out, and looping. The audio controller uses the existing Web Audio context and scene playhead. It reconciles active clip sources during playback and stops/repositions them on pause, restart, seek, and scene changes. Scene slow motion and speed ramps are mapped to audio playback rate. Each clip is routed both to the preview speakers and the existing REC audio destination, so the recorded mix includes imported media.
+
+**Device and runtime limitations:** original audio Blobs and decoded buffers are local to the current browser/device; scene JSON does not upload or embed them. Browser decoding and codec support vary. Imported files are limited to 20 MB and five minutes, and waveform peaks are generated locally. Audio-media tests have been added for validation, waveform peaks, source slip, trim, and split semantics, but have not been run. Browser/mobile playback and REC synchronization remain unverified; no build, CI, deployment, or merge has been performed.
 
 ## Object and action tracking — Phase 5
 

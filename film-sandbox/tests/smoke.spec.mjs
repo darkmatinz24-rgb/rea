@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 import {
   collectTimelineTracks, moveTimelineItem, trimTimelineItem,
   splitTimelineItem, duplicateTimelineItem, deleteTimelineItem,
-  createTimelineHistory,
+  moveTimelineItems, deleteTimelineItems, rippleMoveTimelineItem, slipTimelineItem, createTimelineHistory,
 } from "../src/timeline-editor.js";
+import { validateAudioClip, buildWaveformPeaks, createAudioTimelineController } from "../src/audio-timeline.js";
 import {
   validateDialogueCues,
   resolveDialogueCue,
@@ -3722,4 +3723,256 @@ test("timeline history restores and redoes snapshots", () => {
   history.push(before);
   expect(history.undo(after).events[0].time).toBe(1);
   expect(history.redo(before).events[0].time).toBe(2);
+});
+
+
+test("timeline item identity survives insertion and index changes", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [
+      { start: 1, end: 3, preset: "wide" },
+      { start: 4, end: 6, preset: "close" },
+    ],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+  };
+  const original = collectTimelineTracks(scene)[0].items[1];
+  const stableId = original.timelineId;
+  scene.cameraShots.unshift({ start: 0, end: 0.5, preset: "inserted" });
+  const refreshed = collectTimelineTracks(scene)[0].items.find((item) => item.timelineId === stableId);
+  expect(refreshed).toBeTruthy();
+  expect(refreshed.index).toBe(2);
+  expect(moveTimelineItem(scene, original, 1)).toBe(true);
+  expect(scene.cameraShots[2]).toMatchObject({ start: 5, end: 7 });
+});
+
+test("timeline group move applies one shared clamped offset", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [],
+    actors: [],
+    events: [
+      { time: 1, type: "vfx" },
+      { time: 5, type: "vfx" },
+    ],
+    dialogueCues: [],
+  };
+  const items = collectTimelineTracks(scene).flatMap((track) => track.items);
+  expect(moveTimelineItems(scene, items, 8)).toBe(true);
+  expect(scene.events.map((item) => item.time)).toEqual([6, 10]);
+});
+
+test("timeline group delete resolves stable IDs after earlier removals", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [],
+    actors: [],
+    events: [
+      { time: 1, type: "vfx" },
+      { time: 2, type: "vfx" },
+      { time: 3, type: "vfx" },
+    ],
+    dialogueCues: [],
+  };
+  const items = collectTimelineTracks(scene)[0].items;
+  expect(deleteTimelineItems(scene, [items[0], items[2]])).toBe(true);
+  expect(scene.events).toHaveLength(1);
+  expect(scene.events[0].time).toBe(2);
+});
+
+test("split and duplicate create distinct persistent timeline identities", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [{ start: 1, end: 5, preset: "wide" }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+  };
+  const original = collectTimelineTracks(scene)[0].items[0];
+  const originalId = original.timelineId;
+  expect(splitTimelineItem(scene, original, 3)).toBe(true);
+  const splitIds = scene.cameraShots.map((item) => item.timelineId);
+  expect(new Set(splitIds).size).toBe(2);
+  const second = collectTimelineTracks(scene)[0].items[1];
+  expect(duplicateTimelineItem(scene, second, 1)).toBe(true);
+  expect(new Set(scene.cameraShots.map((item) => item.timelineId)).size).toBe(3);
+  expect(scene.cameraShots[0].timelineId).toBe(originalId);
+});
+
+
+test("timeline ripple move shifts only downstream ranges in the same lane and preserves gaps", () => {
+  const scene = { duration: 12, cameraShots: [
+    { start: 0, end: 2, preset: "wide" },
+    { start: 3, end: 5, preset: "medium" },
+    { start: 6, end: 8, preset: "close" },
+  ], actors: [{ id: "other", clips: [{ start: 3, end: 5, anim: "Walk" }] }], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[1];
+  expect(rippleMoveTimelineItem(scene, selected, 2)).toBe(true);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[0, 2], [5, 7], [8, 10]]);
+  expect(scene.actors[0].clips[0]).toMatchObject({ start: 3, end: 5 });
+});
+
+test("timeline ripple move clamps downstream ranges to scene duration without changing clip lengths", () => {
+  const scene = { duration: 10, cameraShots: [
+    { start: 1, end: 3 }, { start: 4, end: 7 }, { start: 8, end: 10 },
+  ], actors: [], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[1];
+  expect(rippleMoveTimelineItem(scene, selected, 5)).toBe(false);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [4, 7], [8, 10]]);
+  expect(rippleMoveTimelineItem(scene, selected, -2)).toBe(true);
+  expect(scene.cameraShots.map((item) => [item.start, item.end])).toEqual([[1, 3], [3, 6], [7, 9]]);
+});
+
+
+test("timeline slip edits actor animation source in-point without moving its timeline range", () => {
+  const scene = { duration: 10, cameraShots: [{ start: 0, end: 10 }], actors: [{ id: "hero1", clips: [{ anim: "Run", start: 2, end: 5 }] }], events: [], dialogueCues: [] };
+  const clip = collectTimelineTracks(scene).find((track) => track.id === "actor:hero1").items[0];
+  expect(slipTimelineItem(scene, clip, 1.25)).toBe(true);
+  expect(scene.actors[0].clips[0]).toMatchObject({ start: 2, end: 5, sourceStart: 1.25 });
+  expect(slipTimelineItem(scene, clip, -5)).toBe(true);
+  expect(scene.actors[0].clips[0].sourceStart).toBe(0);
+});
+
+test("timeline slip refuses non-animation ranges and unchanged source offsets", () => {
+  const scene = { duration: 8, cameraShots: [{ start: 0, end: 8 }], actors: [{ id: "hero1", clips: [{ anim: "Idle", start: 0, end: 8 }] }], events: [], dialogueCues: [] };
+  const tracks = collectTimelineTracks(scene);
+  const camera = tracks.find((track) => track.id === "camera").items[0];
+  const actor = tracks.find((track) => track.id === "actor:hero1").items[0];
+  expect(slipTimelineItem(scene, camera, 1)).toBe(false);
+  expect(slipTimelineItem(scene, actor, 0)).toBe(false);
+});
+
+
+test("timeline ripple clamps against the furthest-ending earlier range", () => {
+  const scene = { duration: 12, cameraShots: [
+    { start: 0, end: 6 }, { start: 3, end: 5 }, { start: 7, end: 9 },
+  ], actors: [], events: [], dialogueCues: [] };
+  const selected = collectTimelineTracks(scene)[0].items[2];
+  expect(rippleMoveTimelineItem(scene, selected, -3)).toBe(true);
+  expect(scene.cameraShots[2]).toMatchObject({ start: 6, end: 8 });
+});
+
+test("audio media clips appear as stable timeline ranges and support source slip", () => {
+  const scene = {
+    duration: 12,
+    cameraShots: [{ start: 0, end: 12 }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+    audioClips: [{
+      timelineId: "music-a",
+      assetId: "asset-a",
+      label: "Music bed",
+      start: 2,
+      end: 8,
+      sourceStart: 1,
+      sourceEnd: 20,
+      speed: 1.5,
+      gain: 0.8,
+      fadeIn: 0.5,
+      fadeOut: 1,
+      waveform: [0.1, 0.4, 0.8],
+    }],
+  };
+  const track = collectTimelineTracks(scene).find((item) => item.id === "audio");
+  expect(track.items[0]).toMatchObject({ collection: "audioClips", start: 2, end: 8, waveform: [0.1, 0.4, 0.8] });
+  expect(slipTimelineItem(scene, track.items[0], 2)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 2, end: 8, sourceStart: 3, sourceEnd: 22 });
+  expect(trimTimelineItem(scene, track.items[0], "start", 4)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 4, end: 8, sourceStart: 6, sourceEnd: 22 });
+  expect(trimTimelineItem(scene, track.items[0], "end", 6)).toBe(true);
+  expect(scene.audioClips[0].sourceEnd).toBe(9);
+});
+
+test("splitting audio clips advances the second clip source in-point", () => {
+  const scene = {
+    duration: 10,
+    cameraShots: [{ start: 0, end: 10 }],
+    actors: [],
+    events: [],
+    dialogueCues: [],
+    audioClips: [{ timelineId: "audio-split", assetId: "asset", start: 1, end: 7, sourceStart: 2, speed: 2 }],
+  };
+  const clip = collectTimelineTracks(scene).find((item) => item.id === "audio").items[0];
+  expect(splitTimelineItem(scene, clip, 4)).toBe(true);
+  expect(scene.audioClips[0]).toMatchObject({ start: 1, end: 4, sourceStart: 2 });
+  expect(scene.audioClips[1]).toMatchObject({ start: 4, end: 7, sourceStart: 8 });
+});
+
+test("audio clip validation clamps mix controls and rejects invalid source ranges", () => {
+  const clip = validateAudioClip({
+    assetId: "asset", start: 1, end: 5, sourceStart: 2,
+    sourceEnd: 8, speed: 9, gain: -1, fadeIn: 20, fadeOut: 1,
+  }, 10);
+  expect(clip).toMatchObject({ speed: 4, gain: 0, fadeIn: 4, fadeOut: 1 });
+  expect(validateAudioClip({ assetId: "asset", start: 1, end: 2, loop: true }, 10).loop).toBe(true);
+  expect(() => validateAudioClip({ assetId: "asset", start: 3, end: 2, sourceStart: 0 }, 10)).toThrow(/bounds/);
+  expect(() => validateAudioClip({ assetId: "asset", start: 1, end: 3, sourceStart: 4, sourceEnd: 2 }, 10)).toThrow(/out-point/);
+  expect(() => validateAudioClip({ start: 1, end: 3 }, 10)).toThrow(/asset ID/);
+});
+
+test("audio waveform peaks are compact and preserve channel peaks", () => {
+  const channels = [new Float32Array([0, 0.25, -0.5, 0]), new Float32Array([0, -0.75, 0.1, 0])];
+  const buffer = {
+    numberOfChannels: 2,
+    length: 4,
+    getChannelData(index) { return channels[index]; },
+  };
+  expect(buildWaveformPeaks(buffer, 2)).toEqual([0.75, 0.5]);
+});
+
+test("audio playback follows scene time, speed scale, and seek reconciliation", () => {
+  const sources = [];
+  const context = {
+    currentTime: 0,
+    destination: { kind: "monitor" },
+    createBufferSource() {
+      const source = {
+        playbackRate: { value: 1 },
+        connect() {},
+        start(...args) { this.startArgs = args; },
+        stop() { this.stopCalls = (this.stopCalls || 0) + 1; },
+        disconnect() {},
+      };
+      sources.push(source);
+      return source;
+    },
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+        },
+        connect() {},
+        disconnect() {},
+      };
+    },
+  };
+  const controller = createAudioTimelineController(context, { kind: "recording" });
+  controller.setBuffer("asset", { duration: 10 });
+  const scene = {
+    duration: 8,
+    audioClips: [{
+      timelineId: "clip", assetId: "asset", start: 0, end: 5,
+      sourceStart: 2, sourceEnd: 8, speed: 1.5, gain: 1,
+      fadeIn: 0, fadeOut: 0, loop: false,
+    }],
+  };
+  controller.sync(scene, 1, true, 0.5);
+  expect(sources).toHaveLength(1);
+  expect(sources[0].startArgs[1]).toBe(3.5);
+  expect(sources[0].playbackRate.value).toBe(0.75);
+  context.currentTime = 0.1;
+  controller.sync(scene, 1.1, true, 0.25);
+  expect(sources).toHaveLength(1);
+  expect(sources[0].playbackRate.value).toBe(0.375);
+  context.currentTime = 0.2;
+  controller.sync(scene, 2, true, 0.5, true);
+  expect(sources).toHaveLength(2);
+  expect(sources[0].stopCalls).toBe(1);
+  expect(sources[1].startArgs[1]).toBe(5);
+  controller.sync(scene, 2, false);
+  expect(sources[1].stopCalls).toBe(1);
+  controller.dispose();
 });
