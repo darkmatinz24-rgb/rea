@@ -7342,11 +7342,12 @@ function loop(now) {
   lastFrame = now;
   const effectiveAnimationScale = updateMixerTimeScales();
   const animationDelta = elapsed * effectiveAnimationScale;
-  const sceneDelta = getSceneTimeDelta(elapsed, playing, effectiveAnimationScale);
+  const sceneAdvancing = playing || manualRecordingActive;
+  const sceneDelta = getSceneTimeDelta(elapsed, sceneAdvancing, effectiveAnimationScale);
   if (physicsEnabled && selectedPhysicsProp() &&
       !document.querySelector("#transform-inspector")?.contains(document.activeElement))
     syncTransformInspector();
-  if (sceneDelta > 0) {
+  if (playing && sceneDelta > 0) {
     const old = playhead;
     playhead = Math.min(shot.duration, playhead + sceneDelta);
     fireEvents(old, playhead);
@@ -7361,7 +7362,7 @@ function loop(now) {
   applyAssetAnimationTracks(playhead);
   for (const a of actors.values()) {
     restoreActorRestPose(a);
-    a.mixer.update(playing ? elapsed : 0);
+    a.mixer.update(sceneAdvancing ? elapsed : 0);
     if (a.pendingAnimationSetup) {
       applyAnimationSetupState(a, a.pendingAnimationSetup);
       a.pendingAnimationSetup = null;
@@ -7391,7 +7392,7 @@ function loop(now) {
   updateSceneInteractions(playhead);
   if (physicsEnabled && sceneDelta > 0) physicsSystem?.step(sceneDelta, 1);
   for (const prop of importedProps) {
-    prop.mixer?.update(playing ? elapsed : 0);
+    prop.mixer?.update(sceneAdvancing ? elapsed : 0);
     if (prop.pendingAnimationSetup) {
       applyAnimationSetupState(prop, prop.pendingAnimationSetup);
       prop.pendingAnimationSetup = null;
@@ -7409,7 +7410,7 @@ function loop(now) {
   }
   applyCameraShake(now);
   if (manualRecordingActive) {
-    manualElapsed += elapsed;
+    manualElapsed += sceneDelta;
     playhead = manualElapsed;
     const sampleStep = 1 / Math.max(1, shot.fps || 24);
     while (manualElapsed - manualSampleAccumulator >= sampleStep) {
