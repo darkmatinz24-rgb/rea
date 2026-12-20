@@ -1533,6 +1533,28 @@ function syncSliProposalControl() {
       .catch((error) => showToast(error?.message || "SLI duplicate proposal failed."))
       .finally(() => { duplicateButton.disabled = selectedSceneKind !== "SLI Object" || selectedSceneObjectIsLocked(); });
   };
+  let createButton = document.querySelector("#propose-sli-create");
+  if (!createButton) {
+    createButton = document.createElement("button");
+    createButton.id = "propose-sli-create";
+    createButton.type = "button";
+    createButton.className = "button subtle";
+    createButton.textContent = "Create cube in SLI";
+    inspector.append(createButton);
+  }
+  createButton.hidden = !filmStudioParentOrigin || !sliProjectContext;
+  createButton.disabled = !filmStudioParentOrigin || !sliProjectContext ||
+    !sliImportedSceneGroup || sliImportedSceneRevision !== sliProjectContext.revision;
+  createButton.onclick = () => {
+    createButton.disabled = true;
+    void requestSliObjectCreate("Cube")
+      .then((result) => showToast(result.message || "SLI creation preview staged. Apply or cancel in SLI Studio."))
+      .catch((error) => showToast(error?.message || "SLI object creation proposal failed."))
+      .finally(() => {
+        createButton.disabled = !filmStudioParentOrigin || !sliProjectContext ||
+          !sliImportedSceneGroup || sliImportedSceneRevision !== sliProjectContext.revision;
+      });
+  };
 }
 
 function setSelectedSceneObject(object, kind = null) {
@@ -7527,6 +7549,34 @@ function requestSliObjectRemoval(objectId = selectedSceneObject?.userData?.sliOb
     window.parent.postMessage({ channel: "sli-film-studio", version: 1, type: "FILM_PROJECT_REMOVE_PROPOSAL", requestId, proposal }, filmStudioParentOrigin);
   });
 }
+function requestSliObjectCreate(name = "Cube") {
+  if (!filmStudioParentOrigin || window.parent === window) {
+    return Promise.reject(new Error("Film Sandbox is not embedded in SLI Studio."));
+  }
+  if (!sliProjectContext || !sliImportedSceneGroup ||
+      sliImportedSceneGroup.userData.sliProject?.id !== sliProjectContext.id ||
+      sliImportedSceneRevision !== sliProjectContext.revision) {
+    return Promise.reject(new Error("The imported SLI scene is stale. Refresh it before creating an object."));
+  }
+  const requestId = globalThis.crypto?.randomUUID?.();
+  if (!requestId) return Promise.reject(new Error("Secure request IDs are unavailable."));
+  const proposal = {
+    projectId: sliProjectContext.id,
+    expectedRevision: sliImportedSceneRevision,
+    primitive: "cube",
+    name: typeof name === "string" ? name.slice(0, 120) : "Cube"
+  };
+  return new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      filmSandboxHostRequests.delete(requestId);
+      reject(new Error("SLI object creation proposal timed out."));
+    }, 30000);
+    filmSandboxHostRequests.set(requestId, { resolve, reject, timeout });
+    window.parent.postMessage({
+      channel:"sli-film-studio", version:1, type:"FILM_PROJECT_CREATE_PROPOSAL", requestId, proposal
+    }, filmStudioParentOrigin);
+  });
+}
 function requestSliObjectDuplicate(objectId = selectedSceneObject?.userData?.sliObject?.id) {
   if (!filmStudioParentOrigin || window.parent === window) return Promise.reject(new Error("Film Sandbox is not embedded in SLI Studio."));
   if (selectedSceneKind !== "SLI Object" || !selectedSceneObject || selectedSceneObjectIsLocked()) {
@@ -7642,6 +7692,7 @@ window.filmSandboxHostBridge = Object.freeze({
   proposeObjectTransform: requestSliObjectTransform,
   proposeObjectRemoval: requestSliObjectRemoval,
   proposeObjectDuplicate: requestSliObjectDuplicate,
+  proposeObjectCreate: requestSliObjectCreate,
   getImportedProjectScene() {
     return { revision: sliImportedSceneRevision, group: sliImportedSceneGroup };
   }
@@ -7777,6 +7828,22 @@ window.addEventListener("message", (event) => {
       else pending.reject(new Error(message.message || "SLI rejected the transform proposal."));
     }
     window.dispatchEvent(new CustomEvent("sli-project-transform-proposal-result", { detail }));
+    return;
+  }
+  if (message.type === "SLI_PROJECT_CREATE_PROPOSAL_RESULT") {
+    if (typeof message.requestId !== "string" || message.requestId.length < 1 || message.requestId.length > 128 ||
+        !["previewed", "rejected"].includes(message.status) ||
+        !(message.revision === null || (Number.isInteger(message.revision) && message.revision >= 0)) ||
+        typeof message.message !== "string" || message.message.length > 1000) return;
+    const detail = {requestId:message.requestId,status:message.status,revision:message.revision,message:message.message};
+    const pending = filmSandboxHostRequests.get(message.requestId);
+    if (pending) {
+      window.clearTimeout(pending.timeout);
+      filmSandboxHostRequests.delete(message.requestId);
+      if (message.status === "previewed") pending.resolve(detail);
+      else pending.reject(new Error(message.message || "SLI rejected the object creation proposal."));
+    }
+    window.dispatchEvent(new CustomEvent("sli-project-create-proposal-result",{detail}));
     return;
   }
   if (message.type === "SLI_PROJECT_DUPLICATE_PROPOSAL_RESULT") {
