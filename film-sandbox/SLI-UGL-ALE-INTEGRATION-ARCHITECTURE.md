@@ -63,7 +63,7 @@ The serial integration has updated `main`. The following disposition is current 
 - PR #46 — merged; advanced timeline and local audio-media editing are now integrated.
 - PR #41 → #42 → #43 — merged in dependency order; multi-subject, object/action and predictive-motion hardening are integrated.
 - PR #44 — merged; camera foundation audit and roadmap are integrated.
-- PR #40 — this architecture/roadmap document; documentation-only integration remains in progress.
+- PR #40 — this architecture/roadmap document; merged into main.
 - PR #36 — its original dialogue cue foundation is superseded by the later merged Phase 3 implementation in PRs #37/#38. Its older module is not to be copied over the current implementation.
 - PR #33 — older scripted-camera execution work is superseded by the reconciled camera contract in PR #45; do not merge its stale branch.
 - PR #28 — temporary CI baseline only; it does not add Film Sandbox product functionality and is not part of the feature integration sequence.
@@ -284,7 +284,7 @@ This document is a source-audit and architecture proposal. It does not claim tha
 
 ### Current integration snapshot — 2026-12-20
 
-The following feature PRs have been merged into `main` in serial order: #41, #42, #43, #44, #46, then #45. PR #40 is the documentation update being integrated now. PR #45 was reconciled against the newer #46 code rather than replacing the timeline/audio implementation.
+The following feature PRs have been merged into `main` in serial order: #41, #42, #43, #44, #46, then #45. PR #40 is merged; the documentation update is present on main. PR #45 was reconciled against the newer #46 code rather than replacing the timeline/audio implementation.
 
 The merged work includes the SVT Phase 4–6 hardening, camera foundation audit, deterministic camera-shot/target/transition/authority contracts, stable timeline identities and multi-selection, track visibility/locking, ripple/slip editing, and imported audio media synchronized to the existing scene clock and REC destination.
 
@@ -302,3 +302,10 @@ Record status separately for:
 - deployed.
 
 A feature is not complete until its stated acceptance evidence exists.
+
+
+### Post-consolidation audit correction — 2026-12-20
+
+The snapshot above is the authoritative disposition after PR #40 merged. Older text in this document that refers to PR #40 as in progress is historical and superseded. The current camera contract (PR #45) and timeline/audio work (PR #46) are both on main; #45 was reconciled against #46 rather than replacing it.
+
+The current README and camera roadmap now carry the post-consolidation feature-status audit. In particular, integrated camera contracts and authored timeline/audio editing must not be confused with full camera-path authoring, a complete NLE, semantic Direction Takes, or physical Android acceptance. The shared SLI protocol, typed node graph, Film Sandbox adapters, AI Director, shared UGL/ALE runtimes and 3D Builder round-trip remain planned integration work, not completed features.
