@@ -151,8 +151,8 @@ These are coherent implementation stages. Related work should be grouped where c
 
 ## 5. Dependency and sequencing notes
 
-- PR #41 (Phase 4), #42 (Phase 5) and #43 (Phase 6) are open and form a stacked dependency chain. They are not part of `main` yet. Keep their merge order intact.
-- The camera contract work in Stage A should be reconciled with those tracking hardening changes before implementation touches shared target / shot validation code.
+- Historical note from the original 2026-12-19 audit: PR #41 (Phase 4), #42 (Phase 5) and #43 (Phase 6) were then open and stacked. They have since been merged serially into `main`; see the post-consolidation status in Section 8.
+- That reconciliation has since occurred: PR #45 was integrated on top of the merged tracking and timeline/audio work. Do not repeat the old branch-stacking plan.
 - Stage B movement paths should build on the shared target and camera-goal contract, not precede it.
 - Stage C overlays can be developed independently only if they remain presentation-only and do not modify camera ownership.
 - Stage D depends on the normalized camera goal and deterministic path evaluation.
