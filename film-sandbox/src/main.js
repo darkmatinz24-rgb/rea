@@ -12,6 +12,7 @@ import { createAudioTimelineController, buildWaveformPeaks, validateAudioClip } 
 import {
   validateInteractionEvents,
   resolveInteractionStates,
+  evaluateInteractionContact,
 } from "./interaction-system.js";
 import {
   validateDialogueCues,
@@ -512,6 +513,20 @@ function registerPhysicsProp(prop) {
   prop.onPhysicsSleep = () => void persistPhysicsSettings(prop);
   return physicsSystem.addProp(prop, prop.physics || {});
 }
+function registerPhysicsActor(actor) {
+  if (!actor?.def?.id || !physicsSystem || !physicsEnabled) return false;
+  const bounds = refreshActorCollision(actor) || ensureActorCollision(actor);
+  return physicsSystem.addActorProxy(actor.def.id, bounds);
+}
+function updatePhysicsActorProxies() {
+  if (!physicsEnabled || !physicsSystem) return;
+  for (const actor of actors.values()) {
+    const bounds = actor.collisionLocalBox?.clone().translate(actor.model.position)
+      || refreshActorCollision(actor);
+    if (!physicsSystem.updateActorProxy(actor.def.id, bounds))
+      registerPhysicsActor(actor);
+  }
+}
 const interactionRuntimeState = new Map();
 const interactionPositionScratch = new THREE.Vector3();
 const interactionRotationScratch = new THREE.Quaternion();
@@ -520,27 +535,61 @@ function updateSceneInteractions(time) {
   const desired = resolveInteractionStates(shot.interactionEvents, time);
   for (const prop of importedProps) {
     if (!prop?.id || !physicsSystem.bodies.has(prop.id)) continue;
-    const state = desired.get(prop.id) || null;
+    const requested = desired.get(prop.id) || null;
     const previous = interactionRuntimeState.get(prop.id) || null;
-    if (state?.status === "held") {
-      const actor = actors.get(state.ownerActorId);
-      const hand = actor?.smartAnchors?.[state.anchor];
+    let state = requested;
+    if (requested?.status === "held") {
+      const actor = actors.get(requested.ownerActorId);
+      const hand = actor?.smartAnchors?.[requested.anchor];
       if (!hand) {
         if (previous?.status === "held") physicsSystem.releaseProp(prop.id);
-        interactionRuntimeState.set(prop.id, { status: "unavailable", eventId: state.eventId });
+        interactionRuntimeState.set(prop.id, { status: "unavailable", eventId: requested.eventId, reason: "missing-hand-anchor" });
         continue;
       }
       hand.updateWorldMatrix(true, false);
       hand.getWorldPosition(interactionPositionScratch);
       hand.getWorldQuaternion(interactionRotationScratch);
+      if (requested.action === "pickup" || requested.action === "handoff") {
+        const contactActorId = requested.action === "handoff"
+          ? requested.ownerActorId
+          : requested.sourceActorId;
+        const propPosition = physicsSystem.getPropPosition(prop.id);
+        const handDistance = propPosition ? propPosition.distanceTo(interactionPositionScratch) : Infinity;
+        const gate = evaluateInteractionContact({
+          action: requested.action,
+          actorId: requested.sourceActorId,
+          receiverActorId: requested.ownerActorId,
+          touchingActorIds: [contactActorId].filter((id) => physicsSystem.isActorTouchingProp(id, prop.id)),
+          handDistance,
+          maxReach: 0.85,
+        });
+        if (!gate.allowed) {
+          // A failed handoff leaves the prop attached to its current owner;
+          // a failed pickup remains blocked until contact and reach are valid.
+          if (requested.action === "handoff" && previous?.status === "held") {
+            const owner = actors.get(previous.ownerActorId);
+            const ownerHand = owner?.smartAnchors?.[previous.anchor];
+            if (ownerHand) {
+              ownerHand.updateWorldMatrix(true, false);
+              ownerHand.getWorldPosition(interactionPositionScratch);
+              ownerHand.getWorldQuaternion(interactionRotationScratch);
+              physicsSystem.attachProp(prop.id, interactionPositionScratch, interactionRotationScratch);
+              interactionRuntimeState.set(prop.id, { ...previous, blockedBy: gate.reason, eventId: requested.eventId });
+              continue;
+            }
+          }
+          interactionRuntimeState.set(prop.id, { status: "blocked", eventId: requested.eventId, reason: gate.reason });
+          continue;
+        }
+      }
       const attached = physicsSystem.attachProp(
         prop.id,
         interactionPositionScratch,
         interactionRotationScratch,
       );
       interactionRuntimeState.set(prop.id, attached
-        ? { status: "held", ownerActorId: state.ownerActorId, eventId: state.eventId }
-        : { status: "unavailable", eventId: state.eventId });
+        ? { status: "held", ownerActorId: requested.ownerActorId, anchor: requested.anchor, eventId: requested.eventId }
+        : { status: "unavailable", eventId: requested.eventId, reason: "physics-attachment-failed" });
       continue;
     }
     if (previous?.status === "held") {
@@ -548,8 +597,6 @@ function updateSceneInteractions(time) {
     } else if (!state && previous?.status === "released") {
       physicsSystem.resetProp(prop.id);
     } else if (state?.status === "released" && previous?.eventId !== state.eventId) {
-      // Re-entering a release event after a seek starts from the body's authored
-      // initial pose instead of inheriting an unrelated later simulation state.
       physicsSystem.resetProp(prop.id);
       physicsSystem.releaseProp(prop.id, state.releaseVelocity || { x: 0, y: 0, z: 0 });
     }
@@ -600,6 +647,7 @@ async function setPhysicsEnabled(enabled) {
       system.setEnvironment(environmentMeshes, !!environmentRoot);
       physicsEnabled = true;
       for (const prop of importedProps) registerPhysicsProp(prop);
+      for (const actor of actors.values()) registerPhysicsActor(actor);
       system.setEnabled(true);
       status.textContent = "Physics simulation enabled";
     } else {
@@ -4433,6 +4481,7 @@ async function removeCharacter(id) {
   actor.mixer.uncacheRoot(actor.model);
   scene.remove(actor.model);
   disposeObjectResources(actor.model);
+  physicsSystem?.removeActorProxy(id);
   actors.delete(id);
   if (id.startsWith("custom-character-"))
     await deleteAssetRecord(id).catch((error) => showToast(error.message));
@@ -7303,7 +7352,9 @@ function loop(now) {
     if (a.active?.isRunning?.() || Object.keys(a.ikTargets || {}).length)
       refreshActorCollision(a, true);
   }
+  updatePhysicsActorProxies();
   updateSceneInteractions(playhead);
+  physicsSystem?.drainImpactEvents();
   for (const prop of importedProps) {
     prop.mixer?.update(elapsed);
     if (prop.pendingAnimationSetup) {

@@ -16,7 +16,13 @@ export async function createPhysicsSystem() {
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = FIXED_STEP;
+  const eventQueue = new RAPIER.EventQueue(true);
   const bodies = new Map();
+  const actorProxies = new Map();
+  const actorColliderOwners = new Map();
+  const propColliderOwners = new Map();
+  const actorPropContacts = new Map();
+  const impactEvents = [];
   let staticBodies = [];
   let accumulator = 0;
   let enabled = false;
@@ -190,7 +196,11 @@ export async function createPhysicsSystem() {
       .setRestitution(clamp(config.restitution, 0, 1));
     if (config.type !== "fixed")
       colliderDesc.setMass(clamp(config.mass, 0.1, 10000));
+    colliderDesc
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
+      .setCollisionGroups(0x00040003);
     const collider = world.createCollider(colliderDesc, body);
+    propColliderOwners.set(collider.handle, prop.id);
     bodies.set(prop.id, {
       prop,
       body,
@@ -213,9 +223,94 @@ export async function createPhysicsSystem() {
   function removeProp(id) {
     const record = bodies.get(id);
     if (!record) return false;
+    propColliderOwners.delete(record.collider.handle);
+    for (const contacts of actorPropContacts.values()) contacts.delete(id);
     world.removeRigidBody(record.body);
     bodies.delete(id);
     return true;
+  }
+
+  function addActorProxy(actorId, bounds) {
+    if (typeof actorId !== "string" || !actorId || !bounds?.isBox3 || bounds.isEmpty())
+      return false;
+    removeActorProxy(actorId);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const radius = Math.max(0.12, Math.min(0.55, Math.max(size.x, size.z) * 0.25));
+    const halfHeight = Math.max(0.05, size.y * 0.5 - radius);
+    const body = world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased()
+        .setTranslation(center.x, center.y, center.z),
+    );
+    const collider = world.createCollider(
+      RAPIER.ColliderDesc.capsule(halfHeight, radius)
+        .setSensor(true)
+        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS)
+        .setCollisionGroups(0x00020004),
+      body,
+    );
+    const proxy = { actorId, body, collider, radius, halfHeight };
+    actorProxies.set(actorId, proxy);
+    actorColliderOwners.set(collider.handle, actorId);
+    actorPropContacts.set(actorId, new Set());
+    return true;
+  }
+
+  function updateActorProxy(actorId, bounds) {
+    const proxy = actorProxies.get(actorId);
+    if (!proxy || !bounds?.isBox3 || bounds.isEmpty()) return false;
+    const center = bounds.getCenter(new THREE.Vector3());
+    proxy.body.setNextKinematicTranslation({ x: center.x, y: center.y, z: center.z });
+    return true;
+  }
+
+  function removeActorProxy(actorId) {
+    const proxy = actorProxies.get(actorId);
+    if (!proxy) return false;
+    actorColliderOwners.delete(proxy.collider.handle);
+    actorProxies.delete(actorId);
+    actorPropContacts.delete(actorId);
+    for (const contacts of actorPropContacts.values()) contacts.deleteIfPresent?.(actorId);
+    world.removeRigidBody(proxy.body);
+    return true;
+  }
+
+  function processCollisionEvents() {
+    eventQueue.drainCollisionEvents((handleA, handleB, started) => {
+      const actorId = actorColliderOwners.get(handleA) || actorColliderOwners.get(handleB);
+      const propId = propColliderOwners.get(handleA) || propColliderOwners.get(handleB);
+      const otherPropId = propColliderOwners.get(handleA) && propColliderOwners.get(handleB)
+        ? (propColliderOwners.get(handleA) === propId ? propColliderOwners.get(handleB) : propColliderOwners.get(handleA))
+        : null;
+      if (actorId && propId) {
+        const contacts = actorPropContacts.get(actorId);
+        if (started) contacts?.add(propId);
+        else contacts?.delete(propId);
+      } else if (started && propId) {
+        impactEvents.push({
+          propId,
+          otherPropId,
+          time: world.timestep,
+          source: "rapier-collision",
+        });
+        if (impactEvents.length > 128) impactEvents.shift();
+      }
+    });
+  }
+
+  function isActorTouchingProp(actorId, propId) {
+    return actorPropContacts.get(actorId)?.has(propId) || false;
+  }
+
+  function getPropPosition(id, target = new THREE.Vector3()) {
+    const record = bodies.get(id);
+    if (!record) return null;
+    const position = record.body.translation();
+    return target.set(position.x, position.y, position.z);
+  }
+
+  function drainImpactEvents() {
+    return impactEvents.splice(0, impactEvents.length);
   }
 
   function updateProp(prop) {
@@ -336,7 +431,8 @@ export async function createPhysicsSystem() {
     let count = 0;
     while (accumulator >= FIXED_STEP && count < MAX_SUBSTEPS) {
       world.timestep = FIXED_STEP;
-      world.step();
+      world.step(eventQueue);
+      processCollisionEvents();
       accumulator -= FIXED_STEP;
       count++;
     }
@@ -378,6 +474,12 @@ export async function createPhysicsSystem() {
   return {
     addProp,
     removeProp,
+    addActorProxy,
+    updateActorProxy,
+    removeActorProxy,
+    isActorTouchingProp,
+    getPropPosition,
+    drainImpactEvents,
     updateProp,
     updateSettings,
     resetProp,

@@ -63,6 +63,29 @@ export function validateInteractionEvents(events, options = {}) {
 }
 
 /**
+ * Check the physical prerequisites for an authored interaction. Contact is
+ * supplied by Rapier actor-proxy/prop sensor overlaps; hand distance narrows
+ * the broad actor-body overlap to a usable hand reach.
+ */
+export function evaluateInteractionContact({
+  action,
+  actorId,
+  receiverActorId,
+  touchingActorIds = [],
+  handDistance,
+  maxReach = 0.85,
+}) {
+  if (action !== "pickup" && action !== "handoff") return { allowed: true, reason: null };
+  const targetActorId = action === "handoff" ? receiverActorId : actorId;
+  if (!targetActorId) return { allowed: false, reason: "missing-receiver" };
+  if (!touchingActorIds.includes(targetActorId))
+    return { allowed: false, reason: "no-physical-contact" };
+  if (!Number.isFinite(handDistance) || handDistance < 0 || handDistance > maxReach)
+    return { allowed: false, reason: "hand-out-of-reach" };
+  return { allowed: true, reason: null };
+}
+
+/**
  * Resolve the latest authored ownership transition per prop at arbitrary scene
  * time. The result is independent of frame rate and event array order.
  */
@@ -74,15 +97,15 @@ export function resolveInteractionStates(events, time) {
   for (const event of ordered) {
     if (event.action === "pickup") {
       states.set(event.propId, {
-        status: "held", ownerActorId: event.actorId, anchor: event.anchor,
-        eventId: event.id, action: event.action,
+        status: "held", ownerActorId: event.actorId, sourceActorId: event.actorId,
+        anchor: event.anchor, eventId: event.id, action: event.action,
       });
     } else if (event.action === "handoff") {
       const previous = states.get(event.propId);
       if (!previous || previous.status !== "held" || previous.ownerActorId !== event.actorId) continue;
       states.set(event.propId, {
-        status: "held", ownerActorId: event.toActorId, anchor: event.anchor,
-        eventId: event.id, action: event.action,
+        status: "held", ownerActorId: event.toActorId, sourceActorId: event.actorId,
+        anchor: event.anchor, eventId: event.id, action: event.action,
       });
     } else {
       states.set(event.propId, {

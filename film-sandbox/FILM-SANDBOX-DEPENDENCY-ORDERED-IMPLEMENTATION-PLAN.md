@@ -330,3 +330,10 @@ Implemented in this slice:
 **Still outstanding before Delivery A is complete:** actor collision proxies, contact/reach validation, handoff proximity checks, collision-layer/self-collision policy, impact events derived from actual Rapier contact evidence, deterministic physics checkpoints/re-simulation for arbitrary seek, and mobile performance acceptance. Missing hand anchors and fixed/unregistered props fail closed. Existing `objectActionCues` remain camera-only cues and have not been repurposed.
 
 **Evidence status at commit:** implementation source is on `main`; contract tests are authored and wired into CI but not yet executed to completion; browser smoke and deployment workflows are pending. No Android device acceptance is claimed.
+
+
+### Delivery A follow-up — contact validation implementation log
+
+A follow-up implementation adds Rapier capsule sensor proxies per actor, collision-event-backed actor/prop overlap tracking, actor proxy lifecycle management, and an impact-event drain for prop collisions. Pickup and handoff now require both Rapier actor/prop overlap and a hand anchor within 0.85 m of the prop body's center. A blocked handoff preserves the previous holder while the receiving actor is out of contact/reach. The implementation uses existing actor bounds and the existing Rapier world; no separate collision engine was introduced.
+
+The current proxy is intentionally coarse. Surface-distance reach, proxy calibration for unusual proportions, impact event presentation, deterministic physics checkpoint replay and mobile acceptance remain open.

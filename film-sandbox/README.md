@@ -373,3 +373,14 @@ node --test film-sandbox/tests/interaction-system.test.mjs
 ```
 
 Tests are authored; execution and browser/Android acceptance are pending.
+
+
+### Delivery A — contact-aware interaction hardening
+
+The follow-up interaction pass adds Rapier kinematic capsule sensor proxies for actors. Proxy-to-prop overlap is tracked from Rapier collision events; actor sensors are filtered to interact with prop colliders, not other actor sensors. Prop collision events are also exposed as a bounded impact-event queue for later VFX/audio consumers.
+
+Pickup and handoff now have a two-part gate: Rapier must report actor-prop overlap, and the target hand anchor must be within 0.85 metres of the prop body's center. Handoff validates the receiving actor's contact/reach and keeps the prop with its previous owner when the receiver is not yet in range. Drop and throw remain release operations and do not require a new contact gate.
+
+Actor proxies are registered when physics is enabled, updated from the existing actor collision bounds, and removed when an actor is removed. This remains a coarse capsule proxy derived from the character bounds—not a per-bone or per-vertex collision rig. Contact data is produced by Rapier sensor overlap events, not by the camera cue system.
+
+**Remaining limitations:** proxy bounds are coarse and should be calibrated across varied character proportions; the reach gate currently measures hand-to-prop-body-center distance rather than nearest collider surface; event-driven impact records are exposed but not yet connected to a polished impact/VFX timeline editor. Deterministic arbitrary-time physics reconstruction and full Android performance acceptance remain outstanding.

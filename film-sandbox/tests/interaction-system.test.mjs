@@ -40,3 +40,40 @@ test("ignores a handoff unless its declared actor currently owns the prop", () =
   ], { duration: 8, actorIds: actors });
   assert.equal(resolveInteractionStates(events, 3).get("prop-1").ownerActorId, "actor-a");
 });
+
+import { evaluateInteractionContact } from "../src/interaction-system.js";
+
+test("pickup requires actor-prop contact and a hand within reach", () => {
+  assert.deepEqual(evaluateInteractionContact({
+    action: "pickup", actorId: "actor-a",
+    touchingActorIds: ["actor-a"], handDistance: 0.4,
+  }), { allowed: true, reason: null });
+  assert.equal(evaluateInteractionContact({
+    action: "pickup", actorId: "actor-a",
+    touchingActorIds: [], handDistance: 0.2,
+  }).reason, "no-physical-contact");
+  assert.equal(evaluateInteractionContact({
+    action: "pickup", actorId: "actor-a",
+    touchingActorIds: ["actor-a"], handDistance: 1.2,
+  }).reason, "hand-out-of-reach");
+});
+
+test("handoff checks receiver contact and receiver hand reach", () => {
+  assert.equal(evaluateInteractionContact({
+    action: "handoff", actorId: "actor-a", receiverActorId: "actor-b",
+    touchingActorIds: ["actor-a", "actor-b"], handDistance: 0.5,
+  }).allowed, true);
+  assert.equal(evaluateInteractionContact({
+    action: "handoff", actorId: "actor-a", receiverActorId: "actor-b",
+    touchingActorIds: ["actor-a"], handDistance: 0.5,
+  }).reason, "no-physical-contact");
+  assert.equal(evaluateInteractionContact({
+    action: "handoff", actorId: "actor-a", receiverActorId: "actor-b",
+    touchingActorIds: ["actor-b"], handDistance: 1,
+  }).reason, "hand-out-of-reach");
+});
+
+test("drop and throw do not require a new contact gate", () => {
+  assert.equal(evaluateInteractionContact({ action: "drop" }).allowed, true);
+  assert.equal(evaluateInteractionContact({ action: "throw" }).allowed, true);
+});
