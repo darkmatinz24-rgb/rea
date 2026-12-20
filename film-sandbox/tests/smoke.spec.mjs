@@ -154,6 +154,7 @@ test("object target resolver follows props and uses only explicit actor fallback
 test("predictive motion validates bounded per-shot settings", () => {
   expect(validatePredictiveMotionConfig(true)).toEqual({
     enabled: true, horizon: 0.3, strength: 0.65,
+    maxSpeed: 12, maxAcceleration: 32,
   });
   expect(validatePredictiveMotionConfig({ horizon: 0.5, strength: 0.8 }))
     .toMatchObject({ enabled: true, horizon: 0.5, strength: 0.8 });
@@ -161,6 +162,33 @@ test("predictive motion validates bounded per-shot settings", () => {
     .toThrow(/between 0.05 and 0.75/);
   expect(() => validatePredictiveMotionConfig({ strength: 1.2 }))
     .toThrow(/between 0 and 1/);
+});
+
+test("predictive motion rejects coercible values and validates speed/acceleration limits", () => {
+  for (const config of [
+    { horizon: "0.3" },
+    { strength: null },
+    { maxSpeed: "12" },
+    { maxAcceleration: 0 },
+    { maxSpeed: 31 },
+    { maxAcceleration: 101 },
+  ]) {
+    expect(() => validatePredictiveMotionConfig(config)).toThrow();
+  }
+  expect(validatePredictiveMotionConfig({
+    horizon: 0.4, strength: 0.8, maxSpeed: 18, maxAcceleration: 45,
+  })).toMatchObject({
+    enabled: true, horizon: 0.4, strength: 0.8,
+    maxSpeed: 18, maxAcceleration: 45,
+  });
+});
+
+test("predictive motion rejects malformed world samples instead of coercing them", () => {
+  const tracker = createPredictiveMotionTracker();
+  const target = {};
+  expect(() => tracker.sample(target, { x: "0", y: 0, z: 0 }, 1000)).toThrow(/finite numeric/);
+  expect(() => tracker.sample(target, { x: 0, y: 0, z: 0 }, "1000")).toThrow(/finite numeric/);
+  expect(() => tracker.sample(target, { x: 0, y: 0, z: 0 }, 1000, { horizon: "0.3" })).toThrow();
 });
 
 test("predictive motion leads stable movement but clamps speed and horizon", () => {

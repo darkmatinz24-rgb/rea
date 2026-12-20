@@ -291,34 +291,51 @@ Track explicitly selected props and scene objects, including objects involved in
 
 ## Phase 6 — Predictive motion tracking
 
-**Status:** Core implementation integrated on `main`; browser regression verification is pending.
+**Status:** Existing Phase 6 foundation audited and hardened on the stacked Phase 6 implementation branch. Regression cases and documentation are authored; execution remains deferred to the consolidated verification pass. This is not a claim that Phase 6 has passed runtime validation.
 
-**Implemented on main:**
-- Added `src/predictive-motion-tracking.js` with bounded per-target motion history, filtered velocity estimation, speed/acceleration clamps, and a configurable prediction horizon/strength.
-- Integrated predicted framing into the shared single-subject camera path, which also covers explicit prop/action targets, and the multi-subject composition path.
-- Added per-shot authoring controls for prediction enablement, horizon (0.05–0.75 s), and lead strength (0–100%).
-- Added strict scene validation for predictive settings.
-- Reset motion history on timeline scrubbing and restart; stale samples, target teleports, abrupt reversals, and low-confidence motion reduce or remove prediction.
-- Added unit regression coverage for settings bounds, restrained lead, speed limits, teleports, stale samples, and explicit reset, plus a browser regression for actual camera lead.
-- Prediction remains opt-in and uses the existing camera framing/authority system. Manual camera control and manual REC retain priority.
+**Baseline audit:** The prerequisite branch already contained the predictive tracker, per-shot controls, single-subject/prop and multi-subject integration, timeline/restart resets, bounded velocity/acceleration behaviour, and unit/browser regression coverage. No replacement tracker was needed. The audit found that configuration and world-sample values were passed through JavaScript numeric coercion, allowing malformed strings/null values to be accepted, and that the tracker's supported speed/acceleration limits were not configurable through the validated scene contract or propagated from shot settings.
+
+**Completion work on this branch:**
+- Retains the existing per-target `WeakMap` history and shared camera integration; no second motion tracker or camera engine is introduced.
+- Makes predictive configuration strict: horizon, strength, maximum speed and maximum acceleration must be finite numeric values within documented bounds. Numeric strings and null values are rejected rather than coerced.
+- Adds optional advanced JSON settings: `maxSpeed` 0.5–30 m/s (default 12) and `maxAcceleration` 1–100 m/s² (default 32).
+- Requires finite numeric world-space position components and timestamps at the sample boundary.
+- Propagates validated speed and acceleration limits into both single-target (including prop/action targets) and multi-subject prediction.
+- Retains conservative reset/suppression for non-monotonic timestamps, stale samples, teleports, abrupt reversals, and low-confidence movement.
+- Adds regression cases for strict config/sample validation and custom speed/acceleration limits, while preserving the existing lead, reversal, stale-sample, teleport, reset, and browser camera coverage.
+- Updates README usage and the advanced JSON example.
+
+### Goal
+
+Anticipate stable target motion with restrained camera lead while preserving the shared tracking and camera-authority system.
 
 ### Capabilities
 
-- Estimate target velocity from timestamped world transforms.
-- Use a configurable, short prediction horizon.
-- Bias framing toward movement direction using lead room.
-- Support authored anticipation cues for known turns, jumps, or direction changes.
-- Clamp prediction under acceleration, abrupt turns, stale samples, teleports, and discontinuous timeline seeks.
-- Expose prediction strength and lead-room controls per shot.
-- Fall back to non-predictive tracking whenever confidence is low.
+- Estimate target velocity from finite timestamped world transforms.
+- Use a configurable short prediction horizon and lead strength.
+- Bound speed and acceleration to prevent excessive lead.
+- Support single actors, explicit prop/action targets, and multi-subject group composition.
+- Suppress or reset prediction on abrupt reversals, teleports, stale samples, non-monotonic timestamps, and timeline discontinuities.
+- Preserve ordinary measured-position framing whenever prediction is disabled or confidence is low.
+
+### Out of scope
+
+- Long-horizon trajectory forecasting or AI-based movement recognition.
+- Predicting collisions or changing physics/animation.
+- Automatically selecting shots or overriding manual camera direction.
+- Cloud inference or pixel-level visual analysis.
 
 ### Acceptance criteria
 
 - Camera lead is visible but restrained for predictable movement.
 - Sudden direction changes do not cause runaway camera motion.
-- Timeline seeks and actor teleports reset stale history.
+- Invalid numeric configuration and transform samples are rejected.
+- Speed and acceleration limits are applied consistently to single, prop/action, and group targets.
+- Timeline seeks, restarts, stale samples, and teleports reset or suppress stale history.
 - Prediction can be disabled per shot without changing the base tracking result.
-- Performance and stability are measured on representative mobile hardware.
+- Manual camera operation, Director Mode, manual REC, and manual performance playback retain priority.
+- Regression coverage is authored for schema bounds, sample validation, lead, reversal, stale samples, resets, and camera integration; execution is deferred to the consolidated verification pass.
+- Performance and stability are measured on representative mobile hardware during the later verification pass.
 
 ---
 

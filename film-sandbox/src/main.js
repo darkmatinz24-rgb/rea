@@ -4710,6 +4710,8 @@ function updateSmartTrackingCamera(actor, config, dt) {
     const predicted = predictiveMotionTracker.sample(actor, center, performance.now(), {
       horizon: predictive.horizon,
       strength: predictive.strength,
+      maxSpeed: predictive.maxSpeed,
+      maxAcceleration: predictive.maxAcceleration,
     });
     center = smartTrackingScratch.predictedCenter.set(predicted.x, predicted.y, predicted.z);
   } else {
@@ -4778,6 +4780,8 @@ function updateMultiSubjectTrackingCamera(dt = 1 / 60) {
       ? predictiveMotionTracker.sample(actor, bounds.center, performance.now(), {
           horizon: predictive.horizon,
           strength: predictive.strength,
+          maxSpeed: predictive.maxSpeed,
+          maxAcceleration: predictive.maxAcceleration,
         })
       : null;
     if (!predicted) predictiveMotionTracker.reset(actor);
