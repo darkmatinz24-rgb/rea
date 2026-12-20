@@ -90,13 +90,15 @@ function makeMeshGeometry(meshDocument) {
       }
     }
     const triangles = triangulateFace(meshDocument, face);
-    for (const triangle of triangles) for (const corner of triangle) {
-      const offset = corner.vertexIndex * 3;
-      positions.push(meshDocument.positions[offset], meshDocument.positions[offset + 1], meshDocument.positions[offset + 2]);
-      sourceVertices.push(corner.vertexIndex);
-      sourceCorners.push(corner.cornerIndex);
-      sourceFaces.push(faceIndex);
+    for (const triangle of triangles) {
       faceMaterialIds.push(face.materialId ?? null);
+      for (const corner of triangle) {
+        const offset = corner.vertexIndex * 3;
+        positions.push(meshDocument.positions[offset], meshDocument.positions[offset + 1], meshDocument.positions[offset + 2]);
+        sourceVertices.push(corner.vertexIndex);
+        sourceCorners.push(corner.cornerIndex);
+        sourceFaces.push(faceIndex);
+      }
     }
   }
   if (positions.length / 3 > LIMITS.triangles * 3) throw new Error("SLI triangulated scene exceeds the triangle budget.");
