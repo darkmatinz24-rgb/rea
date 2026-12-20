@@ -76,6 +76,10 @@ function makeMeshGeometry(meshDocument) {
     throw new Error("SLI mesh exceeds the supported face budget.");
   }
   assertFiniteArray(meshDocument.positions, "SLI mesh positions");
+  if (!Array.isArray(meshDocument.vertexIds) || meshDocument.vertexIds.length !== vertexCount ||
+      new Set(meshDocument.vertexIds).size !== vertexCount || meshDocument.vertexIds.some((id) => typeof id !== "string" || !id)) {
+    throw new Error("SLI mesh vertex identities are invalid.");
+  }
   const positions = [];
   const sourceVertices = [];
   const sourceCorners = [];
@@ -84,9 +88,19 @@ function makeMeshGeometry(meshDocument) {
   for (let faceIndex = 0; faceIndex < meshDocument.faces.length; faceIndex += 1) {
     const face = meshDocument.faces[faceIndex];
     const loops = [face.outerLoop, ...(face.holes || [])];
+    const faceVertices = new Set();
     for (const loop of loops) {
       if (!Array.isArray(loop) || loop.length < 3 || loop.some((index) => !Number.isInteger(index) || index < 0 || index >= vertexCount)) {
         throw new Error("SLI face contains an invalid boundary loop.");
+      }
+      const local = new Set();
+      for (let i = 0; i < loop.length; i += 1) {
+        const index = loop[i];
+        if (local.has(index) || faceVertices.has(index) || index === loop[(i + 1) % loop.length]) {
+          throw new Error("SLI face boundary contains repeated vertices.");
+        }
+        local.add(index);
+        faceVertices.add(index);
       }
     }
     const triangles = triangulateFace(meshDocument, face);
@@ -112,6 +126,7 @@ function makeMeshGeometry(meshDocument) {
     if (layer.data.length !== (layer.domain === "vertex" ? vertexCount : meshDocument.faces.reduce((sum, face) => sum + face.outerLoop.length + (face.holes || []).reduce((n, hole) => n + hole.length, 0), 0)) * layer.itemSize) {
       throw new Error("SLI render attribute length does not match its declared domain.");
     }
+    assertFiniteArray(layer.data, "SLI mesh attribute " + layer.name);
     const Ctor = layer.data.constructor;
     const output = new Ctor(sourceMap.length * layer.itemSize);
     for (let i = 0; i < sourceMap.length; i += 1) {
@@ -123,6 +138,23 @@ function makeMeshGeometry(meshDocument) {
     geometry.setAttribute(layer.name, new THREE.BufferAttribute(output, layer.itemSize, Boolean(layer.normalized)));
   }
   if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+  if (Array.isArray(meshDocument.morphTargets) && meshDocument.morphTargets.length) {
+    geometry.morphAttributes.position = meshDocument.morphTargets.map((target) => {
+      if (!(target.positionDeltas instanceof Float32Array) || target.positionDeltas.length !== vertexCount * 3) {
+        throw new Error("SLI morph target position data is invalid.");
+      }
+      assertFiniteArray(target.positionDeltas, "SLI morph target");
+      const deltas = new Float32Array(sourceVertices.length * 3);
+      for (let i = 0; i < sourceVertices.length; i += 1) {
+        const sourceOffset = sourceVertices[i] * 3;
+        deltas.set(target.positionDeltas.subarray(sourceOffset, sourceOffset + 3), i * 3);
+      }
+      const attribute = new THREE.Float32BufferAttribute(deltas, 3);
+      attribute.name = target.name;
+      return attribute;
+    });
+    geometry.morphTargetsRelative = true;
+  }
   const vertexIds = Array.isArray(meshDocument.vertexIds) ? meshDocument.vertexIds : [];
   geometry.userData.sliVertexIds = sourceVertices.map((index) => vertexIds[index] ?? String(index));
   geometry.userData.sliFaceIds = sourceFaces.map((index) => meshDocument.faces[index]?.id ?? String(index));
@@ -145,6 +177,19 @@ export function createSliSceneGroup(snapshot) {
   const meshById = new Map(snapshot.meshes.map((mesh) => [mesh.id, mesh]));
   const materialById = new Map(snapshot.materials.map((material) => [material.id, material]));
   const objectById = new Map();
+  const objectDocuments = new Map(snapshot.scene.objects.map((object) => [object.id, object]));
+  if (objectDocuments.size !== snapshot.scene.objects.length) throw new Error("SLI scene object IDs must be unique.");
+  for (const object of snapshot.scene.objects) {
+    const ancestors = new Set([object.id]);
+    let parentId = object.parentId ?? null;
+    while (parentId !== null) {
+      if (ancestors.has(parentId)) throw new Error("SLI scene hierarchy contains a parent cycle.");
+      ancestors.add(parentId);
+      const parent = objectDocuments.get(parentId);
+      if (!parent) throw new Error("SLI scene object references an unknown parent.");
+      parentId = parent.parentId ?? null;
+    }
+  }
   const root = new THREE.Group();
   root.name = "SLI Project — " + (snapshot.name || snapshot.id);
   root.userData.sliProject = { id: snapshot.id, name: snapshot.name, projectRevision: snapshot.projectRevision, sceneRevision: snapshot.scene.revision };
