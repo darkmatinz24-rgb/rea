@@ -232,7 +232,7 @@ The existing camera system already includes timed shots, presets, Free Orbit, Ch
 
 See [CAMERA-FOUNDATION-AUDIT-ROADMAP.md](./CAMERA-FOUNDATION-AUDIT-ROADMAP.md) for the source-level audit, identified gaps, shared camera-authority contract, implementation stages and acceptance criteria. The audit is based on the current `main` source; it does not claim the proposed movement paths, composition overlays or unified transition system are implemented.
 
-## Camera shot contract — Stage A in progress
+## Camera shot contract — integrated contract; acceptance pending
 
 The camera shot contract now normalizes authored shot ranges into timeline order, rejects overlapping or out-of-scene ranges, validates declared actor targets, and deterministically holds the previous shot during authored gaps. Camera preset placement and basic follow modes use world-space actor transforms so parented actors are framed in the correct scene position.
 
@@ -241,7 +241,7 @@ This is the first implementation slice of the unified camera foundation work. It
 See [the camera foundation audit and roadmap PR](https://github.com/darkmatinz24-rgb/rea/pull/44) for the complete source audit and remaining stages.
 
 
-### Unified target references — Stage A in progress
+### Unified target references — integrated; acceptance pending
 
 Camera shots can now add an optional `targetRef` descriptor without changing the legacy `target` actor-ID field. The descriptor contract supports actor-body targets, rig anchors (head/face/eyes), imported props, explicitly declared actor groups, and fixed world-space points. A target may include an authored fallback descriptor; resolution does not consult the currently selected editor actor. Runtime resolution reuses the existing actor bounds, rig-anchor and imported-prop systems and the existing Three.js camera.
 
@@ -251,7 +251,7 @@ Target references are validated when camera shots are validated. Prop availabili
 Optional camera target references (`required: false`) are distinct from required references. If an optional descriptor cannot resolve, the shot may use its explicitly authored legacy actor target (`targetRef` does not silently fall back to editor selection). Required descriptors remain unavailable rather than switching subjects. An explicit nested `fallback` descriptor is preferred when a different target type or ID is intended.
 
 
-### Deterministic camera transitions and authority — Stage A in progress
+### Deterministic camera transitions and authority — integrated; acceptance pending
 
 Camera shots may now declare a transition, for example:
 
@@ -279,3 +279,34 @@ Tests have been added for transition validation/sampling and authority ranking, 
 The active shot's `targetRef` now flows through the existing automatic camera tracking path rather than being used only to calculate a one-time preset pose. Actor-body and rig-anchor references reuse the existing smart-framing and smoothing path; imported props reuse world-space bounds; declared actor groups frame their resolved group center; and fixed points remain stable world-space targets. Nested fallbacks preserve the resolved target type and rig anchor, so a missing primary prop can correctly fall back to an authored eye/head anchor instead of silently reverting to the original descriptor or editor selection.
 
 The target-reference runtime path remains below manual camera authority and below higher-priority dialogue/object-action/multi-subject authorities. When a required target cannot resolve, the camera reports the unavailable target and does not switch to an unrelated selected actor. Optional references may use only their authored fallback or explicit legacy actor target. These changes are implementation-only; tests and runtime verification remain pending.
+
+
+## Consolidated roadmap audit — 2026-12-20
+
+**Audit baseline:** `main` at `e3d706e570a1f02bc71d4f02a674e8a6d383546c`. This section supersedes older branch/PR status notes elsewhere in historical roadmap entries. Source presence and authored tests are not the same as executed verification or physical-device acceptance.
+
+| Workstream | Current state on main | Remaining work / evidence gate |
+|---|---|---|
+| Core studio and scene editing | Three.js browser studio with Stage, World, Actors, Camera, Physics and Director workflows. | Physical Android portrait/landscape acceptance and performance profiling remain separate. |
+| World and assets | GLB character/prop import, device-local IndexedDB storage, primitive crates/barrels/walls, bone attachment and surface placement. | Advanced modular set construction, reusable set dressing and cloud/project portability are not established by this baseline. |
+| Character animation | Embedded clip discovery/playback, animation mixers, pose offsets/keyframes, IK targets and a retargeting path with rig diagnostics. | Reusable serialization of retargeted source assets and broader rig compatibility remain limited; do not imply a complete character pipeline. |
+| Physics | Rapier rigid-body prop simulation, collision/grounding foundations, locomotion collision bounds and shared simulation time scale. | Actor/prop contact and force exchange, actor-to-actor interaction, collider authoring, walkable-zone semantics and mobile budgets remain. |
+| Camera and tracking | SVT phases 1–6 and the PR #45 shot/target/transition/authority contract are integrated. | Camera path/keyframe authoring, movement primitives, composition/focus overlays, interruption/target-loss regression and device acceptance remain. The contract tests are authored but not yet confirmed executed in this audit. |
+| Timeline and audio | PR #46 stable timeline identities, multi-select/group edits, hide/lock, configurable snap, bounded ripple, animation slip, audio clips/waveforms/gain/fades/loop/speed and shared scene-time/REC routing. | Keyframe/curve editing, track mute/solo, richer automation, audio finishing/export and Android acceptance remain. Audio assets are device-local. |
+| Recording | Canvas/Web Audio WebM capture and local take storage; manual performance samples capture actor/prop/camera state. | Video Take is not an editable semantic Direction Take. Lifecycle recovery, editable event/take representation and full replay/export acceptance remain. |
+| VFX and finishing | Basic particles, flashes, camera shake, slow-motion events, impact sounds and existing post-processing foundations. | Full compositing, advanced simulation (cloth/fluid/destruction), seeded deterministic VFX, color finishing, chroma key and production export are not established. |
+| SLI / AI Director | Architecture and tool-boundary proposal documented; existing domain systems are available to be adapted. | No completed shared SLI protocol, typed node graph/compiler, Film Sandbox capability adapter or integrated AI Director is claimed here. |
+| UGL / ALE | Shared ownership boundaries and integration plan documented. | No claim of a completed shared UGL geometry runtime or ALE time/animation runtime/adapters in Film Sandbox. |
+| 3D Builder bridge | GLB is the intended first interchange boundary. | Static-prop round-trip and character/rig/animation transfer require explicit implementation and acceptance; no complete bridge is claimed. |
+
+### Consolidated PR disposition
+
+Merged into `main`: #41, #42, #43, #44, #46, #45 and #40. PR #45 was reconciled on top of #46 before merging. PR #39 and #9 remain explicitly discarded; #36 and #33 are superseded; #28 was temporary CI scaffolding. The live repository check reports zero open pull requests.
+
+### Audit rules
+
+- **Implemented** means source exists on the current branch; it does not automatically mean fully verified.
+- **Partial** means the foundation exists but material scope or acceptance criteria remain.
+- **Proposed** means architecture/roadmap only; do not present it as a working feature.
+- Track source integration, tests authored, tests executed, CI/browser verification, physical-device acceptance and deployment independently.
+- Do not create parallel geometry, camera, physics, animation or playback engines. SLI must orchestrate the existing domain systems; UGL owns geometry and ALE owns animation/time.
