@@ -7358,7 +7358,6 @@ function loop(now) {
   }
   updatePhysicsActorProxies();
   updateSceneInteractions(playhead);
-  physicsSystem?.drainImpactEvents();
   for (const prop of importedProps) {
     prop.mixer?.update(elapsed);
     if (prop.pendingAnimationSetup) {

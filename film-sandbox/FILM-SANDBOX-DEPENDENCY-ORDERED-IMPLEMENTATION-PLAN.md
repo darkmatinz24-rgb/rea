@@ -337,3 +337,10 @@ Implemented in this slice:
 A follow-up implementation adds Rapier capsule sensor proxies per actor, collision-event-backed actor/prop overlap tracking, actor proxy lifecycle management, and an impact-event drain for prop collisions. Pickup and handoff now require both Rapier actor/prop overlap and a hand anchor within 0.85 m of the prop body's center. A blocked handoff preserves the previous holder while the receiving actor is out of contact/reach. The implementation uses existing actor bounds and the existing Rapier world; no separate collision engine was introduced.
 
 The current proxy is intentionally coarse. Surface-distance reach, proxy calibration for unusual proportions, impact event presentation, deterministic physics checkpoint replay and mobile acceptance remain open.
+
+
+### Delivery A implementation correction — contact reach and event retention
+
+The interaction acquisition check now measures distance from the hand anchor to the nearest point on the prop's current axis-aligned collider bounds, rather than distance to the prop body's center. Once a pickup or handoff succeeds, the contact gate is not re-applied on every held frame; this prevents an already-held prop from becoming blocked merely because the actor's broad capsule sensor no longer overlaps it. A blocked handoff continues to retain the original holder.
+
+Impact records are timestamped against accumulated fixed simulation time and remain in the bounded physics event queue until a consumer drains them. The render loop no longer discards those records before a VFX/audio consumer can inspect them.

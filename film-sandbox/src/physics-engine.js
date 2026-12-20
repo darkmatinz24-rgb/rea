@@ -25,6 +25,7 @@ export async function createPhysicsSystem() {
   const impactEvents = [];
   let staticBodies = [];
   let accumulator = 0;
+  let simulationTime = 0;
   let enabled = false;
 
   function destroyStaticBodies() {
@@ -289,7 +290,7 @@ export async function createPhysicsSystem() {
         impactEvents.push({
           propId,
           otherPropId,
-          time: world.timestep,
+          time: simulationTime,
           source: "rapier-collision",
         });
         if (impactEvents.length > 128) impactEvents.shift();
@@ -431,6 +432,7 @@ export async function createPhysicsSystem() {
     while (accumulator >= FIXED_STEP && count < MAX_SUBSTEPS) {
       world.timestep = FIXED_STEP;
       world.step(eventQueue);
+      simulationTime += FIXED_STEP;
       processCollisionEvents();
       accumulator -= FIXED_STEP;
       count++;
@@ -456,6 +458,8 @@ export async function createPhysicsSystem() {
   function setEnabled(value) {
     enabled = !!value;
     accumulator = 0;
+    simulationTime = 0;
+    impactEvents.length = 0;
     lastTimeScale = 1;
   }
 
