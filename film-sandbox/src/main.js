@@ -2199,6 +2199,25 @@ function syncSceneEventControls() {
   if (propField) propField.hidden = eventType !== "propAction";
   const assetField = document.querySelector("#scene-asset-animation-fields");
   if (assetField) assetField.hidden = eventType !== "assetAnimation";
+  const routeField = document.querySelector("#scene-route-fields");
+  if (routeField) routeField.hidden = eventType !== "environmentRoute";
+  if (eventType === "environmentRoute") {
+    const routeSelect = document.querySelector("#scene-route-target");
+    const previousRoute = routeSelect.value;
+    routeSelect.replaceChildren();
+    const routes = environmentRoot?.userData?.filmEnvironment?.routes || [];
+    for (const route of routes) routeSelect.add(new Option(route.name || route.id, route.id));
+    if (routes.some((route) => route.id === previousRoute)) routeSelect.value = previousRoute;
+    else routeSelect.value = routes[0]?.id || "";
+    const propSelect = document.querySelector("#scene-route-prop");
+    const previousProp = propSelect.value;
+    propSelect.replaceChildren();
+    const props = importedProps.filter((prop) => !prop.attachment);
+    for (const prop of props) propSelect.add(new Option(prop.name || prop.id, prop.id));
+    if (props.some((prop) => prop.id === previousProp)) propSelect.value = previousProp;
+    else propSelect.value = props[0]?.id || "";
+    return;
+  }
   if (eventType === "propAction") {
     const targetSelect = document.querySelector("#scene-prop-target");
     const previousTarget = targetSelect.value;
@@ -2946,6 +2965,20 @@ function initSceneEditor() {
           ),
           loop: document.querySelector("#scene-prop-loop").checked,
         },
+        environmentRoute: (() => {
+          const loopMode = document.querySelector("#scene-route-loop").value;
+          const end = Number(document.querySelector("#scene-route-end").value);
+          if (!Number.isFinite(end) || end <= time || end > draft.duration)
+            throw new Error("Vehicle route end time must be after its start and within the scene duration.");
+          return {
+            routeId: document.querySelector("#scene-route-target").value,
+            propId: document.querySelector("#scene-route-prop").value,
+            end,
+            speed: Number(document.querySelector("#scene-route-speed").value),
+            ...(loopMode === "auto" ? {} : { loop: loopMode === "true" }),
+            forwardAxis: document.querySelector("#scene-route-forward").value,
+          };
+        })(),
         assetAnimation: (() => {
           const [targetType, targetId] = document
             .querySelector("#scene-asset-target")
