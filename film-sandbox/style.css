@@ -1126,3 +1126,6 @@ body.camera-monitor-guides #camera-monitor-overlay { display:flex; }
 @media(max-width:520px) {
   .camera-monitor-top,.camera-monitor-bottom { font-size:7px; padding:5px; }
 }
+
+
+.shot-quality-card{display:grid;gap:6px;margin-top:12px;padding:12px;border:1px solid #304254;border-radius:12px;background:#101c2a}.shot-quality-card>strong{font-size:9px;letter-spacing:1.1px;color:#54e0bd}.shot-quality-card>span{font-size:11px;font-weight:800}.shot-quality-card>small{margin-top:0}#shot-quality-summary[data-status="attention"]{color:#ffb2a7}
