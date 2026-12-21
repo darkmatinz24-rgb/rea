@@ -461,3 +461,8 @@ node --test film-sandbox/tests/camera-preview-navigation.test.mjs
 ```
 
 The tests are authored; browser and device acceptance remain pending.
+
+
+### Camera monitor and safe-frame guides
+
+The Cinematic Preview panel can toggle a 16:9 camera monitor overlay on the stage. It includes a safe-frame boundary, rule-of-thirds guides, a centre reference, and a live shot label/type. The overlay is DOM/CSS-only and is not added to the Three.js scene, exported environment, or canvas recording output. Turn it off to return to an unobstructed stage view. The guides are a framing reference, not a broadcast/legal safe-area certification.
