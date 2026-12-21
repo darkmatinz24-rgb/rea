@@ -3646,6 +3646,11 @@ function buildUI() {
   document.querySelector("#restart").onclick = restart;
   document.querySelector("#camera-preview-previous").onclick = () => navigateCameraPreview(-1);
   document.querySelector("#camera-preview-next").onclick = () => navigateCameraPreview(1);
+  document.querySelector("#camera-monitor-toggle").onclick = (event) => {
+    const enabled = document.body.classList.toggle("camera-monitor-guides");
+    event.currentTarget.setAttribute("aria-pressed", String(enabled));
+    event.currentTarget.textContent = enabled ? "HIDE CAMERA GUIDES" : "SHOW CAMERA GUIDES";
+  };
   document.querySelector("#timeline").oninput = (e) => {
     pause();
     playhead = Number(e.target.value);
@@ -3759,6 +3764,8 @@ function syncCameraPreviewNavigation() {
   const next = document.querySelector("#camera-preview-next");
   const label = document.querySelector("#camera-preview-active");
   const counter = document.querySelector("#camera-preview-count");
+  const monitorShot = document.querySelector("#camera-monitor-shot");
+  const monitorType = document.querySelector("#camera-monitor-type");
   if (!previous || !next || !label || !counter || !shot) return;
   const navigation = getCameraPreviewNavigation(shot.cameraShots || [], playhead);
   const active = navigation.index >= 0 ? shot.cameraShots[navigation.index] : null;
@@ -3770,6 +3777,13 @@ function syncCameraPreviewNavigation() {
   label.textContent = active
     ? cameraPreviewShotLabel(active, navigation.index) + " · " + Number(active.start).toFixed(1) + "–" + Number(active.end).toFixed(1) + "s"
     : "No camera shot at this time";
+  if (monitorShot) monitorShot.textContent = active
+    ? cameraPreviewShotLabel(active, navigation.index).toUpperCase()
+    : "NO ACTIVE SHOT";
+  if (monitorType) {
+    const kind = active?.shotType || active?.type || active?.preset || "DIRECTOR";
+    monitorType.textContent = String(kind).replace(/[-_]/g, " ").toUpperCase() + " · 16:9";
+  }
 }
 function navigateCameraPreview(direction) {
   if (!shot) return;
