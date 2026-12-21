@@ -8,7 +8,7 @@ test("validates route playback events", () => {
   assert.throws(() => validateEnvironmentRouteEvent({type:"environmentRoute",time:2,end:12,routeId:"road",propId:"car",speed:0}));
 });
 test("samples by travelled distance and returns tangent", () => {
-  const sample=sampleEnvironmentRoute(route,1.25,8); assert.deepEqual(sample.position,[0,0,10]); assert.deepEqual(sample.tangent,[1,0,0]); assert.equal(sample.progress,0.5);
+  const sample=sampleEnvironmentRoute(route,1.5,8); assert.deepEqual(sample.position,[2,0,10]); assert.deepEqual(sample.tangent,[1,0,0]); assert.equal(sample.progress,0.6);
 });
 test("clamps and loops routes", () => {
   const end=sampleEnvironmentRoute(route,20,2); assert.deepEqual(end.position,[10,0,10]); assert.equal(end.complete,true);
