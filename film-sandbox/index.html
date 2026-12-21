@@ -96,6 +96,7 @@
               <option value="assetAnimation">
                 Unified Character / Prop Animation
               </option>
+              <option value="environmentRoute">Vehicle Route Playback</option>
               <option value="speedRamp">Slow Motion Ramp</option>
               <option value="cameraShake">Camera Shake</option>
               <option value="cameraFOV">Camera FOV</option>
@@ -173,6 +174,28 @@
                 ><input id="scene-asset-loop" type="checkbox" checked /> Loop
                 selected animation</label
               >
+            </div>
+            <div id="scene-route-fields" hidden>
+              <label class="field-label" for="scene-route-target">IMPORTED ENVIRONMENT ROUTE</label>
+              <select id="scene-route-target" class="studio-select"></select>
+              <label class="field-label" for="scene-route-prop">VEHICLE / MOVING PROP</label>
+              <select id="scene-route-prop" class="studio-select"></select>
+              <div class="transform-fields">
+                <label>END TIME · SEC<input id="scene-route-end" class="studio-input" type="number" min="0.1" max="600" step="0.1" value="40" /></label>
+                <label>SPEED · M/S<input id="scene-route-speed" class="studio-input" type="number" min="0.1" max="100" step="0.5" value="12" /></label>
+              </div>
+              <label class="field-label" for="scene-route-loop">ROUTE LOOPING</label>
+              <select id="scene-route-loop" class="studio-select">
+                <option value="auto" selected>Use imported route setting</option>
+                <option value="true">Loop route</option>
+                <option value="false">Stop at route end</option>
+              </select>
+              <label class="field-label" for="scene-route-forward">VEHICLE FRONT AXIS</label>
+              <select id="scene-route-forward" class="studio-select">
+                <option value="+z" selected>Positive Z</option>
+                <option value="-z">Negative Z</option>
+              </select>
+              <small class="hint-text">Route and vehicle IDs must come from the imported stage and imported props.</small>
             </div>
             <div id="scene-camera-mode-field" hidden>
               <label class="field-label" for="scene-camera-mode"
