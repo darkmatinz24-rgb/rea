@@ -40,6 +40,9 @@ export function buildEnvironmentDriveSequence({
       end,
       preset: "wide",
       environmentMarkerId: marker.id,
+      ...(index > 0
+        ? { transition: { duration: Math.min(1.25, (duration / usableMarkers.length) * 0.3), easing: "smooth" } }
+        : {}),
     };
   });
 
