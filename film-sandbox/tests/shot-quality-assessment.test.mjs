@@ -33,3 +33,31 @@ test("does not invent a framing result when marker or route data is absent", () 
   assert.equal(assessCameraShot({ shot: { start: 0, end: 2 } }).coverage, "unknown");
   assert.equal(assessCameraShot({ shot: { start: 0, end: 2 }, marker }).coverage, "unknown");
 });
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assessProjectedFrame } from "../src/shot-quality-assessment.js";
+
+function cube(x0, x1, y0, y1, z = 0) {
+  return Array.from({ length: 8 }, (_, index) => ({
+    x: index & 1 ? x1 : x0,
+    y: index & 2 ? y1 : y0,
+    z: z + (index & 4 ? 0.1 : 0),
+  }));
+}
+
+test("recognizes vehicle bounds fully inside the frame", () => {
+  assert.equal(assessProjectedFrame(cube(-0.4, 0.4, -0.3, 0.3)).status, "in-frame");
+});
+
+test("flags vehicle bounds beyond the frame edge", () => {
+  assert.equal(assessProjectedFrame(cube(1.2, 1.8, -0.2, 0.2)).status, "off-frame");
+});
+
+test("flags partial vehicle visibility at the frame edge", () => {
+  assert.equal(assessProjectedFrame(cube(0.7, 1.3, -0.2, 0.2)).status, "edge");
+});
+
+test("reports unknown for incomplete projected bounds", () => {
+  assert.equal(assessProjectedFrame([]).status, "unknown");
+});
