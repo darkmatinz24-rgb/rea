@@ -29,7 +29,7 @@ export function assessCameraShot({ shot, marker = null, route = null } = {}) {
   const rawLens = Number(marker.lensMm);
   const focalLengthMm = Number.isFinite(rawLens) && rawLens > 0
     ? Math.min(400, Math.max(8, rawLens)) : 35;
-  const fovDegrees = 2 * Math.atan(DEFAULT_SENSOR_HEIGHT_MM / (2 * focalLengthMm)) * 180 / Math.PI;
+  const fovDegrees = 2 * Math.atan(DEFAULT_SENSOR_HEIGHT_MM / focalLengthMm) * 180 / Math.PI;
   const forward = rotateForward(marker.rotation);
   const points = Array.isArray(route?.points) ? route.points : [];
   let coverage = "unknown";
