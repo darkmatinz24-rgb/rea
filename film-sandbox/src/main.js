@@ -812,6 +812,12 @@ async function importEnvironment(file, packageManifest = null) {
     if (physicsSystem && physicsEnabled) physicsSystem.setEnvironment(environmentMeshes, true);
     document.querySelector("#floor-texture-controls").hidden = true;
     status.textContent = (packageManifest ? "Production stage loaded · " : "3D environment loaded · ") + file.name;
+    try {
+      syncSceneEventControls();
+      syncSmartTrackingControls(readSceneDraft());
+    } catch (error) {
+      console.warn("Environment directing controls could not refresh:", error);
+    }
     if (packageManifest) window.dispatchEvent(new CustomEvent("film-sandbox-environment-imported", { detail: cloneEnvironmentMetadata(packageManifest) }));
     return true;
   } catch (error) { showToast("Environment import failed: " + error.message); console.error(error); return false; }
@@ -2094,6 +2100,13 @@ function validateSceneDraft(candidate) {
     actorIds: sceneActorIds,
   });
   candidate.cameraShots = candidate.cameraShots.map((cameraShot, index) => {
+    if (cameraShot.environmentMarkerId !== undefined) {
+      if (typeof cameraShot.environmentMarkerId !== "string" || !cameraShot.environmentMarkerId.trim())
+        throw new Error("Camera shot " + (index + 1) + " environmentMarkerId must be a non-empty marker ID.");
+      const markers = environmentRoot?.userData?.filmEnvironment?.cameraMarkers || [];
+      if (!markers.some((marker) => marker.id === cameraShot.environmentMarkerId))
+        throw new Error("Camera shot " + (index + 1) + " references an unavailable imported environment camera marker.");
+    }
     if (cameraShot.multiSubjectTracking === undefined) return cameraShot;
     try {
       return {
