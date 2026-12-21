@@ -22,6 +22,13 @@
   </head>
   <body>
     <canvas id="stage" aria-label="3D film stage"></canvas>
+    <div id="camera-monitor-overlay" aria-hidden="true">
+      <div class="camera-monitor-frame">
+        <div class="camera-monitor-top"><span>CAMERA MONITOR</span><span id="camera-monitor-type">WIDE · 16:9</span></div>
+        <div class="camera-monitor-crosshair"></div>
+        <div class="camera-monitor-bottom"><span id="camera-monitor-shot">NO ACTIVE SHOT</span><span>SAFE FRAME</span></div>
+      </div>
+    </div>
     <div id="loading">Preparing your stage…</div>
     <button id="recording-dot" type="button" hidden>■ STOP</button>
     <div id="director">
@@ -1509,6 +1516,7 @@
               <button id="camera-preview-previous" type="button" disabled>← PREVIOUS SHOT</button>
               <button id="camera-preview-next" type="button" disabled>NEXT SHOT →</button>
             </div>
+            <button id="camera-monitor-toggle" class="secondary-button" type="button" aria-pressed="false">SHOW CAMERA GUIDES</button>
             <strong id="camera-preview-active" aria-live="polite">No camera shot loaded</strong>
             <small id="camera-preview-count" class="hint-text">NO ACTIVE SHOT</small>
             <small class="hint-text">Navigate the authored camera shots, then use Play to review the complete sequence before recording.</small>
