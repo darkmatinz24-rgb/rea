@@ -3858,6 +3858,7 @@ function scanCurrentCameraShot() {
     fov: camera.fov, target: controls.target.clone(),
     baseQuaternion: cameraBaseQuaternion.clone(), shotKey: activeCameraShotKey,
     currentPreset, targetUnavailable: cameraTargetUnavailable,
+    baseRoll: baseCameraRoll, cameraOverride, cameraOverrideAt,
   };
   const savedVehicle = { position: vehicle.model.position.clone(), quaternion: vehicle.model.quaternion.clone(), scale: vehicle.model.scale.clone() };
   const samples = [];
@@ -3898,6 +3899,9 @@ function scanCurrentCameraShot() {
     activeCameraShotKey = savedCamera.shotKey;
     currentPreset = savedCamera.currentPreset;
     cameraTargetUnavailable = savedCamera.targetUnavailable;
+    baseCameraRoll = savedCamera.baseRoll;
+    cameraOverride = savedCamera.cameraOverride;
+    cameraOverrideAt = savedCamera.cameraOverrideAt;
     controls.target.copy(savedCamera.target);
     camera.updateMatrixWorld(true);
     playhead = originalTime;
