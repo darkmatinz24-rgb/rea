@@ -3840,7 +3840,6 @@ function scanCurrentCameraShot() {
   const route = metadata?.routes?.find((item) => item.id === routeEvent?.routeId);
   const quality = document.querySelector("#shot-quality-summary");
   const details = document.querySelector("#shot-quality-details");
-  const button = document.querySelector("#shot-quality-scan");
   if (!cameraShot || !marker || !routeEvent || !vehicle?.model || !route || !environmentRoot) {
     if (quality) quality.textContent = "SCAN UNAVAILABLE";
     if (details) details.textContent = "This scan needs an imported marker camera, a valid route event, and its vehicle prop.";
