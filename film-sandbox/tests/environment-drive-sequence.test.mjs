@@ -26,6 +26,11 @@ test("builds a continuous route event and ordered marker-shot sequence", () => {
   assert.deepEqual(result.cameraShots.map((shot) => [shot.start, shot.end]), [
     [0, 40 / 3], [40 / 3, 80 / 3], [80 / 3, 40],
   ]);
+  assert.equal(result.cameraShots[0].transition, undefined);
+  assert.deepEqual(result.cameraShots.slice(1).map((shot) => shot.transition.easing), [
+    "smooth", "smooth",
+  ]);
+  assert.ok(result.cameraShots.slice(1).every((shot) => shot.transition.duration > 0));
 });
 
 test("replaces only the same vehicle's previous route event", () => {
