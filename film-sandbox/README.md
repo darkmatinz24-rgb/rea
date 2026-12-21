@@ -466,3 +466,7 @@ The tests are authored; browser and device acceptance remain pending.
 ### Camera monitor and safe-frame guides
 
 The Cinematic Preview panel can toggle a 16:9 camera monitor overlay on the stage. It includes a safe-frame boundary, rule-of-thirds guides, a centre reference, and a live shot label/type. The overlay is DOM/CSS-only and is not added to the Three.js scene, exported environment, or canvas recording output. Turn it off to return to an unobstructed stage view. The guides are a framing reference, not a broadcast/legal safe-area certification.
+
+
+### Shot Quality Preview
+The Cinematic Preview panel reviews the selected shot duration and, for imported environment camera markers, displays focal length and derived vertical field of view using the same 18 mm sensor-height convention as the marker camera runtime. When a vehicle route is available, it compares the marker forward direction with the nearest route point and flags likely away-facing shots. Missing marker or route data is reported as unknown rather than treated as a failed shot. This is a directional screening aid, not an automated composition, visibility, obstruction, or subject-detection guarantee.
