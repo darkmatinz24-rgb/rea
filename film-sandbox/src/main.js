@@ -53,7 +53,8 @@ import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-
 import { sampleEnvironmentRoute, validateEnvironmentRouteEvent } from "./environment-route-runtime.js";
 import { buildEnvironmentDriveSequence } from "./environment-drive-sequence.js";
 import { getCameraPreviewNavigation } from "./camera-preview-navigation.js";
-import { assessCameraShot } from "./shot-quality-assessment.js";
+import { assessCameraShot, assessProjectedFrame } from "./shot-quality-assessment.js";
+import { summarizeShotFrameScan } from "./shot-frame-scan.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -3647,6 +3648,7 @@ function buildUI() {
   document.querySelector("#restart").onclick = restart;
   document.querySelector("#camera-preview-previous").onclick = () => navigateCameraPreview(-1);
   document.querySelector("#camera-preview-next").onclick = () => navigateCameraPreview(1);
+  document.querySelector("#shot-quality-scan").onclick = scanCurrentCameraShot;
   document.querySelector("#camera-monitor-toggle").onclick = (event) => {
     const enabled = document.body.classList.toggle("camera-monitor-guides");
     event.currentTarget.setAttribute("aria-pressed", String(enabled));
@@ -3823,6 +3825,98 @@ function syncCameraPreviewNavigation() {
       quality.dataset.status = frameAssessment?.status === "off-frame" || frameAssessment?.status === "edge" ? "attention" : assessment.status;
     }
   }
+}
+function scanCurrentCameraShot() {
+  if (!shot) return;
+  const navigation = getCameraPreviewNavigation(shot.cameraShots || [], playhead);
+  const cameraShot = navigation.index >= 0 ? shot.cameraShots[navigation.index] : null;
+  const metadata = environmentRoot?.userData?.filmEnvironment;
+  const marker = metadata?.cameraMarkers?.find((item) => item.id === cameraShot?.environmentMarkerId);
+  const routeEvent = (shot.events || []).find((event) =>
+    event.type === "environmentRoute" && Number(event.time) < Number(cameraShot?.end) &&
+    Number(event.end) > Number(cameraShot?.start) && event.propId
+  );
+  const vehicle = routeEvent ? importedPropById.get(routeEvent.propId) : null;
+  const route = metadata?.routes?.find((item) => item.id === routeEvent?.routeId);
+  const quality = document.querySelector("#shot-quality-summary");
+  const details = document.querySelector("#shot-quality-details");
+  const button = document.querySelector("#shot-quality-scan");
+  if (!cameraShot || !marker || !routeEvent || !vehicle?.model || !route || !environmentRoot) {
+    if (quality) quality.textContent = "SCAN UNAVAILABLE";
+    if (details) details.textContent = "This scan needs an imported marker camera, a valid route event, and its vehicle prop.";
+    return;
+  }
+  const start = Math.max(Number(cameraShot.start), Number(routeEvent.time));
+  const end = Math.min(Number(cameraShot.end), Number(routeEvent.end));
+  if (!(end > start)) {
+    if (quality) quality.textContent = "NO ROUTE COVERAGE";
+    if (details) details.textContent = "The vehicle route does not overlap this camera shot.";
+    return;
+  }
+  const originalTime = playhead;
+  const savedCamera = {
+    position: camera.position.clone(), quaternion: camera.quaternion.clone(),
+    fov: camera.fov, target: controls.target.clone(),
+    baseQuaternion: cameraBaseQuaternion.clone(), shotKey: activeCameraShotKey,
+    currentPreset, targetUnavailable: cameraTargetUnavailable,
+  };
+  const savedVehicle = { position: vehicle.model.position.clone(), quaternion: vehicle.model.quaternion.clone(), scale: vehicle.model.scale.clone() };
+  const samples = [];
+  const step = 0.5;
+  try {
+    const count = Math.max(1, Math.ceil((end - start) / step));
+    for (let index = 0; index <= count; index++) {
+      const time = Math.min(end, start + index * step);
+      applyEnvironmentRouteTracks(time);
+      updateCamera(time, true);
+      vehicle.model.updateWorldMatrix(true, true);
+      camera.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(vehicle.model);
+      let frame = { status: "unknown" };
+      if (!bounds.isEmpty()) {
+        const corners = [];
+        for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z])
+          corners.push(new THREE.Vector3(x, y, z).project(camera));
+        frame = assessProjectedFrame(corners);
+      }
+      samples.push({ time, status: frame.status });
+    }
+  } catch (error) {
+    if (quality) quality.textContent = "SCAN FAILED";
+    if (details) details.textContent = error.message || "The shot scan could not be completed.";
+    return;
+  } finally {
+    applyEnvironmentRouteTracks(originalTime);
+    vehicle.model.position.copy(savedVehicle.position);
+    vehicle.model.quaternion.copy(savedVehicle.quaternion);
+    vehicle.model.scale.copy(savedVehicle.scale);
+    vehicle.model.updateWorldMatrix(true, true);
+    camera.position.copy(savedCamera.position);
+    camera.quaternion.copy(savedCamera.quaternion);
+    camera.fov = savedCamera.fov;
+    camera.updateProjectionMatrix();
+    cameraBaseQuaternion.copy(savedCamera.baseQuaternion);
+    activeCameraShotKey = savedCamera.shotKey;
+    currentPreset = savedCamera.currentPreset;
+    cameraTargetUnavailable = savedCamera.targetUnavailable;
+    controls.target.copy(savedCamera.target);
+    camera.updateMatrixWorld(true);
+    playhead = originalTime;
+  }
+  const summary = summarizeShotFrameScan(samples, start, end);
+  if (quality) quality.textContent = summary.status === "attention"
+    ? "ATTENTION · " + summary.offFrameIntervals.length + " OFF-FRAME INTERVAL(S)"
+    : summary.status === "review" ? "REVIEW · " + summary.edgeIntervals.length + " EDGE INTERVAL(S)"
+    : summary.status === "clear" ? "CLEAR · VEHICLE STAYS IN FRAME" : "SCAN INCOMPLETE";
+  if (details) {
+    const formatIntervals = (items) => items.map((item) => item.start.toFixed(1) + "–" + item.end.toFixed(1) + "s").join(", ");
+    details.textContent = "Checked " + summary.checkedDuration.toFixed(1) + "s of " + (end - start).toFixed(1) + "s · " +
+      summary.inFrameSamples + "/" + summary.sampleCount + " in-frame samples" +
+      (summary.offFrameIntervals.length ? " · Off-frame: " + formatIntervals(summary.offFrameIntervals) : "") +
+      (summary.edgeIntervals.length ? " · Edge: " + formatIntervals(summary.edgeIntervals) : "");
+  }
+  status.textContent = "Shot scan complete · " + cameraPreviewShotLabel(cameraShot, navigation.index);
+  updateTimeline();
 }
 function navigateCameraPreview(direction) {
   if (!shot) return;
