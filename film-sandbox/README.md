@@ -413,14 +413,14 @@ Nearest-checkpoint acceleration is still not implemented. Coupled actor, contact
 
 ## SLI camera-ready environment packages
 
-The Stage panel supports importing an SLI production package by selecting both its manifest JSON and matching GLB geometry file in the same file picker. The manifest is validated before the GLB is loaded, including package version, coordinate convention, geometry byte length, route point bounds, and camera marker transforms. The imported stage retains its route and camera marker metadata under the stage root and emits a `film-sandbox-environment-imported` event for directing integrations. Route paths and camera marker axes are shown as stage guides. This import does not yet implement automatic vehicle route following or Smart Camera shot execution from markers; those are subsequent directing integrations. The original single-file GLB environment import remains available.
+The Stage panel supports importing an SLI production package by selecting both its manifest JSON and matching GLB geometry file in the same file picker. The manifest is validated before the GLB is loaded, including package version, coordinate convention, geometry byte length, route point bounds, and camera marker transforms. The imported stage retains its route and camera marker metadata under the stage root and emits a `film-sandbox-environment-imported` event for directing integrations. Route paths and camera marker axes are shown as stage guides. The imported route and marker metadata are consumed by the vehicle route playback, marker-camera directing, and highway sequence tools described below. The original single-file GLB environment import remains available.
 
 
 ### One-click highway drive sequence
 
 After importing an SLI production package and an imported vehicle prop, choose **Build Highway Drive Sequence** in the scene scripting panel. The builder selects the first route marked for vehicle use (or the first available route), selects the first unattached imported prop, creates one continuous `environmentRoute` event for the scene duration, and distributes the imported camera markers into non-overlapping timeline shots. The generated scene is immediately applied for preview; review the selected route/prop and shot timing before recording. Existing non-route events are retained, while the camera-shot list is replaced by the imported marker sequence. The route speed starts at 12 m/s and can be edited in the scene JSON.
 
-The builder is a starting edit, not an autonomous camera director: marker shots are fixed authored camera poses. From the second marker shot onward, the builder authors a smooth 1.25-second-or-shorter transition from the preceding marker (30% of that shot's duration); the camera position, orientation, and lens blend deterministically as the timeline plays or is scrubbed. Set a shot's `transition` to `{ "duration": 0, "easing": "linear" }` in the scene JSON to disable blending for that cut. It does not add wheel rotation, suspension, collision-aware driving, or automatic shot selection. It does not add wheel rotation, suspension, collision-aware driving, or automatic shot selection.
+The builder is a starting edit, not an autonomous camera director: marker shots are fixed authored camera poses. From the second marker shot onward, the builder authors a smooth 1.25-second-or-shorter transition from the preceding marker (30% of that shot's duration); the camera position, orientation, and lens blend deterministically as the timeline plays or is scrubbed. Set a shot's `transition` to `{ "duration": 0, "easing": "linear" }` in the scene JSON to disable blending for that cut. It does not add wheel rotation, suspension, collision-aware driving, or automatic shot selection.
 
 Run its isolated contract tests with:
 
@@ -446,6 +446,12 @@ An imported SLI environment route can drive an imported prop on the Film Sandbox
 ```
 
 The event's `time` and `end` define its active timeline range; `speed` is metres per second. The route ID must match a route in the imported environment manifest, and the prop ID must match an imported prop. Route positions are sampled by travelled distance, transformed from environment-local coordinates into world space, and the prop is oriented along the route tangent. If `loop` is omitted, the route's own loop setting is used. Use `forwardAxis: "-z"` for vehicle models whose front faces negative Z. The prop's pre-playback transform is restored when the event is no longer active.
+
+Run the route contract tests with:
+
+```sh
+node --test film-sandbox/tests/environment-route-runtime.test.mjs
+```
 
 This is timeline-driven transform playback; it does not yet provide wheel rotation, suspension, collision-aware driving, or automatic camera selection.
 
@@ -477,3 +483,20 @@ The shot review also checks the imported vehicle prop's world-space bounding box
 ### Shot-by-shot frame scan
 
 The Cinematic Preview panel includes **Scan Current Shot** for imported marker-camera shots with an overlapping environment-route event and its vehicle prop. The scan samples the shot at 0.5-second intervals, evaluates the route-driven vehicle against the camera projection, and consolidates off-frame and edge intervals. It restores the live playhead, camera pose, and vehicle transform after scanning. This is a sampled screening tool: short visibility losses between samples, scenery occlusion, animation-dependent vehicle bounds, and aesthetic composition are not guaranteed to be detected. Shots without a linked imported marker, route, or vehicle are reported as unavailable rather than guessed.
+
+Run the interval-summary tests with:
+
+```sh
+node --test film-sandbox/tests/shot-frame-scan.test.mjs
+```
+
+
+### Focused environment-to-camera validation
+
+The route sampler, one-click sequence builder, package manifest validator, and shot-scan interval summarizer have dependency-free Node contract tests. Run the focused set with:
+
+```sh
+node --test film-sandbox/tests/environment-route-runtime.test.mjs film-sandbox/tests/environment-drive-sequence.test.mjs film-sandbox/tests/environment-package.test.mjs film-sandbox/tests/shot-frame-scan.test.mjs
+```
+
+These tests cover pure contracts and deterministic calculations. They do not replace browser testing of GLB import, Three.js camera projection, vehicle playback, recording output, or Android performance.
