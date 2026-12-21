@@ -29,3 +29,13 @@ test("returns unknown for empty or incomplete samples", () => {
   assert.equal(summarizeShotFrameScan([], 0, 2).status, "unknown");
   assert.equal(summarizeShotFrameScan([{ time: 0, status: "unknown" }], 0, 2).status, "unknown");
 });
+
+test("ignores incomplete samples outside the requested shot interval", () => {
+  const result = summarizeShotFrameScan([
+    { time: -1, status: "unknown" },
+    { time: 0, status: "in-frame" },
+    { time: 1, status: "in-frame" },
+    { time: 2, status: "unknown" },
+  ], 0, 1);
+  assert.equal(result.status, "clear");
+});
