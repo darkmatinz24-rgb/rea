@@ -1088,3 +1088,41 @@ input:focus-visible {
 .timeline-clip-label { position:relative; z-index:1; }
 .timeline-lane:has(.timeline-clip[data-timeline-item-id^="audio:"]) .timeline-clip { background:color-mix(in srgb, var(--clip-color) 24%, #142434); }
 @media(max-width:420px) { .audio-clip-fields { grid-template-columns:1fr 1fr; } .audio-media-actions { grid-template-columns:1fr; } }
+
+/* Optional cinematic framing guides are an editor overlay, never scene geometry. */
+#camera-monitor-overlay {
+  position:fixed; inset:0; z-index:12; display:none; pointer-events:none;
+  align-items:center; justify-content:center; padding:clamp(14px,4vw,48px);
+}
+body.camera-monitor-guides #camera-monitor-overlay { display:flex; }
+.camera-monitor-frame {
+  position:relative; width:min(100%, calc((100vh - 28px) * 1.77778));
+  aspect-ratio:16 / 9; border:1px solid rgba(225,245,255,.82);
+  box-shadow:0 0 0 9999px rgba(2,7,13,.16), inset 0 0 0 1px rgba(3,8,14,.28);
+}
+.camera-monitor-frame::before,.camera-monitor-frame::after {
+  content:""; position:absolute; pointer-events:none;
+}
+.camera-monitor-frame::before {
+  inset:0 33.333%; border-left:1px solid rgba(225,245,255,.32);
+  border-right:1px solid rgba(225,245,255,.32);
+}
+.camera-monitor-frame::after {
+  inset:33.333% 0; border-top:1px solid rgba(225,245,255,.32);
+  border-bottom:1px solid rgba(225,245,255,.32);
+}
+.camera-monitor-top,.camera-monitor-bottom {
+  position:absolute; left:0; right:0; display:flex; justify-content:space-between;
+  gap:12px; padding:7px 9px; color:#e9f6ff; font:700 9px/1.2 ui-monospace,monospace;
+  letter-spacing:1px; text-shadow:0 1px 4px #000;
+}
+.camera-monitor-top { top:0; transform:translateY(-100%); }
+.camera-monitor-bottom { bottom:0; transform:translateY(100%); }
+.camera-monitor-crosshair {
+  position:absolute; width:12px; height:12px; left:50%; top:50%;
+  transform:translate(-50%,-50%); border:1px solid rgba(235,248,255,.6); border-radius:50%;
+}
+#camera-monitor-toggle[aria-pressed="true"] { border-color:#71d9bd; color:#9cf2dc; }
+@media(max-width:520px) {
+  .camera-monitor-top,.camera-monitor-bottom { font-size:7px; padding:5px; }
+}
