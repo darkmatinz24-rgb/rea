@@ -67,3 +67,23 @@ export function assessCameraShot({ shot, marker = null, route = null } = {}) {
     message,
   };
 }
+
+export function assessProjectedFrame(projectedCorners) {
+  if (!Array.isArray(projectedCorners) || projectedCorners.length < 8 ||
+      !projectedCorners.every((point) =>
+        point && [point.x, point.y, point.z].every(Number.isFinite))) {
+    return { status: "unknown", message: "Vehicle bounds are unavailable for frame checking." };
+  }
+  const minX = Math.min(...projectedCorners.map((point) => point.x));
+  const maxX = Math.max(...projectedCorners.map((point) => point.x));
+  const minY = Math.min(...projectedCorners.map((point) => point.y));
+  const maxY = Math.max(...projectedCorners.map((point) => point.y));
+  const inDepth = projectedCorners.some((point) => point.z >= -1 && point.z <= 1);
+  const overlaps = inDepth && maxX >= -1 && minX <= 1 && maxY >= -1 && minY <= 1;
+  const centerInside = (minX + maxX) / 2 >= -1 && (minX + maxX) / 2 <= 1 &&
+    (minY + maxY) / 2 >= -1 && (minY + maxY) / 2 <= 1;
+  if (!inDepth) return { status: "behind-camera", message: "Vehicle bounds are outside the camera depth range." };
+  if (!overlaps) return { status: "off-frame", message: "Vehicle is outside the camera frame at this timeline position." };
+  if (!centerInside) return { status: "edge", message: "Vehicle only partially overlaps the frame; adjust camera framing." };
+  return { status: "in-frame", message: "Vehicle bounds overlap the camera frame at this timeline position." };
+}
