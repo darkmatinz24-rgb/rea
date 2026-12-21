@@ -414,3 +414,25 @@ Nearest-checkpoint acceleration is still not implemented. Coupled actor, contact
 ## SLI camera-ready environment packages
 
 The Stage panel supports importing an SLI production package by selecting both its manifest JSON and matching GLB geometry file in the same file picker. The manifest is validated before the GLB is loaded, including package version, coordinate convention, geometry byte length, route point bounds, and camera marker transforms. The imported stage retains its route and camera marker metadata under the stage root and emits a `film-sandbox-environment-imported` event for directing integrations. Route paths and camera marker axes are shown as stage guides. This import does not yet implement automatic vehicle route following or Smart Camera shot execution from markers; those are subsequent directing integrations. The original single-file GLB environment import remains available.
+
+
+### Imported environment vehicle route playback
+
+An imported SLI environment route can drive an imported prop on the Film Sandbox timeline. Add an `environmentRoute` event to the scene JSON:
+
+```json
+{
+  "time": 0,
+  "end": 40,
+  "type": "environmentRoute",
+  "routeId": "highway-route-id",
+  "propId": "imported-vehicle-prop-id",
+  "speed": 12,
+  "loop": false,
+  "forwardAxis": "+z"
+}
+```
+
+The event's `time` and `end` define its active timeline range; `speed` is metres per second. The route ID must match a route in the imported environment manifest, and the prop ID must match an imported prop. Route positions are sampled by travelled distance, transformed from environment-local coordinates into world space, and the prop is oriented along the route tangent. If `loop` is omitted, the route's own loop setting is used. Use `forwardAxis: "-z"` for vehicle models whose front faces negative Z. The prop's pre-playback transform is restored when the event is no longer active.
+
+This is timeline-driven transform playback; it does not yet provide wheel rotation, suspension, collision-aware driving, or automatic camera selection.
