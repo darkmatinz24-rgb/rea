@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assessCameraShot } from "../src/shot-quality-assessment.js";
+
+const marker = {
+  position: { x: 0, y: 0, z: 0 },
+  rotation: { x: 0, y: 0, z: 0, w: 1 },
+  lensMm: 35,
+};
+const route = { points: [{ x: 0, y: 0, z: -10 }, { x: 0, y: 0, z: -30 }] };
+
+test("reports shot duration and derives lens FOV using the 18mm sensor convention", () => {
+  const result = assessCameraShot({ shot: { start: 2, end: 7 }, marker, route });
+  assert.equal(result.duration, 5);
+  assert.equal(result.focalLengthMm, 35);
+  assert.ok(result.fovDegrees > 28 && result.fovDegrees < 30);
+});
+
+test("recognizes a marker facing along the route", () => {
+  const result = assessCameraShot({ shot: { start: 0, end: 4 }, marker, route });
+  assert.equal(result.coverage, "toward-route");
+  assert.equal(result.status, "review");
+});
+
+test("flags a marker facing away from the nearest route point", () => {
+  const away = { ...marker, rotation: { x: 0, y: 1, z: 0, w: 0 } };
+  const result = assessCameraShot({ shot: { start: 0, end: 3 }, marker: away, route });
+  assert.equal(result.coverage, "away-from-route");
+  assert.equal(result.status, "attention");
+});
+
+test("does not invent a framing result when marker or route data is absent", () => {
+  assert.equal(assessCameraShot({ shot: { start: 0, end: 2 } }).coverage, "unknown");
+  assert.equal(assessCameraShot({ shot: { start: 0, end: 2 }, marker }).coverage, "unknown");
+});
