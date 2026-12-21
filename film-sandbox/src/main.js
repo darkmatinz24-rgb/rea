@@ -52,6 +52,7 @@ import { createSliSceneGroup, disposeSliSceneGroup } from "./sli-scene-import.js
 import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-package.js";
 import { sampleEnvironmentRoute, validateEnvironmentRouteEvent } from "./environment-route-runtime.js";
 import { buildEnvironmentDriveSequence } from "./environment-drive-sequence.js";
+import { getCameraPreviewNavigation } from "./camera-preview-navigation.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -3643,6 +3644,8 @@ function buildUI() {
   };
   document.querySelector("#pause").onclick = pause;
   document.querySelector("#restart").onclick = restart;
+  document.querySelector("#camera-preview-previous").onclick = () => navigateCameraPreview(-1);
+  document.querySelector("#camera-preview-next").onclick = () => navigateCameraPreview(1);
   document.querySelector("#timeline").oninput = (e) => {
     pause();
     playhead = Number(e.target.value);
@@ -3745,6 +3748,49 @@ function setupMovementJoystick() {
   base.addEventListener("pointercancel", release);
   base.addEventListener("lostpointercapture", release);
 }
+function cameraPreviewShotLabel(cameraShot, index) {
+  const markerId = cameraShot.environmentMarkerId;
+  const marker = environmentRoot?.userData?.filmEnvironment?.cameraMarkers
+    ?.find((item) => item.id === markerId);
+  return marker?.name || cameraShot.name || cameraShot.preset || ("Shot " + (index + 1));
+}
+function syncCameraPreviewNavigation() {
+  const previous = document.querySelector("#camera-preview-previous");
+  const next = document.querySelector("#camera-preview-next");
+  const label = document.querySelector("#camera-preview-active");
+  const counter = document.querySelector("#camera-preview-count");
+  if (!previous || !next || !label || !counter || !shot) return;
+  const navigation = getCameraPreviewNavigation(shot.cameraShots || [], playhead);
+  const active = navigation.index >= 0 ? shot.cameraShots[navigation.index] : null;
+  previous.disabled = navigation.previousIndex < 0;
+  next.disabled = navigation.nextIndex < 0;
+  counter.textContent = navigation.index < 0
+    ? "NO ACTIVE SHOT"
+    : "SHOT " + String(navigation.index + 1).padStart(2, "0") + " / " + String(shot.cameraShots.length).padStart(2, "0");
+  label.textContent = active
+    ? cameraPreviewShotLabel(active, navigation.index) + " · " + Number(active.start).toFixed(1) + "–" + Number(active.end).toFixed(1) + "s"
+    : "No camera shot at this time";
+}
+function navigateCameraPreview(direction) {
+  if (!shot) return;
+  const navigation = getCameraPreviewNavigation(shot.cameraShots || [], playhead);
+  const index = direction < 0 ? navigation.previousIndex : navigation.nextIndex;
+  if (index < 0) return;
+  pause();
+  playhead = Number(shot.cameraShots[index].start) || 0;
+  predictiveMotionTracker.reset();
+  fired.clear();
+  shot.events.forEach((event, eventIndex) => {
+    if (event.time <= playhead) fired.add(eventIndex);
+  });
+  applyTime(playhead, true);
+  applyPropAnimationTracks(playhead);
+  applyAssetAnimationTracks(playhead);
+  if (Array.isArray(shot.manualPerformance) && shot.manualPerformance.length)
+    applyManualPerformanceAt(playhead);
+  updateTimeline();
+  status.textContent = "Cinematic preview · " + cameraPreviewShotLabel(shot.cameraShots[index], index);
+}
 function updateTimeline() {
   const slider = document.querySelector("#timeline");
   if (slider && shot) {
@@ -3752,6 +3798,7 @@ function updateTimeline() {
     slider.value = playhead;
     document.querySelector("#timeline-time").textContent =
       playhead.toFixed(1) + "s / " + shot.duration.toFixed(1) + "s";
+    syncCameraPreviewNavigation();
     timelineEditor?.setPlayhead();
   }
 }
