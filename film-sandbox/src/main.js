@@ -53,6 +53,7 @@ import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-
 import { sampleEnvironmentRoute, validateEnvironmentRouteEvent } from "./environment-route-runtime.js";
 import { buildEnvironmentDriveSequence } from "./environment-drive-sequence.js";
 import { getCameraPreviewNavigation } from "./camera-preview-navigation.js";
+import { assessCameraShot } from "./shot-quality-assessment.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -3783,6 +3784,26 @@ function syncCameraPreviewNavigation() {
   if (monitorType) {
     const kind = active?.shotType || active?.type || active?.preset || "DIRECTOR";
     monitorType.textContent = String(kind).replace(/[-_]/g, " ").toUpperCase() + " · 16:9";
+  }
+  const quality = document.querySelector("#shot-quality-summary");
+  const details = document.querySelector("#shot-quality-details");
+  if (quality && details) {
+    if (!active) {
+      quality.textContent = "Select a camera shot to review.";
+      details.textContent = "";
+    } else {
+      const metadata = environmentRoot?.userData?.filmEnvironment;
+      const marker = metadata?.cameraMarkers?.find((item) => item.id === active.environmentMarkerId) || null;
+      const route = metadata?.routes?.find((item) => item.purpose === "vehicle") || metadata?.routes?.[0] || null;
+      const assessment = assessCameraShot({ shot: active, marker, route });
+      quality.textContent = assessment.status === "attention" ? "ATTENTION · " + assessment.coverage.toUpperCase() : assessment.status === "unknown" ? "ASSESSMENT UNAVAILABLE" : "DIRECTION CHECK · " + assessment.coverage.toUpperCase();
+      details.textContent = [
+        assessment.duration === null ? null : assessment.duration.toFixed(1) + " sec",
+        assessment.focalLengthMm === null ? null : assessment.focalLengthMm.toFixed(0) + " mm · " + assessment.fovDegrees.toFixed(1) + "° FOV",
+        assessment.message,
+      ].filter(Boolean).join(" · ");
+      quality.dataset.status = assessment.status;
+    }
   }
 }
 function navigateCameraPreview(direction) {
