@@ -26,7 +26,8 @@ export function summarizeShotFrameScan(samples, start, end) {
   const edgeIntervals = collect(["edge"]);
   const inFrameSamples = valid.filter((sample) => sample.status === "in-frame").length;
   const hasUnknown = samples.some((sample) => !sample || !Number.isFinite(sample.time) ||
-    !["in-frame", "edge", "off-frame", "behind-camera"].includes(sample.status));
+    (sample.time >= start && sample.time <= end &&
+      !["in-frame", "edge", "off-frame", "behind-camera"].includes(sample.status)));
   const status = offFrameIntervals.length ? "attention" : edgeIntervals.length ? "review" :
     inFrameSamples === valid.length && !hasUnknown ? "clear" : "unknown";
   return {
