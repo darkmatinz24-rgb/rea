@@ -2053,6 +2053,7 @@ function validateSceneDraft(candidate) {
     if (event.type === "environmentRoute") {
       try { Object.assign(event, validateEnvironmentRouteEvent(event)); }
       catch (error) { throw new Error("Environment Route event: " + error.message); }
+      if (event.end > candidate.duration) throw new Error("Environment Route event ends after the scene duration.");
     }
     if (event.type === "cameraMode" && !normalizeCameraMode(event.value))
       throw new Error(
