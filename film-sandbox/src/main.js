@@ -5265,8 +5265,7 @@ function updateCamera(t, force = false) {
       }
     }
     const transitioning = transition.duration > 0 &&
-      Number.isFinite(Number(s.start)) &&
-      Number(t) < Number(s.start) + transition.duration;
+      Number.isFinite(Number(s.start));
     if (force || shotKey !== activeCameraShotKey || transitioning) {
       camera.position.copy(posePosition);
       camera.quaternion.copy(poseRotation);
