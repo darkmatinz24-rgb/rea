@@ -2216,6 +2216,11 @@ function syncSceneEventControls() {
     for (const prop of props) propSelect.add(new Option(prop.name || prop.id, prop.id));
     if (props.some((prop) => prop.id === previousProp)) propSelect.value = previousProp;
     else propSelect.value = props[0]?.id || "";
+    const endInput = document.querySelector("#scene-route-end");
+    const startTime = Number(document.querySelector("#scene-event-time").value) || 0;
+    const sceneDuration = Number(document.querySelector("#scene-duration").value) || 600;
+    endInput.max = String(sceneDuration);
+    endInput.value = String(Math.min(sceneDuration, Math.max(startTime + 0.1, Math.min(Number(endInput.value) || startTime + 4, startTime + 40))));
     return;
   }
   if (eventType === "propAction") {
