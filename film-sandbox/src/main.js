@@ -3797,12 +3797,30 @@ function syncCameraPreviewNavigation() {
       const route = metadata?.routes?.find((item) => item.purpose === "vehicle") || metadata?.routes?.[0] || null;
       const assessment = assessCameraShot({ shot: active, marker, route });
       quality.textContent = assessment.status === "attention" ? "ATTENTION · " + assessment.coverage.toUpperCase() : assessment.status === "unknown" ? "ASSESSMENT UNAVAILABLE" : "DIRECTION CHECK · " + assessment.coverage.toUpperCase();
+      const activeRouteEvent = (shot.events || []).find((event) => event.type === "environmentRoute" && playhead >= Number(event.time) && playhead < Number(event.end));
+      let frameAssessment = null;
+      if (activeRouteEvent) {
+        const vehicle = importedPropById.get(activeRouteEvent.propId);
+        if (vehicle?.model) {
+          vehicle.model.updateWorldMatrix(true, true);
+          camera.updateMatrixWorld(true);
+          const bounds = new THREE.Box3().setFromObject(vehicle.model);
+          if (!bounds.isEmpty()) {
+            const projected = [];
+            for (const x of [bounds.min.x, bounds.max.x]) for (const y of [bounds.min.y, bounds.max.y]) for (const z of [bounds.min.z, bounds.max.z]) {
+              projected.push(new THREE.Vector3(x, y, z).project(camera));
+            }
+            frameAssessment = assessProjectedFrame(projected);
+          }
+        }
+      }
       details.textContent = [
         assessment.duration === null ? null : assessment.duration.toFixed(1) + " sec",
         assessment.focalLengthMm === null ? null : assessment.focalLengthMm.toFixed(0) + " mm · " + assessment.fovDegrees.toFixed(1) + "° FOV",
         assessment.message,
+        frameAssessment ? "Vehicle frame check: " + frameAssessment.message : activeRouteEvent ? "Vehicle frame check unavailable." : "Vehicle frame check: no active route event at this time.",
       ].filter(Boolean).join(" · ");
-      quality.dataset.status = assessment.status;
+      quality.dataset.status = frameAssessment?.status === "off-frame" || frameAssessment?.status === "edge" ? "attention" : assessment.status;
     }
   }
 }
