@@ -5223,15 +5223,58 @@ function updateCamera(t, force = false) {
     );
     const rotation = rootRotation.multiply(markerRotation);
     const focalLength = THREE.MathUtils.clamp(Number(marker.lensMm) || 35, 8, 400);
-    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(18 / focalLength));
-    if (force || shotKey !== activeCameraShotKey) {
-      camera.position.copy(position);
-      camera.quaternion.copy(rotation);
-      camera.fov = THREE.MathUtils.clamp(fov, 2, 150);
+    const fov = THREE.MathUtils.clamp(
+      THREE.MathUtils.radToDeg(2 * Math.atan(18 / focalLength)), 2, 150,
+    );
+    const transition = normalizeCameraTransition(s.transition);
+    let posePosition = position;
+    let poseRotation = rotation;
+    let poseFov = fov;
+    if (transition.duration > 0 && Number.isFinite(Number(s.start))) {
+      const previous = (Array.isArray(shot?.cameraShots) ? shot.cameraShots : [])
+        .filter((item) => Number(item.end) <= Number(s.start) && item.environmentMarkerId)
+        .sort((left, right) => Number(left.end) - Number(right.end))
+        .at(-1);
+      const previousMarker = previous && metadata?.cameraMarkers?.find(
+        (item) => item.id === previous.environmentMarkerId,
+      );
+      if (previousMarker) {
+        environmentRoot.updateWorldMatrix(true, false);
+        const previousPosition = environmentRoot.localToWorld(
+          new THREE.Vector3(previousMarker.position.x, previousMarker.position.y, previousMarker.position.z),
+        );
+        const previousRotation = environmentRoot.getWorldQuaternion(new THREE.Quaternion())
+          .multiply(new THREE.Quaternion(
+            previousMarker.rotation.x, previousMarker.rotation.y,
+            previousMarker.rotation.z, previousMarker.rotation.w,
+          ));
+        const previousLens = THREE.MathUtils.clamp(Number(previousMarker.lensMm) || 35, 8, 400);
+        const previousFov = THREE.MathUtils.clamp(
+          THREE.MathUtils.radToDeg(2 * Math.atan(18 / previousLens)), 2, 150,
+        );
+        // Reuse the shared easing sampler to obtain the eased interpolation amount.
+        const eased = sampleCameraTransition(
+          { position: [0, 0, 0], target: [0, 0, 0], fov: previousFov, roll: 0 },
+          { position: [1, 1, 1], target: [1, 1, 1], fov, roll: 0 },
+          Math.max(0, Number(t) - Number(s.start)),
+          transition,
+        ).position[0];
+        posePosition = previousPosition.lerp(position, eased);
+        poseRotation = previousRotation.slerp(rotation, eased);
+        poseFov = THREE.MathUtils.lerp(previousFov, fov, eased);
+      }
+    }
+    const transitioning = transition.duration > 0 &&
+      Number.isFinite(Number(s.start)) &&
+      Number(t) < Number(s.start) + transition.duration;
+    if (force || shotKey !== activeCameraShotKey || transitioning) {
+      camera.position.copy(posePosition);
+      camera.quaternion.copy(poseRotation);
+      camera.fov = poseFov;
       camera.updateProjectionMatrix();
       cameraBaseQuaternion.copy(camera.quaternion);
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation);
-      controls.target.copy(position).add(forward.multiplyScalar(10));
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(poseRotation);
+      controls.target.copy(posePosition).add(forward.multiplyScalar(10));
       currentPreset = marker.shotType === "close-up" ? "close" : marker.shotType === "medium" ? "medium" : "wide";
       activeCameraShotKey = shotKey;
     }
