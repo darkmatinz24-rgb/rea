@@ -9,11 +9,11 @@ const marker = {
 };
 const route = { points: [{ x: 0, y: 0, z: -10 }, { x: 0, y: 0, z: -30 }] };
 
-test("reports shot duration and derives lens FOV using the 18mm sensor convention", () => {
+test("reports shot duration and derives lens FOV using the runtime's 18mm half-sensor convention", () => {
   const result = assessCameraShot({ shot: { start: 2, end: 7 }, marker, route });
   assert.equal(result.duration, 5);
   assert.equal(result.focalLengthMm, 35);
-  assert.ok(result.fovDegrees > 28 && result.fovDegrees < 30);
+  assert.ok(result.fovDegrees > 54 && result.fovDegrees < 55);
 });
 
 test("recognizes a marker facing along the route", () => {
