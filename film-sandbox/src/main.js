@@ -50,6 +50,7 @@ import {
 } from "./asset-storage.js";
 import { createSliSceneGroup, disposeSliSceneGroup } from "./sli-scene-import.js";
 import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-package.js";
+import { sampleEnvironmentRoute, validateEnvironmentRouteEvent } from "./environment-route-runtime.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -2049,6 +2050,10 @@ function validateSceneDraft(candidate) {
   if (candidate.events.some((event) => event.time > candidate.duration))
     throw new Error("An event starts after the scene duration.");
   for (const event of candidate.events) {
+    if (event.type === "environmentRoute") {
+      try { Object.assign(event, validateEnvironmentRouteEvent(event)); }
+      catch (error) { throw new Error("Environment Route event: " + error.message); }
+    }
     if (event.type === "cameraMode" && !normalizeCameraMode(event.value))
       throw new Error(
         "Camera Mode events need value: freeOrbit, chase, side, or lookAt.",
@@ -7012,6 +7017,38 @@ function updateMixerTimeScales() {
     if (prop.mixer) prop.mixer.timeScale = scale;
   return scale;
 }
+const environmentRouteRestoreState = new Map();
+const routeForwardAxis = new THREE.Vector3(0, 0, 1);
+const routeWorldPosition = new THREE.Vector3();
+const routeWorldTangentPoint = new THREE.Vector3();
+const routeWorldTangent = new THREE.Vector3();
+function applyEnvironmentRouteTracks(time) {
+  const events = (shot?.events || []).filter((event) => event.type === "environmentRoute").sort((a,b) => Number(a.time)-Number(b.time));
+  const activeByProp = new Map();
+  for (const event of events) if (time >= Number(event.time) && time < Number(event.end)) activeByProp.set(event.propId,event);
+  for (const prop of importedProps) {
+    const event = activeByProp.get(prop.id), previous = environmentRouteRestoreState.get(prop.id);
+    if (!event || prop.attachment) {
+      if (previous) { prop.model.position.copy(previous.position); prop.model.quaternion.copy(previous.quaternion); prop.model.updateWorldMatrix(true,false); environmentRouteRestoreState.delete(prop.id); }
+      continue;
+    }
+    const eventKey = String(event.time)+":"+event.end+":"+event.routeId;
+    if (previous && previous.eventKey !== eventKey) { prop.model.position.copy(previous.position); prop.model.quaternion.copy(previous.quaternion); environmentRouteRestoreState.delete(prop.id); }
+    if (!environmentRouteRestoreState.has(prop.id)) environmentRouteRestoreState.set(prop.id,{eventKey,position:prop.model.position.clone(),quaternion:prop.model.quaternion.clone()});
+    const metadata=environmentRoot?.userData?.filmEnvironment, route=metadata?.routes?.find((item)=>item.id===event.routeId);
+    if (!route || !environmentRoot) { status.textContent="Vehicle route unavailable · check the imported stage and route ID"; continue; }
+    const sample=sampleEnvironmentRoute(route,Math.max(0,time-Number(event.time)),Number(event.speed),event.loop);
+    if (!sample) { status.textContent="Vehicle route invalid · route needs two distinct points"; continue; }
+    environmentRoot.updateWorldMatrix(true,false);
+    routeWorldPosition.set(...sample.position); environmentRoot.localToWorld(routeWorldPosition);
+    routeWorldTangentPoint.set(sample.position[0]+sample.tangent[0],sample.position[1]+sample.tangent[1],sample.position[2]+sample.tangent[2]);
+    environmentRoot.localToWorld(routeWorldTangentPoint); routeWorldTangent.copy(routeWorldTangentPoint).sub(routeWorldPosition).normalize();
+    routeForwardAxis.set(0,0,event.forwardAxis === "-z" ? -1 : 1);
+    prop.model.position.copy(routeWorldPosition); prop.model.quaternion.setFromUnitVectors(routeForwardAxis,routeWorldTangent); prop.model.updateWorldMatrix(true,false);
+    status.textContent=sample.complete ? "Vehicle route complete · "+prop.name : "Vehicle route playback · "+prop.name;
+  }
+}
+
 function applyTime(t, force = false) {
   for (const [id, a] of actors) {
     const def = a.def;
@@ -7064,6 +7101,7 @@ function applyTime(t, force = false) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
+  applyEnvironmentRouteTracks(t);
   // Scripted camera shots are evaluated at the same timeline time as actor
   // transforms. Free Orbit remains intentionally trackless; selecting a
   // tracking mode enables the shot's declared preset and target.
@@ -8237,6 +8275,7 @@ if (new URLSearchParams(location.search).has("test")) {
       cameraOverride = value ? { testOverride: true } : null;
     },
     applyTime,
+    applyEnvironmentRouteTracks,
     scriptedCamera,
     resolveCameraActor,
     validateSceneDraft,
