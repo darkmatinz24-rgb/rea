@@ -5232,12 +5232,12 @@ function updateCamera(t, force = false) {
     let poseFov = fov;
     if (transition.duration > 0 && Number.isFinite(Number(s.start))) {
       const previous = (Array.isArray(shot?.cameraShots) ? shot.cameraShots : [])
-        .filter((item) => Number(item.end) <= Number(s.start) && item.environmentMarkerId)
+        .filter((item) => Number(item.end) <= Number(s.start))
         .sort((left, right) => Number(left.end) - Number(right.end))
         .at(-1);
-      const previousMarker = previous && metadata?.cameraMarkers?.find(
-        (item) => item.id === previous.environmentMarkerId,
-      );
+      const previousMarker = previous?.environmentMarkerId
+        ? metadata?.cameraMarkers?.find((item) => item.id === previous.environmentMarkerId)
+        : null;
       if (previousMarker) {
         environmentRoot.updateWorldMatrix(true, false);
         const previousPosition = environmentRoot.localToWorld(
