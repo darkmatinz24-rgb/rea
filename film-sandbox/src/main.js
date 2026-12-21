@@ -51,6 +51,7 @@ import {
 import { createSliSceneGroup, disposeSliSceneGroup } from "./sli-scene-import.js";
 import { readEnvironmentPackage, cloneEnvironmentMetadata } from "./environment-package.js";
 import { sampleEnvironmentRoute, validateEnvironmentRouteEvent } from "./environment-route-runtime.js";
+import { buildEnvironmentDriveSequence } from "./environment-drive-sequence.js";
 
 const canvas = document.querySelector("#stage"),
   status = document.querySelector("#status"),
@@ -2912,6 +2913,36 @@ function initSceneEditor() {
     document.querySelector("#" + id).onchange = (event) => updateAudioClipField(key, event.target.value);
   }
   renderAudioClipSelect();
+  document.querySelector("#scene-build-highway-sequence").onclick = () => {
+    try {
+      const draft = readSceneDraft();
+      const metadata = environmentRoot?.userData?.filmEnvironment;
+      if (!metadata) throw new Error("Import an SLI production environment first.");
+      const routeControl = document.querySelector("#scene-route-target");
+      const propControl = document.querySelector("#scene-route-prop");
+      document.querySelector("#scene-event-type").value = "environmentRoute";
+      syncSceneEventControls();
+      const preferredRoute = metadata.routes.find((route) => route.purpose === "vehicle") || metadata.routes[0];
+      if (preferredRoute) routeControl.value = preferredRoute.id;
+      const preferredProp = importedProps.find((prop) => !prop.attachment);
+      if (preferredProp) propControl.value = preferredProp.id;
+      const route = metadata.routes.find((item) => item.id === routeControl.value);
+      const propId = propControl.value;
+      const sequence = buildEnvironmentDriveSequence({
+        scene: draft,
+        route,
+        propId,
+        cameraMarkers: metadata.cameraMarkers,
+        duration: draft.duration,
+        speed: 12,
+      });
+      activateScene(sequence);
+      status.textContent = "Highway drive sequence ready · vehicle route and " +
+        sequence.cameraShots.length + " camera-marker shots applied";
+    } catch (error) {
+      showToast("Highway sequence could not be built: " + error.message);
+    }
+  };
   document.querySelector("#scene-new").onclick = () => {
     const fresh = cloneScene(shot);
     fresh.name = "Untitled Scene";
