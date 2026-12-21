@@ -2313,6 +2313,15 @@ function syncSmartTrackingControls(candidate) {
       : 0;
   if (shots.length) shotSelect.value = String(index);
   const entry = shots[index];
+  const markerSelect = document.querySelector("#environment-camera-marker");
+  if (markerSelect) {
+    const previousMarker = entry?.environmentMarkerId || "";
+    markerSelect.replaceChildren(new Option("Use regular camera direction", ""));
+    const markers = environmentRoot?.userData?.filmEnvironment?.cameraMarkers || [];
+    for (const marker of markers) markerSelect.add(new Option(marker.name || marker.id, marker.id));
+    markerSelect.value = markers.some((marker) => marker.id === previousMarker) ? previousMarker : "";
+    markerSelect.disabled = markers.length === 0;
+  }
   const objectProp = document.querySelector("#object-tracking-prop");
   const objectFallback = document.querySelector("#object-tracking-fallback");
   if (objectProp) {
@@ -2594,6 +2603,9 @@ function updateSmartTrackingDraft() {
     const index = Number(document.querySelector("#smart-tracking-shot").value);
     const entry = draft.cameraShots[index];
     if (!entry) throw new Error("Choose a camera shot first.");
+    const markerId = document.querySelector("#environment-camera-marker").value;
+    if (markerId) entry.environmentMarkerId = markerId;
+    else delete entry.environmentMarkerId;
     if (!document.querySelector("#smart-tracking-enabled").checked) {
       delete entry.smartTracking;
     } else {
@@ -2899,6 +2911,7 @@ function initSceneEditor() {
   };
   const sceneEventType = document.querySelector("#scene-event-type");
   sceneEventType.onchange = syncSceneEventControls;
+  document.querySelector("#environment-camera-marker").onchange = updateSmartTrackingDraft;
   document.querySelector("#smart-tracking-shot").onchange = () => {
     try {
       syncSmartTrackingControls(readSceneDraft());
