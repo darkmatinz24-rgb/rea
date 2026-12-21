@@ -5092,12 +5092,53 @@ function updateCamera(t, force = false) {
     s.preset || "wide",
     s.target || shot?.camera?.target || "",
     s.targetRef ? JSON.stringify(s.targetRef) : "",
+    s.environmentMarkerId || "",
     s.transition ? JSON.stringify(s.transition) : "",
   ].join(":");
   if (cameraOverride && t >= cameraOverrideAt) {
     cameraOverride = null;
     cameraOverrideAt = Infinity;
   }
+
+  // A marker shot is an authored, fixed camera pose from an imported SLI stage.
+  // It takes precedence over actor tracking while its timeline shot is active.
+  if (!cameraOverride && s.environmentMarkerId) {
+    const metadata = environmentRoot?.userData?.filmEnvironment;
+    const marker = metadata?.cameraMarkers?.find(
+      (item) => item.id === s.environmentMarkerId,
+    );
+    if (!marker || !environmentRoot) {
+      cameraTargetUnavailable = true;
+      status.textContent = "Environment camera marker unavailable · check the imported stage";
+      return;
+    }
+    environmentRoot.updateWorldMatrix(true, false);
+    const position = environmentRoot.localToWorld(
+      new THREE.Vector3(marker.position.x, marker.position.y, marker.position.z),
+    );
+    const rootRotation = environmentRoot.getWorldQuaternion(new THREE.Quaternion());
+    const markerRotation = new THREE.Quaternion(
+      marker.rotation.x, marker.rotation.y, marker.rotation.z, marker.rotation.w,
+    );
+    const rotation = rootRotation.multiply(markerRotation);
+    const focalLength = THREE.MathUtils.clamp(Number(marker.lensMm) || 35, 8, 400);
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(18 / focalLength));
+    if (force || shotKey !== activeCameraShotKey) {
+      camera.position.copy(position);
+      camera.quaternion.copy(rotation);
+      camera.fov = THREE.MathUtils.clamp(fov, 2, 150);
+      camera.updateProjectionMatrix();
+      cameraBaseQuaternion.copy(camera.quaternion);
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation);
+      controls.target.copy(position).add(forward.multiplyScalar(10));
+      currentPreset = marker.shotType === "close-up" ? "close" : marker.shotType === "medium" ? "medium" : "wide";
+      activeCameraShotKey = shotKey;
+    }
+    cameraTargetUnavailable = false;
+    status.textContent = "Directed camera · " + marker.name;
+    return;
+  }
+
   if (!cameraOverride && trackingMode !== "freeOrbit") {
     const targetId = s.target || shot?.camera?.target || null;
     const preset = s.preset || currentPreset || "wide";
