@@ -3866,7 +3866,7 @@ function scanCurrentCameraShot() {
   try {
     const count = Math.max(1, Math.ceil((end - start) / step));
     for (let index = 0; index <= count; index++) {
-      const time = Math.min(end, start + index * step);
+      const time = Math.min(end - 1e-6, start + index * step);
       applyEnvironmentRouteTracks(time);
       updateCamera(time, true);
       vehicle.model.updateWorldMatrix(true, true);
@@ -3916,7 +3916,6 @@ function scanCurrentCameraShot() {
       (summary.edgeIntervals.length ? " · Edge: " + formatIntervals(summary.edgeIntervals) : "");
   }
   status.textContent = "Shot scan complete · " + cameraPreviewShotLabel(cameraShot, navigation.index);
-  updateTimeline();
 }
 function navigateCameraPreview(direction) {
   if (!shot) return;
