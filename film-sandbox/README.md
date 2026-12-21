@@ -448,3 +448,16 @@ An imported SLI environment route can drive an imported prop on the Film Sandbox
 The event's `time` and `end` define its active timeline range; `speed` is metres per second. The route ID must match a route in the imported environment manifest, and the prop ID must match an imported prop. Route positions are sampled by travelled distance, transformed from environment-local coordinates into world space, and the prop is oriented along the route tangent. If `loop` is omitted, the route's own loop setting is used. Use `forwardAxis: "-z"` for vehicle models whose front faces negative Z. The prop's pre-playback transform is restored when the event is no longer active.
 
 This is timeline-driven transform playback; it does not yet provide wheel rotation, suspension, collision-aware driving, or automatic camera selection.
+
+
+### Cinematic shot preview navigation
+
+The Director panel includes a Cinematic Preview navigator for authored camera shots. It shows the active shot label and time range, and Previous / Next Shot pauses playback and seeks to the selected shot's start so the camera pose and timeline events can be reviewed before recording. The existing Play, Pause, Reset and timeline controls remain the full-sequence transport. Shot selection is derived from absolute timeline time; gaps resolve to the preceding shot and navigation follows chronological shot order.
+
+Run its isolated contract tests with:
+
+```sh
+node --test film-sandbox/tests/camera-preview-navigation.test.mjs
+```
+
+The tests are authored; browser and device acceptance remain pending.
