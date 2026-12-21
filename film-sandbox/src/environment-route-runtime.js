@@ -28,7 +28,7 @@ export function sampleEnvironmentRoute(route, elapsedSeconds, speed, loopOverrid
   const shouldLoop = loopOverride === undefined ? Boolean(route.loop) : loopOverride;
   const distance = Math.max(0, Number(elapsedSeconds) || 0) * Math.max(0, Number(speed) || 0);
   const travelled = shouldLoop ? distance % totalLength : Math.min(distance, totalLength);
-  const segment = segments.find((item) => travelled <= item.start + item.length) || segments[segments.length - 1];
+  const segment = segments.find((item, index) => index === segments.length - 1 || travelled < item.start + item.length - 1e-8) || segments[segments.length - 1];
   const amount = Math.max(0, Math.min(1, (travelled - segment.start) / segment.length));
   return { position: segment.a.map((value, axis) => value + segment.delta[axis] * amount), tangent: [...segment.tangent], distance: travelled, totalLength, progress: travelled / totalLength, complete: !shouldLoop && distance >= totalLength };
 }
