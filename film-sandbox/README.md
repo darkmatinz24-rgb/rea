@@ -25,6 +25,7 @@ The current `main` branch actor loader uses the Three.js r160 `RobotExpressive.g
 
 - Create a new scene from the current cast and camera setup, then add timed character actions, camera-mode changes, slow-motion ramps, camera shake/FOV changes, particle effects, flashes, and impact sounds.
 - Script camera tracking with events such as { "time": 0, "type": "cameraMode", "value": "chase" }. Supported values are freeOrbit, chase, side, and lookAt.
+- Direct a fixed camera from an imported SLI environment marker by adding `environmentMarkerId` to a camera shot, for example: `{"start":0,"end":8,"environmentMarkerId":"camera-marker-id"}`. The marker's world-space transform and lens focal length are applied during timeline playback; environment scaling is respected. The marker ID must match an entry in the imported package manifest's `cameraMarkers` array.
 - See the [Smart Visual Tracking roadmap](SMART-VISUAL-TRACKING-ROADMAP.md) for phase scope and implementation status.
 - See the [SLI / UGL / ALE integration architecture](SLI-UGL-ALE-INTEGRATION-ARCHITECTURE.md) for the shared AI, geometry, animation/time, and Film Sandbox integration plan.
 - Opt into Smart Visual Tracking per camera shot with a `smartTracking` object. It estimates the declared actor's bounds, adapts camera distance to the active lens and viewport aspect ratio, and smoothly keeps the subject framed. Example: `"smartTracking": { "margin": 1.2, "minDistance": 2.5, "maxDistance": 18, "smoothing": 5 }`. Set `"enabled": false` to disable it for a shot.
