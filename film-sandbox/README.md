@@ -416,6 +416,18 @@ Nearest-checkpoint acceleration is still not implemented. Coupled actor, contact
 The Stage panel supports importing an SLI production package by selecting both its manifest JSON and matching GLB geometry file in the same file picker. The manifest is validated before the GLB is loaded, including package version, coordinate convention, geometry byte length, route point bounds, and camera marker transforms. The imported stage retains its route and camera marker metadata under the stage root and emits a `film-sandbox-environment-imported` event for directing integrations. Route paths and camera marker axes are shown as stage guides. This import does not yet implement automatic vehicle route following or Smart Camera shot execution from markers; those are subsequent directing integrations. The original single-file GLB environment import remains available.
 
 
+### One-click highway drive sequence
+
+After importing an SLI production package and an imported vehicle prop, choose **Build Highway Drive Sequence** in the scene scripting panel. The builder selects the first route marked for vehicle use (or the first available route), selects the first unattached imported prop, creates one continuous `environmentRoute` event for the scene duration, and distributes the imported camera markers into non-overlapping timeline shots. The generated scene is immediately applied for preview; review the selected route/prop and shot timing before recording. Existing non-route events are retained, while the camera-shot list is replaced by the imported marker sequence. The route speed starts at 12 m/s and can be edited in the scene JSON.
+
+The builder is a starting edit, not an autonomous camera director: marker shots are fixed authored camera poses and currently cut at their shot boundaries. It does not add wheel rotation, suspension, collision-aware driving, or automatic shot selection.
+
+Run its isolated contract tests with:
+
+```sh
+node --test film-sandbox/tests/environment-drive-sequence.test.mjs
+```
+
 ### Imported environment vehicle route playback
 
 An imported SLI environment route can drive an imported prop on the Film Sandbox timeline. Add an `environmentRoute` event to the scene JSON:
