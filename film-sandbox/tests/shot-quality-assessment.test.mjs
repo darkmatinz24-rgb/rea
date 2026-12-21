@@ -34,8 +34,6 @@ test("does not invent a framing result when marker or route data is absent", () 
   assert.equal(assessCameraShot({ shot: { start: 0, end: 2 }, marker }).coverage, "unknown");
 });
 
-import test from "node:test";
-import assert from "node:assert/strict";
 import { assessProjectedFrame } from "../src/shot-quality-assessment.js";
 
 function cube(x0, x1, y0, y1, z = 0) {
